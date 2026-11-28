@@ -1,136 +1,386 @@
-/* Éter Radio blocks. Fonts and colours come from the theme; only spacing and a few accents are set here. */
+/**
+ * Éter Radio - default stylesheet (the dark radio look of the RadioDJ plugin).
+ *
+ * Everything that makes up the look is a CSS variable on .eter-block, and every element of the blocks has its own
+ * class. To restyle, override the variables or the classes in Settings → Éter Radio → Your CSS (or in your theme):
+ *
+ *     .eter-block { --eter-primary: #e91e63; --eter-font: Georgia, serif; --eter-bg-image: url(/wp-content/uploads/bg.jpg); }
+ *     .eter-top .eter-rank-1 { background: url(/wp-content/uploads/gold.svg) center / contain no-repeat; }
+ *
+ * Specificity: the rules below use :where(), so they have the lowest possible weight. A plain ".eter-artist { ... }" in
+ * your own CSS is enough to override them (no !important, no longer selector).
+ *
+ * The markup (all blocks):
+ *
+ *   .eter-block.eter-{now|next|top|request}
+ *     .eter-header > .eter-header-text
+ *     .eter-now:     .eter-body > .eter-track | .eter-muted      .eter-progress > .eter-progress-bar
+ *     .eter-next:    ol.eter-list > li.eter-item[.eter-is-request] > .eter-time + .eter-track
+ *     .eter-top:     ol.eter-list.eter-ranked > li.eter-item > .eter-position + .eter-track + .eter-plays
+ *     .eter-request: .eter-closed | .eter-open > .eter-search + ul.eter-results > li.eter-item > .eter-result + .eter-button + .eter-error
+ *                    .eter-mine > .eter-mine-title + .eter-mine-status
+ *   .eter-track > .eter-artist + .eter-sep + .eter-title [+ .eter-badge]
+ *   .eter-position.eter-rank-N[.eter-rank-top (1-3) | .eter-rank-high (4-10)]
+ */
+
+/* =========================================================
+   VARIABLES - change these first
+   ========================================================= */
 .eter-block {
-    --eter-accent: currentColor;
-    margin: 0 0 1.5em;
-}
-.eter-block .eter-heading {
-    margin: 0 0 0.5em;
-}
-.eter-block .eter-muted {
-    opacity: 0.65;
-}
-.eter-block .eter-artist {
-    font-weight: 600;
-}
-.eter-block .eter-badge {
-    display: inline-block;
-    margin-left: 0.5em;
-    padding: 0 0.45em;
-    border: 1px solid currentColor;
-    border-radius: 3px;
-    font-size: 0.75em;
-    line-height: 1.5;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    opacity: 0.8;
-    vertical-align: middle;
+    /* colours */
+    --eter-bg: #171b20;
+    --eter-text: #e9f1f1;
+    --eter-text-light: #b8c2c2;          /* titles */
+    --eter-text-muted: #9fb0b0;
+    --eter-primary: #2ea3a3;             /* teal */
+    --eter-primary-dark: #123d3d;
+    --eter-primary-hover: #37bcbc;
+    --eter-on-primary: #04211f;          /* text on a primary-coloured button */
+    --eter-accent: #8dc63f;              /* lime */
+    --eter-warn: #f0a840;
+    --eter-danger: #ff8c8c;
+    --eter-row-alt: rgba(46, 163, 163, 0.06);   /* every other row */
+    --eter-row-current: rgba(141, 198, 63, 0.12);
+
+    /* typography */
+    --eter-font: Arial, sans-serif;
+    --eter-font-size: 14px;
+    --eter-line-height: 1.4;
+    --eter-artist-weight: bold;
+    --eter-artist-style: normal;
+    --eter-title-weight: normal;
+    --eter-title-style: italic;
+
+    /* shape and spacing */
+    --eter-radius: 6px;
+    --eter-radius-small: 8px;
+    --eter-pad: 12px;
+    --eter-gap: 10px;
+    --eter-margin: 0 0 1.5em;
+
+    /* background of the whole block (a picture goes in --eter-bg-image: url(...)) */
+    --eter-bg-image: none;
+    --eter-bg-size: cover;
+    --eter-bg-position: center;
+    --eter-bg-repeat: no-repeat;
+
+    /* heading bar */
+    --eter-header-bg: linear-gradient(135deg, var(--eter-primary-dark) 0%, var(--eter-primary) 50%, var(--eter-primary-dark) 100%);
+    --eter-header-text: #d8d8d8;
+    --eter-header-size: 1.3em;
+    --eter-header-weight: bold;
+    --eter-header-pad: 16px 20px;
+    --eter-header-shadow: inset 0 -14px 69px -20px rgba(28, 170, 189, 1);
+    --eter-header-transform: none;
+
+    /* rank numbers (the circles of the top list) */
+    --eter-rank-size: 36px;
+    --eter-rank-font-size: 17px;
+    --eter-rank-bg: #e9f1f1;
+    --eter-rank-text: var(--eter-primary-dark);
+    --eter-rank-radius: 50%;
+    --eter-rank-border: 1px solid var(--eter-primary);
+    --eter-rank-glow: 0 0 6px rgba(46, 163, 163, 0.7), 0 0 12px rgba(46, 163, 163, 0.35);
+    --eter-rank-top: #ffc107;            /* gold, places 1-3 */
+    --eter-rank-top-glow: 0 0 7px rgba(255, 193, 7, 0.85), 0 0 15px rgba(255, 193, 7, 0.45);
+    --eter-rank-high: #8dc63f;           /* lime, places 4-10 */
+    --eter-rank-high-glow: 0 0 7px rgba(141, 198, 63, 0.8), 0 0 15px rgba(141, 198, 63, 0.4);
+
+    /* progress bar of Now playing */
+    --eter-progress-height: 4px;
+    --eter-progress-track: rgba(255, 255, 255, 0.12);
+    --eter-progress-fill: var(--eter-accent);
 }
 
-.eter-now .eter-body {
-    font-size: 1.15em;
-}
-.eter-now .eter-progress {
-    height: 4px;
-    margin-top: 0.6em;
-    background: rgba(127, 127, 127, 0.25);
-    border-radius: 2px;
-    overflow: hidden;
-}
-.eter-now .eter-progress span {
-    display: block;
-    height: 100%;
-    width: 0;
-    background: var(--eter-accent);
-    opacity: 0.7;
-    transition: width 1s linear;
-}
-
-.eter-top .eter-ranked {
-    margin: 0;
-    padding-left: 1.6em;
-}
-.eter-top .eter-ranked li {
-    padding: 0.35em 0;
-    border-bottom: 1px solid rgba(127, 127, 127, 0.2);
-}
-.eter-top .eter-ranked li:last-child {
-    border-bottom: 0;
-}
-.eter-top .eter-ranked li.eter-muted {
-    list-style: none;
-    margin-left: -1.6em;
-}
-.eter-top .eter-plays {
-    float: right;
-    margin-left: 0.8em;
-    opacity: 0.65;
-    font-size: 0.9em;
-    font-variant-numeric: tabular-nums;
-}
-.eter-next .eter-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-.eter-next .eter-list li {
-    padding: 0.35em 0;
-    border-bottom: 1px solid rgba(127, 127, 127, 0.2);
-}
-.eter-next .eter-list li:last-child {
-    border-bottom: 0;
-}
-.eter-next .eter-time {
-    display: inline-block;
-    min-width: 3.5em;
-    opacity: 0.65;
-    font-variant-numeric: tabular-nums;
-}
-
-.eter-request .eter-search {
-    width: 100%;
+/* =========================================================
+   BLOCK
+   ========================================================= */
+.eter-block {
     box-sizing: border-box;
-    padding: 0.5em 0.7em;
-    font: inherit;
+    margin: var(--eter-margin);
+    overflow: hidden;
+    color: var(--eter-text);
+    font-family: var(--eter-font);
+    font-size: var(--eter-font-size);
+    line-height: var(--eter-line-height);
+    background-color: var(--eter-bg);
+    background-image: var(--eter-bg-image);
+    background-size: var(--eter-bg-size);
+    background-position: var(--eter-bg-position);
+    background-repeat: var(--eter-bg-repeat);
+    border-radius: var(--eter-radius);
 }
-.eter-request .eter-results {
-    list-style: none;
-    margin: 0.5em 0 0;
-    padding: 0;
-}
-.eter-request .eter-results li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5em;
-    padding: 0.4em 0;
-    border-bottom: 1px solid rgba(127, 127, 127, 0.2);
-}
-.eter-request .eter-result {
-    flex: 1 1 8em;
-    min-width: 0;
-}
-.eter-request .eter-button {
-    font: inherit;
-    padding: 0.25em 0.9em;
-    cursor: pointer;
-}
-.eter-request .eter-error {
-    flex-basis: 100%;
-    font-size: 0.9em;
-}
-.eter-request .eter-error:empty {
-    display: none;
-}
-.eter-request .eter-mine {
-    margin-top: 0.8em;
-    padding: 0.6em 0.8em;
-    border-left: 3px solid currentColor;
-    background: rgba(127, 127, 127, 0.08);
-}
-.eter-request .eter-mine-status {
-    opacity: 0.75;
-    font-size: 0.95em;
+:where(.eter-block) *,
+:where(.eter-block) *::before,
+:where(.eter-block) *::after {
+    box-sizing: border-box;
 }
 .eter-block [hidden] {
     display: none !important;
+}
+:where(.eter-block) .eter-muted {
+    color: var(--eter-text-muted);
+}
+
+/* ---------- heading bar ---------- */
+:where(.eter-block) .eter-header {
+    margin: 0;
+    padding: var(--eter-header-pad);
+    color: var(--eter-header-text);
+    font-size: var(--eter-header-size);
+    font-weight: var(--eter-header-weight);
+    text-transform: var(--eter-header-transform);
+    letter-spacing: 0.5px;
+    text-align: left;
+    background: var(--eter-header-bg);
+    box-shadow: var(--eter-header-shadow);
+    border-radius: var(--eter-radius) var(--eter-radius) 0 0;
+}
+
+/* ---------- a track ---------- */
+:where(.eter-block) .eter-artist {
+    color: var(--eter-text);
+    font-weight: var(--eter-artist-weight);
+    font-style: var(--eter-artist-style);
+}
+:where(.eter-block) .eter-title {
+    color: var(--eter-text-light);
+    font-weight: var(--eter-title-weight);
+    font-style: var(--eter-title-style);
+}
+:where(.eter-block) .eter-sep {
+    margin: 0 5px;
+    color: var(--eter-text-muted);
+}
+:where(.eter-block) .eter-track {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+:where(.eter-block) .eter-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    color: var(--eter-accent);
+    font-size: 11px;
+    font-style: normal;
+    font-weight: normal;
+    vertical-align: middle;
+    background: rgba(141, 198, 63, 0.12);
+    border: 1px solid rgba(141, 198, 63, 0.35);
+    border-radius: 10px;
+}
+
+/* ---------- lists ---------- */
+:where(.eter-block) .eter-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+:where(.eter-block) .eter-item {
+    display: flex;
+    align-items: center;
+    gap: var(--eter-gap);
+    margin: 0;
+    padding: 8px var(--eter-pad);
+}
+:where(.eter-block) .eter-item:nth-child(odd) {
+    background: var(--eter-row-alt);
+}
+:where(.eter-block) .eter-item.eter-empty {
+    display: block;
+}
+:where(.eter-block) .eter-time {
+    flex: 0 0 auto;
+    min-width: 3.5em;
+    color: var(--eter-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+:where(.eter-block) .eter-plays {
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding: 3px 9px;
+    color: var(--eter-text-muted);
+    font-size: 11px;
+    white-space: nowrap;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+}
+
+/* ---------- rank numbers ---------- */
+:where(.eter-block) .eter-position {
+    display: inline-flex;
+    flex: 0 0 var(--eter-rank-size);
+    align-items: center;
+    justify-content: center;
+    width: var(--eter-rank-size);
+    height: var(--eter-rank-size);
+    color: var(--eter-rank-text);
+    font-family: Arial, sans-serif;
+    font-size: var(--eter-rank-font-size);
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    background: var(--eter-rank-bg);
+    border: var(--eter-rank-border);
+    border-radius: var(--eter-rank-radius);
+    box-shadow: var(--eter-rank-glow);
+}
+:where(.eter-block) .eter-position.eter-rank-top {
+    border-color: var(--eter-rank-top);
+    box-shadow: var(--eter-rank-top-glow);
+}
+:where(.eter-block) .eter-position.eter-rank-high {
+    border-color: var(--eter-rank-high);
+    box-shadow: var(--eter-rank-high-glow);
+}
+:where(.eter-block) .eter-ranked .eter-item {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+/* =========================================================
+   NOW PLAYING
+   ========================================================= */
+:where(.eter-now) ..eter-body {
+    padding: var(--eter-pad);
+    font-size: 1.15em;
+    font-weight: bold;
+    background: var(--eter-row-current);
+}
+:where(.eter-now) ..eter-progress {
+    height: var(--eter-progress-height);
+    background: var(--eter-progress-track);
+    overflow: hidden;
+}
+:where(.eter-now) ..eter-progress-bar {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: var(--eter-progress-fill);
+    transition: width 1s linear;
+}
+
+/* =========================================================
+   UP NEXT - artist and title each on their own line
+   ========================================================= */
+:where(.eter-next) ..eter-track {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+:where(.eter-next) ..eter-sep {
+    display: none;
+}
+:where(.eter-next) ..eter-badge {
+    align-self: flex-start;
+    margin: 4px 0 0;
+}
+
+/* =========================================================
+   SONG REQUEST
+   ========================================================= */
+:where(.eter-request) ..eter-closed,
+:where(.eter-request) ..eter-open {
+    padding: var(--eter-pad);
+}
+:where(.eter-request) ..eter-search {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 10px 12px;
+    color: var(--eter-text);
+    font: inherit;
+    font-size: 1em;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: var(--eter-radius-small);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+    transition: border-color 0.3s ease;
+}
+:where(.eter-request) ..eter-search:focus {
+    border-color: var(--eter-primary);
+    outline: none;
+}
+:where(.eter-request) ..eter-search::placeholder {
+    color: var(--eter-text-muted);
+}
+:where(.eter-request) ..eter-results {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+:where(.eter-request) ..eter-results .eter-item {
+    flex-wrap: wrap;
+    padding-left: 0;
+    padding-right: 0;
+}
+:where(.eter-request) ..eter-result {
+    flex: 1 1 8em;
+    min-width: 0;
+}
+:where(.eter-request) ..eter-button {
+    padding: 8px 16px;
+    color: var(--eter-on-primary);
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    background: var(--eter-primary);
+    border: 0;
+    border-radius: var(--eter-radius-small);
+    transition: background-color 0.2s ease;
+}
+:where(.eter-request) ..eter-button:hover:not(:disabled) {
+    background: var(--eter-primary-hover);
+}
+:where(.eter-request) ..eter-button:focus-visible {
+    outline: 2px solid var(--eter-accent);
+    outline-offset: 2px;
+}
+:where(.eter-request) ..eter-button:disabled {
+    cursor: default;
+    opacity: 0.7;
+}
+:where(.eter-request) ..eter-error {
+    flex-basis: 100%;
+    color: var(--eter-danger);
+    font-size: 0.9em;
+}
+:where(.eter-request) ..eter-error:empty {
+    display: none;
+}
+:where(.eter-request) ..eter-mine {
+    margin: 0 var(--eter-pad) var(--eter-pad);
+    padding: 10px 12px;
+    background: rgba(141, 198, 63, 0.12);
+    border: 1px solid rgba(141, 198, 63, 0.4);
+    border-radius: var(--eter-radius-small);
+}
+:where(.eter-request) ..eter-mine-title {
+    color: var(--eter-accent);
+    font-weight: bold;
+}
+:where(.eter-request) ..eter-mine-status {
+    color: var(--eter-text-muted);
+    font-size: 0.95em;
+}
+:where(.eter-request) ..eter-status-rejected,
+:where(.eter-request) ..eter-status-invalid,
+:where(.eter-request) ..eter-status-removed {
+    color: var(--eter-warn);
+}
+
+/* =========================================================
+   SMALL SCREENS
+   ========================================================= */
+@media (max-width: 600px) {
+    .eter-block {
+        --eter-rank-size: 30px;
+        --eter-rank-font-size: 14px;
+        --eter-header-pad: 12px 14px;
+    }
+    :where(.eter-block) .eter-item {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
 }

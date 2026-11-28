@@ -1,8 +1,7 @@
 msgid ""
-msgstr "Content-Type: text/plain; charset=UTF-8
-Language: hu_HU
-Plural-Forms: nplurals=2; plural=(n != 1);
-"
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+"Language: hu_HU\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 msgid "%1$s – last update %2$s ago, Éter %3$s."
 msgstr "%1$s – utolsó frissítés %2$s ezelőtt, Éter %3$s."
@@ -16,6 +15,9 @@ msgstr "1 alkalommal"
 msgid "A new key was created. Paste it into Éter, otherwise Éter can no longer update the site."
 msgstr "Új kulcs készült. Másold be az Éterbe, különben az Éter nem tudja tovább frissíteni az oldalt."
 
+msgid "A track"
+msgstr "Egy szám"
+
 msgid "Add the Now playing, Up next, Most played and Song request blocks in the block editor (Widgets category). In classic themes and page builders use the shortcodes [eter_now_playing], [eter_up_next count=\"5\"], [eter_most_played period=\"week\" count=\"10\"] and [eter_request]."
 msgstr "A Most szól, a Következő számok, a Legtöbbet játszott és a Számkérés blokkot a blokkszerkesztőben adhatod hozzá (Widgetek kategória). Klasszikus sablonokban és oldalépítőkben a rövidkódokat használd: [eter_now_playing], [eter_up_next count=\"5\"], [eter_most_played period=\"week\" count=\"10\"] és [eter_request]."
 
@@ -28,6 +30,9 @@ msgstr "Előadó"
 msgid "Blocks"
 msgstr "Blokkok"
 
+msgid "Classes and variables you can style"
+msgstr "Stílusozható osztályok és változók"
+
 msgid "Clear finished requests"
 msgstr "A lezárt kérések törlése"
 
@@ -39,6 +44,9 @@ msgstr "Kapcsolat"
 
 msgid "Create a new key"
 msgstr "Új kulcs készítése"
+
+msgid "Every block"
+msgstr "Minden blokk"
 
 msgid "Finished requests were cleared."
 msgstr "A lezárt kérések törölve."
@@ -64,6 +72,12 @@ msgstr "Az elmúlt 30 nap"
 msgid "Last 7 days"
 msgstr "Az elmúlt 7 nap"
 
+msgid "Lists and rows"
+msgstr "Listák és sorok"
+
+msgid "Loaded after the stylesheet, on every page that has an Éter block, and in the block editor. Example: .eter-block { --eter-primary: #e91e63; --eter-font: Georgia, serif; }"
+msgstr "A stíluslap után töltődik be, minden olyan oldalon, ahol van Éter-blokk, és a blokkszerkesztőben is. Példa: .eter-block { --eter-primary: #e91e63; --eter-font: Georgia, serif; }"
+
 msgid "Most played"
 msgstr "Legtöbbet játszott"
 
@@ -78,6 +92,9 @@ msgstr "Még nem érkezett kérés."
 
 msgid "No upcoming tracks yet."
 msgstr "Még nincsenek következő számok."
+
+msgid "None (plain, style it yourself)"
+msgstr "Nincs (sima, magad stílusozod)"
 
 msgid "Nothing is playing right now."
 msgstr "Most nem szól semmi."
@@ -96,6 +113,9 @@ msgstr "Elérhető"
 
 msgid "Period"
 msgstr "Időszak"
+
+msgid "Rank numbers"
+msgstr "Helyezésszámok"
 
 msgid "Recent requests"
 msgstr "Legutóbbi kérések"
@@ -130,6 +150,9 @@ msgstr "Folyamatjelző"
 msgid "Show start times"
 msgstr "Kezdési idők"
 
+msgid "Show the heading"
+msgstr "A cím megjelenítése"
+
 msgid "Show the number of plays"
 msgstr "A játszások száma"
 
@@ -153,6 +176,12 @@ msgstr "A számkérés ki van kapcsolva az Éterben."
 
 msgid "Status"
 msgstr "Állapot"
+
+msgid "Stylesheet"
+msgstr "Stíluslap"
+
+msgid "The default stylesheet only sets CSS variables and classes, so everything can be overridden. With “None” the blocks have no styling of their own."
+msgstr "Az alapértelmezett stíluslap csak CSS-változókat és osztályokat állít be, így minden felülírható. A „Nincs” beállításnál a blokkoknak nincs saját stílusuk."
 
 msgid "The language of the blocks on the site and of this page. With “The site’s language”, it follows Settings → General → Site Language (English if the plugin has no translation for it)."
 msgstr "A blokkok nyelve az oldalon, és ennek a lapnak a nyelve. „Az oldal nyelve” esetén a Beállítások → Általános → A honlap nyelve szerint alakul (angol, ha a bővítménynek nincs fordítása arra a nyelvre)."
@@ -190,6 +219,9 @@ msgstr "Következő számok"
 msgid "Updated by: %s"
 msgstr "Frissíti: %s"
 
+msgid "Variables"
+msgstr "Változók"
+
 msgid "Visitors search the library and request a track, while requests are open."
 msgstr "A látogatók kereshetnek a hangtárban és számot kérhetnek, amíg lehet kérni."
 
@@ -198,6 +230,9 @@ msgstr "A weboldal címe"
 
 msgid "You are not allowed to do this."
 msgstr "Ehhez nincs jogosultságod."
+
+msgid "Your CSS"
+msgstr "Saját CSS"
 
 msgid "Your request: %s"
 msgstr "A kérésed: %s"
@@ -258,6 +293,9 @@ msgstr "a stúdióban jóváhagyásra vár"
 
 msgid "Éter Radio"
 msgstr "Éter Rádió"
+
+msgid "Éter default (dark radio look)"
+msgstr "Éter alapértelmezett (sötét rádiós kinézet)"
 
 msgid "Éter has not connected yet."
 msgstr "Az Éter még nem csatlakozott."

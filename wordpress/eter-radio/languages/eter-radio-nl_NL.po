@@ -1,8 +1,7 @@
 msgid ""
-msgstr "Content-Type: text/plain; charset=UTF-8
-Language: nl_NL
-Plural-Forms: nplurals=2; plural=(n != 1);
-"
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+"Language: nl_NL\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 msgid "%1$s – last update %2$s ago, Éter %3$s."
 msgstr "%1$s – laatste update %2$s geleden, Éter %3$s."
@@ -16,6 +15,9 @@ msgstr "1 keer"
 msgid "A new key was created. Paste it into Éter, otherwise Éter can no longer update the site."
 msgstr "Er is een nieuwe sleutel gemaakt. Plak deze in Éter, anders kan Éter de site niet meer bijwerken."
 
+msgid "A track"
+msgstr "Een nummer"
+
 msgid "Add the Now playing, Up next, Most played and Song request blocks in the block editor (Widgets category). In classic themes and page builders use the shortcodes [eter_now_playing], [eter_up_next count=\"5\"], [eter_most_played period=\"week\" count=\"10\"] and [eter_request]."
 msgstr "Voeg de blokken Nu op de radio, Straks, Meest gedraaid en Verzoeknummer toe in de blokeditor (categorie Widgets). Gebruik in klassieke thema's en paginabouwers de shortcodes [eter_now_playing], [eter_up_next count=\"5\"], [eter_most_played period=\"week\" count=\"10\"] en [eter_request]."
 
@@ -28,6 +30,9 @@ msgstr "Artiest"
 msgid "Blocks"
 msgstr "Blokken"
 
+msgid "Classes and variables you can style"
+msgstr "Klassen en variabelen die je kunt opmaken"
+
 msgid "Clear finished requests"
 msgstr "Afgehandelde verzoeken wissen"
 
@@ -39,6 +44,9 @@ msgstr "Verbinding"
 
 msgid "Create a new key"
 msgstr "Nieuwe sleutel maken"
+
+msgid "Every block"
+msgstr "Elk blok"
 
 msgid "Finished requests were cleared."
 msgstr "Afgehandelde verzoeken zijn gewist."
@@ -64,6 +72,12 @@ msgstr "Afgelopen 30 dagen"
 msgid "Last 7 days"
 msgstr "Afgelopen 7 dagen"
 
+msgid "Lists and rows"
+msgstr "Lijsten en rijen"
+
+msgid "Loaded after the stylesheet, on every page that has an Éter block, and in the block editor. Example: .eter-block { --eter-primary: #e91e63; --eter-font: Georgia, serif; }"
+msgstr "Wordt na het stijlblad geladen, op elke pagina met een Éter-blok en in de blokeditor. Voorbeeld: .eter-block { --eter-primary: #e91e63; --eter-font: Georgia, serif; }"
+
 msgid "Most played"
 msgstr "Meest gedraaid"
 
@@ -78,6 +92,9 @@ msgstr "Nog geen verzoeken."
 
 msgid "No upcoming tracks yet."
 msgstr "Nog geen komende nummers."
+
+msgid "None (plain, style it yourself)"
+msgstr "Geen (kaal, zelf opmaken)"
 
 msgid "Nothing is playing right now."
 msgstr "Er speelt nu niets."
@@ -96,6 +113,9 @@ msgstr "Online"
 
 msgid "Period"
 msgstr "Periode"
+
+msgid "Rank numbers"
+msgstr "Positienummers"
 
 msgid "Recent requests"
 msgstr "Recente verzoeken"
@@ -130,6 +150,9 @@ msgstr "Voortgangsbalk tonen"
 msgid "Show start times"
 msgstr "Begintijden tonen"
 
+msgid "Show the heading"
+msgstr "Titel tonen"
+
 msgid "Show the number of plays"
 msgstr "Aantal keer gedraaid tonen"
 
@@ -153,6 +176,12 @@ msgstr "Verzoeknummers staan uit in Éter."
 
 msgid "Status"
 msgstr "Status"
+
+msgid "Stylesheet"
+msgstr "Stijlblad"
+
+msgid "The default stylesheet only sets CSS variables and classes, so everything can be overridden. With “None” the blocks have no styling of their own."
+msgstr "Het standaard stijlblad stelt alleen CSS-variabelen en klassen in, dus alles is te overschrijven. Bij “Geen” hebben de blokken geen eigen opmaak."
 
 msgid "The language of the blocks on the site and of this page. With “The site’s language”, it follows Settings → General → Site Language (English if the plugin has no translation for it)."
 msgstr "De taal van de blokken op de site en van deze pagina. Met „Taal van de site” volgt hij Instellingen → Algemeen → Taal van de site (Engels als de plugin geen vertaling heeft voor die taal)."
@@ -190,6 +219,9 @@ msgstr "Straks"
 msgid "Updated by: %s"
 msgstr "Bijgewerkt door: %s"
 
+msgid "Variables"
+msgstr "Variabelen"
+
 msgid "Visitors search the library and request a track, while requests are open."
 msgstr "Bezoekers zoeken in de muziekbibliotheek en vragen een nummer aan, zolang verzoeken open zijn."
 
@@ -198,6 +230,9 @@ msgstr "Websiteadres"
 
 msgid "You are not allowed to do this."
 msgstr "Je hebt geen toestemming om dit te doen."
+
+msgid "Your CSS"
+msgstr "Je eigen CSS"
 
 msgid "Your request: %s"
 msgstr "Jouw verzoek: %s"
@@ -258,6 +293,9 @@ msgstr "wacht op goedkeuring in de studio"
 
 msgid "Éter Radio"
 msgstr "Éter Radio"
+
+msgid "Éter default (dark radio look)"
+msgstr "Éter standaard (donkere radiolook)"
 
 msgid "Éter has not connected yet."
 msgstr "Éter heeft nog geen verbinding gemaakt."

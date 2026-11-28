@@ -1,4 +1,4 @@
-/* Éter Radio: the three blocks in the block editor (server-side rendered preview with a settings panel). */
+/* Éter Radio: the four blocks in the block editor (server-side rendered preview with a settings panel). */
 (function (wp) {
     'use strict';
     var el = wp.element.createElement;
@@ -33,7 +33,10 @@
                 return el(Fragment, null,
                     el(InspectorControls, null,
                         el(C.PanelBody, { title: title, initialOpen: true },
-                            el(C.TextControl, { label: L.heading, value: a.heading, onChange: function (v) { set({ heading: v }); } }),
+                            el(C.ToggleControl, { label: L.showHeading, checked: a.showHeading !== false, onChange: function (v) { set({ showHeading: v }); } }),
+                            a.showHeading !== false
+                                ? el(C.TextControl, { label: L.heading, value: a.heading, onChange: function (v) { set({ heading: v }); } })
+                                : null,
                             controls ? controls(a, set) : null)),
                     el('div', useBlockProps(), el(ServerSideRender, { block: name, attributes: a })));
             },
