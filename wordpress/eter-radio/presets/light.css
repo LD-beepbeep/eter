@@ -1,0 +1,40 @@
+/**
+ * Éter preset: Light - white blocks, dark text, blue accent.
+ */
+.eter-block {
+    --eter-bg: #ffffff;
+    --eter-text: #1d2327;
+    --eter-text-light: #3c434a;
+    --eter-text-muted: #6c7781;
+    --eter-primary: #2271b1;
+    --eter-primary-dark: #135e96;
+    --eter-primary-hover: #135e96;
+    --eter-on-primary: #ffffff;
+    --eter-accent: #2271b1;
+    --eter-border: 1px solid #dcdcde;
+    --eter-row-alt: #f6f7f7;
+    --eter-row-current: #eaf3fa;
+    --eter-pill-bg: #f6f7f7;
+    --eter-pill-border: #dcdcde;
+    --eter-input-bg: #ffffff;
+    --eter-input-border: #8c8f94;
+    --eter-input-text: #1d2327;
+    --eter-badge-text: #135e96;
+    --eter-badge-bg: #eaf3fa;
+    --eter-badge-border: #b6d4ea;
+    --eter-note-text: #135e96;
+    --eter-note-bg: #eaf3fa;
+    --eter-note-border: #b6d4ea;
+    --eter-header-bg: #f0f0f1;
+    --eter-header-text: #1d2327;
+    --eter-header-border: 1px solid #dcdcde;
+    --eter-radius: 6px;
+    --eter-rank-size: 30px;
+    --eter-rank-bg: #ffffff;
+    --eter-rank-text: #1d2327;
+    --eter-rank-radius: 50%;
+    --eter-rank-border: 1px solid #c3c4c7;
+    --eter-rank-top: #dba617;
+    --eter-rank-high: #2271b1;
+    --eter-progress-track: #dcdcde;
+}

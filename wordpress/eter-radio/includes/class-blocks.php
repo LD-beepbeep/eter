@@ -11,6 +11,9 @@ if (!defined('ABSPATH')) {
 
 class Blocks
 {
+    // The handle of the last stylesheet (base, or the chosen preset): the block asks for it and it pulls in the others.
+    private static $style = 'eter-radio';
+
     public static function register()
     {
         $url = plugins_url('assets/', ETER_RADIO_FILE);
@@ -20,17 +23,26 @@ class Blocks
         // to the front of the inline CSS, before the one rule the plugin adds itself.
         list($imports, $custom) = self::split_imports($settings['custom_css']);
 
-        // style = none: no bundled stylesheet at all, only the one rule the script needs ([hidden] must hide).
+        // The stylesheets: the base one (plain default look), then the chosen preset (one or two small files that only
+        // change variables), then your own CSS. "none": no stylesheet at all, only the one rule the script needs
+        // ([hidden] must hide). Presets are linked files so that the pictures in them (../images/) resolve.
         $base = '.eter-block [hidden]{display:none !important}';
-        if ($settings['style'] === 'default') {
-            wp_register_style('eter-radio', $url . 'eter-radio.css', [], ETER_RADIO_VERSION);
-            $inline = $imports . $custom;
-        } else {
+        $preset = $settings['preset'];
+        if ($preset === Presets::NONE) {
             wp_register_style('eter-radio', false, [], ETER_RADIO_VERSION);
             $inline = $imports . $base . "\n" . $custom;
+        } else {
+            wp_register_style('eter-radio', $url . 'eter-radio.css', [], ETER_RADIO_VERSION);
+            self::$style = 'eter-radio';
+            foreach (Presets::chain($preset) as $slug) {
+                $handle = 'eter-radio-preset-' . $slug;
+                wp_register_style($handle, plugins_url('presets/' . $slug . '.css', ETER_RADIO_FILE), [self::$style], ETER_RADIO_VERSION);
+                self::$style = $handle;
+            }
+            $inline = $imports . $custom;
         }
         if (trim($inline) !== '') {
-            wp_add_inline_style('eter-radio', $inline);      // after the bundled CSS: it wins
+            wp_add_inline_style(self::$style, $inline);      // after the stylesheets above: it wins
         }
 
         wp_register_script('eter-radio', $url . 'eter-radio.js', [], ETER_RADIO_VERSION, true);
@@ -60,7 +72,7 @@ class Blocks
         ]);
 
         $heading = ['heading' => ['type' => 'string', 'default' => ''], 'showHeading' => ['type' => 'boolean', 'default' => true]];
-        $common = ['editor_script' => 'eter-radio-editor', 'style' => 'eter-radio'];
+        $common = ['editor_script' => 'eter-radio-editor', 'style' => self::$style];
         register_block_type('eter/now-playing', $common + [
             'attributes' => $heading + ['showProgress' => ['type' => 'boolean', 'default' => true]],
             'render_callback' => [__CLASS__, 'render_now'],
@@ -123,7 +135,7 @@ class Blocks
     private static function enqueue()
     {
         static $done = false;
-        wp_enqueue_style('eter-radio');
+        wp_enqueue_style(self::$style);
         if ($done) {
             return;
         }

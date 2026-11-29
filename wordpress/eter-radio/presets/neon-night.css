@@ -1,0 +1,60 @@
+/**
+ * Éter preset: Neon night - black, cyan and magenta with a glowing grid in the heading bar (images/header-neon.svg).
+ */
+.eter-block {
+    --eter-bg: #0a0a14;
+    --eter-text: #e6f7ff;
+    --eter-text-light: #b8e6ff;
+    --eter-text-muted: #7f93b3;
+    --eter-primary: #00e5ff;
+    --eter-primary-dark: #12082b;
+    --eter-primary-hover: #5cf1ff;
+    --eter-on-primary: #001418;
+    --eter-accent: #ff2bd6;
+    --eter-warn: #ffb300;
+    --eter-danger: #ff6b8b;
+    --eter-border: 1px solid #2a1a55;
+    --eter-row-alt: rgba(0, 229, 255, 0.05);
+    --eter-row-current: rgba(255, 43, 214, 0.12);
+    --eter-pill-bg: rgba(0, 229, 255, 0.06);
+    --eter-pill-border: rgba(0, 229, 255, 0.3);
+    --eter-input-bg: rgba(255, 255, 255, 0.05);
+    --eter-input-border: rgba(0, 229, 255, 0.45);
+    --eter-input-text: #e6f7ff;
+    --eter-input-shadow: inset 0 0 8px rgba(0, 229, 255, 0.15);
+    --eter-badge-text: #ff2bd6;
+    --eter-badge-bg: rgba(255, 43, 214, 0.1);
+    --eter-badge-border: rgba(255, 43, 214, 0.5);
+    --eter-note-text: #ff2bd6;
+    --eter-note-bg: rgba(255, 43, 214, 0.1);
+    --eter-note-border: rgba(255, 43, 214, 0.5);
+
+    --eter-font: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+    --eter-radius: 10px;
+    --eter-radius-small: 8px;
+    --eter-pad: 12px;
+
+    --eter-header-bg: url(../images/header-neon.svg) center / cover;
+    --eter-header-text: #ffffff;
+    --eter-header-size: 1.3em;
+    --eter-header-weight: 800;
+    --eter-header-pad: 16px 20px;
+    --eter-header-transform: uppercase;
+    --eter-header-border: 1px solid #ff2bd6;
+
+    --eter-rank-size: 34px;
+    --eter-rank-bg: #0a0a14;
+    --eter-rank-text: #00e5ff;
+    --eter-rank-radius: 50%;
+    --eter-rank-border: 2px solid #00e5ff;
+    --eter-rank-glow: 0 0 8px rgba(0, 229, 255, 0.7);
+    --eter-rank-top: #ff2bd6;
+    --eter-rank-top-glow: 0 0 10px rgba(255, 43, 214, 0.85);
+    --eter-rank-high: #00e5ff;
+    --eter-rank-high-glow: 0 0 8px rgba(0, 229, 255, 0.7);
+
+    --eter-progress-height: 6px;
+    --eter-progress-track: rgba(255, 255, 255, 0.12);
+    --eter-progress-fill: linear-gradient(90deg, #00e5ff, #ff2bd6);
+}
+.eter-header { letter-spacing: 2px; text-shadow: 0 0 10px rgba(0, 229, 255, 0.8); }

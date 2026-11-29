@@ -1,4 +1,4 @@
-# Éter Radio (WordPress plugin) 2.1.0
+# Éter Radio (WordPress plugin) 2.2.0
 
 Now playing, Up next, Most played and Song request blocks for your site, fed live by the Éter playout.
 Requires PHP 7.3 or newer and WordPress 5.8 or newer.
@@ -24,17 +24,39 @@ All shortcodes also take `heading="…"` (the heading text) and `header="no"` (n
 ## Styling with CSS
 
 Nothing about the look is fixed in PHP or JavaScript. The plugin writes plain markup with a class on every element,
-and the bundled stylesheet is only a set of CSS variables plus rules that use them. The default look is the dark
-teal / lime / gold look of the RadioDJ plugin, including the glowing round rank numbers of the top list.
+and the bundled stylesheet is only a set of CSS variables plus rules that use them. The default look is plain: it takes
+your theme's font and colours, with thin grey lines and no pictures. Ready-made looks are available as presets.
 
 *Settings → Éter Radio* has two settings for it:
 
-- **Stylesheet**: *Éter default*, or *None* (no styling at all, so your theme and your own CSS do everything).
+- **Preset**: the look to start from (see the table below).
 - **Your CSS**: loaded after the stylesheet, on every page with an Éter block and in the block editor.
   Under the box are about 40 ready-made examples (colours, fonts, Google Fonts, pictures, rank numbers, layout) that you
   can copy or add to your CSS with one click.
 
 You can also put the CSS in your theme or in *Appearance → Customize → Additional CSS*.
+
+### Presets
+
+A preset is a small stylesheet in the `presets/` folder that only sets CSS variables on top of `assets/eter-radio.css`.
+The pictures they use are in the `images/` folder. Copy a preset file if you want to make your own variant.
+
+| Preset | Look |
+|---|---|
+| **Éter default** | plain and neutral: your theme's font and colours, thin grey lines, no pictures (the default) |
+| **Editor's Pick** | the dark radio look: charcoal, teal heading bar, lime accents, glowing gold / lime / teal rank numbers |
+| **Pink radio** | Editor's Pick with pink buttons, a dark textured heading bar (`images/header.png`), Arial and an 8px progress bar |
+| **Light** | white blocks, dark text, blue accent |
+| **Follow device** | Light, and Dark when the visitor's phone or computer is in dark mode (`prefers-color-scheme`) |
+| **Dark** | dark grey blocks, light text, blue accent |
+| **Neon night** | black with cyan and magenta glow, neon grid in the heading bar (`images/header-neon.svg`) |
+| **Sunset** | warm cream blocks, orange-to-pink sunset in the heading bar (`images/header-sunset.svg`) |
+| **Ocean** | deep blue blocks, waves in the heading bar (`images/header-ocean.svg`) |
+| **Retro vinyl** | brown and amber, serif type, a record in the heading bar (`images/header-retro.svg`) |
+| **None** | no styling at all |
+
+Order of loading: base stylesheet, then the preset, then *Your CSS*, so your own CSS always has the last word. Sites that
+used the dark look of 2.0 / 2.1 are switched to *Editor's Pick*, so they look the same as before.
 
 The bundled rules use `:where()`, so they have the lowest possible specificity: `.eter-artist { color: red }` is
 enough to override them, no `!important` needed.
@@ -54,8 +76,10 @@ enough to override them, no `!important` needed.
 }
 ```
 
-All variables are listed at the top of `assets/eter-radio.css`: colours, typography, spacing, the heading bar, the rank
-circles (size, colours, glow for the top 3 and for 4–10), the progress bar.
+All variables are listed at the top of `assets/eter-radio.css`: colours (also for the request tag, the number-of-plays
+pill, the search box and the "your request" box), typography, spacing, the heading bar, the rank numbers (size, colours,
+glow for the top 3 and for 4–10), the progress bar. `--eter-font`, `--eter-font-size`, `--eter-text` and a few more are
+left unset in the plain default, so they follow your theme until you set them.
 
 ### Layout
 
@@ -130,6 +154,10 @@ your CSS applies both to the first paint and to live updates.
 
 ## Changelog
 
+- **2.2.0**: presets. *Éter default* is now plain and neutral (follows your theme); the old dark look is the preset
+  *Editor's Pick*. New presets: Pink radio, Light, Follow device (light/dark), Dark, Neon night, Sunset, Ocean and Retro
+  vinyl, with pictures in the new `images/` folder. More colours became variables (request tag, play counts, search box,
+  borders). Sites saved with the old default keep their look (switched to Editor's Pick).
 - **2.1.0**: the settings page has a Shortcodes section with every option, and a collapsible list of CSS examples
   with Copy / Add to my CSS buttons. `@import` lines in your CSS (Google Fonts) are moved to the start automatically,
   where they have to be. All bundled rules now have single-class weight, so `.eter-rank-1 { … }` is enough to override them.

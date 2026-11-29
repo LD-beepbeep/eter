@@ -12,8 +12,6 @@ class Settings
     const OPTION = 'eter_radio_settings';
     const KEY_OPTION = 'eter_radio_key';
     const LANGUAGES = ['en_US', 'nl_NL', 'hu_HU', 'auto'];
-    // default: the bundled stylesheet; none: no bundled styling at all (the theme and your own CSS do everything).
-    const STYLES = ['default', 'none'];
 
     public static function all()
     {
@@ -22,12 +20,19 @@ class Settings
             $s = [];
         }
         $lang = isset($s['language']) ? (string) $s['language'] : 'en_US';
-        $style = isset($s['style']) ? (string) $s['style'] : 'default';
+        if (isset($s['preset'])) {
+            $preset = (string) $s['preset'];
+        } elseif (isset($s['style'])) {
+            // Saved by 2.0 / 2.1, where "default" was the dark radio look: keep that look (now called Editor's Pick).
+            $preset = $s['style'] === 'none' ? Presets::NONE : 'editors-pick';
+        } else {
+            $preset = Presets::DEFAULT_PRESET;
+        }
         return [
             'language' => in_array($lang, self::LANGUAGES, true) ? $lang : 'en_US',
             'refresh' => max(5, min(120, (int) (isset($s['refresh']) ? $s['refresh'] : 10))),
             'offline_after' => max(30, min(3600, (int) (isset($s['offline_after']) ? $s['offline_after'] : 90))),
-            'style' => in_array($style, self::STYLES, true) ? $style : 'default',
+            'preset' => Presets::is_valid($preset) ? $preset : Presets::DEFAULT_PRESET,
             'custom_css' => isset($s['custom_css']) ? (string) $s['custom_css'] : '',
         ];
     }
@@ -36,12 +41,12 @@ class Settings
     public static function sanitize(array $in)
     {
         $lang = isset($in['language']) ? (string) $in['language'] : 'en_US';
-        $style = isset($in['style']) ? (string) $in['style'] : 'default';
+        $preset = isset($in['preset']) ? (string) $in['preset'] : Presets::DEFAULT_PRESET;
         return [
             'refresh' => max(5, min(120, (int) (isset($in['refresh']) ? $in['refresh'] : 10))),
             'offline_after' => max(30, min(3600, (int) (isset($in['offline_after']) ? $in['offline_after'] : 90))),
             'language' => in_array($lang, self::LANGUAGES, true) ? $lang : 'en_US',
-            'style' => in_array($style, self::STYLES, true) ? $style : 'default',
+            'preset' => Presets::is_valid($preset) ? $preset : Presets::DEFAULT_PRESET,
             'custom_css' => self::clean_css(isset($in['custom_css']) ? (string) wp_unslash($in['custom_css']) : ''),
         ];
     }

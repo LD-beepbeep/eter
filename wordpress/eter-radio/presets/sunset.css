@@ -1,0 +1,51 @@
+/**
+ * Éter preset: Sunset - warm cream blocks with an orange-to-pink sunset in the heading bar (images/header-sunset.svg).
+ */
+.eter-block {
+    --eter-bg: #fff8f2;
+    --eter-text: #3b2417;
+    --eter-text-light: #6b4636;
+    --eter-text-muted: #9a7a68;
+    --eter-primary: #ff6f3c;
+    --eter-primary-dark: #c2185b;
+    --eter-primary-hover: #ff8a5c;
+    --eter-on-primary: #ffffff;
+    --eter-accent: #c2185b;
+    --eter-border: 1px solid #f3d9c9;
+    --eter-row-alt: #fff0e6;
+    --eter-row-current: #ffe3d1;
+    --eter-pill-bg: #ffffff;
+    --eter-pill-border: #f3d9c9;
+    --eter-input-bg: #ffffff;
+    --eter-input-border: #e8b89d;
+    --eter-input-text: #3b2417;
+    --eter-badge-text: #c2185b;
+    --eter-badge-bg: #fde4ee;
+    --eter-badge-border: #f5b5cd;
+    --eter-note-text: #c2185b;
+    --eter-note-bg: #fde4ee;
+    --eter-note-border: #f5b5cd;
+
+    --eter-font: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+    --eter-radius: 14px;
+    --eter-radius-small: 10px;
+
+    --eter-header-bg: url(../images/header-sunset.svg) center / cover;
+    --eter-header-text: #ffffff;
+    --eter-header-size: 1.3em;
+    --eter-header-pad: 18px 20px;
+    --eter-header-border: 0;
+
+    --eter-rank-size: 32px;
+    --eter-rank-bg: #ffffff;
+    --eter-rank-text: #c2185b;
+    --eter-rank-radius: 50%;
+    --eter-rank-border: 2px solid #ff6f3c;
+    --eter-rank-top: #ffb300;
+    --eter-rank-high: #e91e63;
+
+    --eter-progress-height: 6px;
+    --eter-progress-track: #f3d9c9;
+    --eter-progress-fill: linear-gradient(90deg, #ff9800, #e91e63);
+}
+.eter-header { text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }

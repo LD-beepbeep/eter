@@ -68,7 +68,15 @@ class Admin
             . '.eter-example{position:relative}.eter-code{margin:0 0 4px;padding:8px 10px;overflow:auto;background:#f6f7f7;border:1px solid #dcdcde;border-radius:3px;font-size:12px;line-height:1.5}'
             . '.eter-code code{background:none;padding:0;white-space:pre}'
             . '.eter-admin-table{max-width:900px;margin-top:8px}.eter-admin-table td,.eter-admin-table th{vertical-align:top}'
-            . '.eter-admin-table .eter-code{margin:0 0 4px}');
+            . '.eter-admin-table .eter-code{margin:0 0 4px}'
+            . '.eter-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;max-width:900px}'
+            . '.eter-preset{display:block;cursor:pointer}.eter-preset input{position:absolute;opacity:0;pointer-events:none}'
+            . '.eter-preset-card{display:block;height:100%;box-sizing:border-box;padding:10px 12px;background:#fff;border:1px solid #c3c4c7;border-radius:4px}'
+            . '.eter-preset:hover .eter-preset-card{border-color:#2271b1}'
+            . '.eter-preset input:checked+.eter-preset-card{border-color:#2271b1;box-shadow:0 0 0 2px #2271b1}'
+            . '.eter-preset input:focus-visible+.eter-preset-card{outline:2px solid #2271b1;outline-offset:2px}'
+            . '.eter-chips{display:flex;margin-bottom:8px;border:1px solid #c3c4c7;border-radius:3px;overflow:hidden;height:18px}'
+            . '.eter-chips i{flex:1}.eter-preset-desc{display:block;margin-top:3px;color:#50575e;font-size:12px;line-height:1.4}');
     }
 
     public static function save()
@@ -112,7 +120,7 @@ class Admin
             [__('Now playing', 'eter-radio'), '.eter-body  .eter-progress  .eter-progress-bar'],
             [__('Progress bar', 'eter-radio'), '.eter-progress  .eter-progress-bar  --eter-progress-height (4px)  --eter-progress-fill  --eter-progress-track'],
             [__('Song request', 'eter-radio'), '.eter-open  .eter-closed  .eter-search  .eter-results  .eter-result  .eter-button  .eter-error  .eter-mine  .eter-mine-title  .eter-mine-status'],
-            [__('Variables', 'eter-radio'), '--eter-bg  --eter-bg-image  --eter-text  --eter-text-muted  --eter-primary  --eter-accent  --eter-rank-top  --eter-rank-high  --eter-font  --eter-font-size  --eter-radius  --eter-header-bg  --eter-header-text  --eter-rank-size  … (see assets/eter-radio.css)'],
+            [__('Variables', 'eter-radio'), '--eter-bg  --eter-bg-image  --eter-text  --eter-text-muted  --eter-primary  --eter-accent  --eter-rank-top  --eter-rank-high  --eter-font  --eter-font-size  --eter-radius  --eter-header-bg  --eter-header-text  --eter-rank-size  --eter-border  --eter-badge-*  --eter-pill-*  --eter-input-*  --eter-note-*  … (see assets/eter-radio.css)'],
         ];
     }
 
@@ -240,6 +248,21 @@ class Admin
         <?php
     }
 
+    // The preset picker: a card with three colour chips, the name and a description for each look.
+    private static function preset_cards($current)
+    {
+        echo '<div class="eter-presets" role="radiogroup">';
+        foreach (Presets::all() as $slug => $p) {
+            echo '<label class="eter-preset"><input type="radio" name="preset" value="' . esc_attr($slug) . '"' . checked($current, $slug, false) . '>';
+            echo '<span class="eter-preset-card"><span class="eter-chips">';
+            foreach ($p[2] as $colour) {
+                echo '<i style="background:' . esc_attr($colour) . '"></i>';
+            }
+            echo '</span><strong>' . esc_html($p[0]) . '</strong><span class="eter-preset-desc">' . esc_html($p[1]) . '</span></span></label>';
+        }
+        echo '</div>';
+    }
+
     // Under the CSS box: a collapsible list of examples and the collapsible list of classes and variables.
     private static function css_help()
     {
@@ -356,13 +379,10 @@ class Admin
                         <td><input id="eter-offline" name="offline_after" type="number" min="30" max="3600" value="<?php echo (int) $set['offline_after']; ?>" class="small-text"> <?php esc_html_e('seconds without an update from Éter (requests are closed meanwhile)', 'eter-radio'); ?></td>
                     </tr>
                     <tr>
-                        <th scope="row"><label for="eter-style"><?php esc_html_e('Stylesheet', 'eter-radio'); ?></label></th>
+                        <th scope="row"><?php esc_html_e('Preset', 'eter-radio'); ?></th>
                         <td>
-                            <select id="eter-style" name="style">
-                                <option value="default"<?php selected($set['style'], 'default'); ?>><?php esc_html_e('Éter default (dark radio look)', 'eter-radio'); ?></option>
-                                <option value="none"<?php selected($set['style'], 'none'); ?>><?php esc_html_e('None (plain, style it yourself)', 'eter-radio'); ?></option>
-                            </select>
-                            <p class="description"><?php esc_html_e('The default stylesheet only sets CSS variables and classes, so everything can be overridden. With “None” the blocks have no styling of their own.', 'eter-radio'); ?></p>
+                            <?php self::preset_cards($set['preset']); ?>
+                            <p class="description"><?php esc_html_e('Pick a look to start from. Your CSS below is loaded after it, so you can still change anything. The preset files are in the presets folder of the plugin; copy one if you want to make your own.', 'eter-radio'); ?></p>
                         </td>
                     </tr>
                     <tr>

@@ -506,3 +506,75 @@ msgstr "Afbeeldingen: upload ze in de Mediabibliotheek en gebruik hun adres, bij
 
 msgid "Add the Now playing, Up next, Most played and Song request blocks in the block editor (Widgets category). Do you not use the block editor? Use the shortcodes below."
 msgstr "Voeg de blokken Nu op de radio, Straks, Meest gedraaid en Verzoeknummer toe in de blokeditor (categorie Widgets). Gebruik je de blokeditor niet? Gebruik dan de shortcodes hieronder."
+
+msgid "Preset"
+msgstr "Voorinstelling"
+
+msgid "Pick a look to start from. Your CSS below is loaded after it, so you can still change anything. The preset files are in the presets folder of the plugin; copy one if you want to make your own."
+msgstr "Kies een uiterlijk om mee te beginnen. Je eigen CSS hieronder wordt daarna geladen, dus je kunt nog alles aanpassen. De bestanden van de voorinstellingen staan in de map presets van de plugin; kopieer er een als je een eigen variant wilt maken."
+
+msgid "Éter default"
+msgstr "Éter standaard"
+
+msgid "Plain and neutral: your theme’s font and colours, thin grey lines, no pictures. The best starting point for your own CSS."
+msgstr "Simpel en neutraal: het lettertype en de kleuren van je thema, dunne grijze lijnen, geen afbeeldingen. Het beste startpunt voor je eigen CSS."
+
+msgid "Editor’s Pick"
+msgstr "Editor’s Pick"
+
+msgid "The dark radio look: charcoal blocks, a teal heading bar, lime accents and glowing gold, lime and teal rank numbers."
+msgstr "De donkere radiolook: antraciet blokken, een groenblauwe titelbalk, limoenkleurige accenten en gloeiende goud-, limoen- en groenblauwe positienummers."
+
+msgid "Pink radio"
+msgstr "Roze radio"
+
+msgid "Editor’s Pick with pink buttons and rings, a dark textured heading bar, Arial and a thicker progress bar."
+msgstr "Editor’s Pick met roze knoppen en ringen, een donkere titelbalk met structuur, Arial en een dikkere voortgangsbalk."
+
+msgid "Light"
+msgstr "Licht"
+
+msgid "Clean white blocks with dark text and a blue accent."
+msgstr "Strakke witte blokken met donkere tekst en een blauw accent."
+
+msgid "Follow device"
+msgstr "Volg apparaat"
+
+msgid "Light, and automatically dark when the visitor’s phone or computer is set to dark mode."
+msgstr "Licht, en automatisch donker als de telefoon of computer van de bezoeker op donkere modus staat."
+
+msgid "Dark"
+msgstr "Donker"
+
+msgid "Dark grey blocks with light text and a blue accent."
+msgstr "Donkergrijze blokken met lichte tekst en een blauw accent."
+
+msgid "Neon night"
+msgstr "Neonnacht"
+
+msgid "Black with cyan and magenta glow and a neon grid in the heading bar."
+msgstr "Zwart met cyaan en magenta gloed en een neonraster in de titelbalk."
+
+msgid "Sunset"
+msgstr "Zonsondergang"
+
+msgid "Warm cream blocks with an orange-to-pink sunset in the heading bar."
+msgstr "Warme crèmekleurige blokken met een oranje-roze zonsondergang in de titelbalk."
+
+msgid "Ocean"
+msgstr "Oceaan"
+
+msgid "Deep blue blocks with waves in the heading bar and turquoise accents."
+msgstr "Diepblauwe blokken met golven in de titelbalk en turquoise accenten."
+
+msgid "Retro vinyl"
+msgstr "Retro vinyl"
+
+msgid "Warm brown and amber with serif type and a record in the heading bar."
+msgstr "Warm bruin en amber met schreefletters en een langspeelplaat in de titelbalk."
+
+msgid "None"
+msgstr "Geen"
+
+msgid "No styling at all: your theme and your own CSS do everything."
+msgstr "Helemaal geen opmaak: je thema en je eigen CSS doen alles."

@@ -506,3 +506,75 @@ msgstr "Képek: töltsd fel őket a Médiatárba, és használd a címüket, pé
 
 msgid "Add the Now playing, Up next, Most played and Song request blocks in the block editor (Widgets category). Do you not use the block editor? Use the shortcodes below."
 msgstr "Add hozzá a Most szól, Következő számok, Legtöbbet játszott és Számkérés blokkokat a blokkszerkesztőben (Widgetek kategória). Nem használod a blokkszerkesztőt? Használd az alábbi shortcode-okat."
+
+msgid "Preset"
+msgstr "Előbeállítás"
+
+msgid "Pick a look to start from. Your CSS below is loaded after it, so you can still change anything. The preset files are in the presets folder of the plugin; copy one if you want to make your own."
+msgstr "Válassz egy kinézetet kiindulásnak. Az alábbi saját CSS ezután töltődik be, így bármit módosíthatsz. Az előbeállítások fájljai a bővítmény presets mappájában vannak; másold le valamelyiket, ha saját változatot szeretnél."
+
+msgid "Éter default"
+msgstr "Éter alapértelmezett"
+
+msgid "Plain and neutral: your theme’s font and colours, thin grey lines, no pictures. The best starting point for your own CSS."
+msgstr "Egyszerű és semleges: a sablonod betűtípusa és színei, vékony szürke vonalak, képek nélkül. A legjobb kiindulópont a saját CSS-hez."
+
+msgid "Editor’s Pick"
+msgstr "Editor’s Pick"
+
+msgid "The dark radio look: charcoal blocks, a teal heading bar, lime accents and glowing gold, lime and teal rank numbers."
+msgstr "A sötét rádiós kinézet: szénszürke blokkok, kékeszöld címsáv, lime akcentusok, valamint fénylő arany, lime és kékeszöld helyezésszámok."
+
+msgid "Pink radio"
+msgstr "Rózsaszín rádió"
+
+msgid "Editor’s Pick with pink buttons and rings, a dark textured heading bar, Arial and a thicker progress bar."
+msgstr "Editor’s Pick rózsaszín gombokkal és gyűrűkkel, sötét, texturált címsávval, Arial betűtípussal és vastagabb folyamatjelző sávval."
+
+msgid "Light"
+msgstr "Világos"
+
+msgid "Clean white blocks with dark text and a blue accent."
+msgstr "Tiszta fehér blokkok sötét szöveggel és kék akcentussal."
+
+msgid "Follow device"
+msgstr "Eszközt követő"
+
+msgid "Light, and automatically dark when the visitor’s phone or computer is set to dark mode."
+msgstr "Világos, és automatikusan sötét, ha a látogató telefonja vagy számítógépe sötét módban van."
+
+msgid "Dark"
+msgstr "Sötét"
+
+msgid "Dark grey blocks with light text and a blue accent."
+msgstr "Sötétszürke blokkok világos szöveggel és kék akcentussal."
+
+msgid "Neon night"
+msgstr "Neon éjszaka"
+
+msgid "Black with cyan and magenta glow and a neon grid in the heading bar."
+msgstr "Fekete, ciánkék és magenta fénnyel, a címsávban neonrácsos mintával."
+
+msgid "Sunset"
+msgstr "Naplemente"
+
+msgid "Warm cream blocks with an orange-to-pink sunset in the heading bar."
+msgstr "Meleg krémszínű blokkok, a címsávban narancs-rózsaszín naplementével."
+
+msgid "Ocean"
+msgstr "Óceán"
+
+msgid "Deep blue blocks with waves in the heading bar and turquoise accents."
+msgstr "Mélykék blokkok hullámokkal a címsávban és türkiz akcentusokkal."
+
+msgid "Retro vinyl"
+msgstr "Retro bakelit"
+
+msgid "Warm brown and amber with serif type and a record in the heading bar."
+msgstr "Meleg barna és borostyán, talpas betűtípussal és bakelitlemezzel a címsávban."
+
+msgid "None"
+msgstr "Nincs"
+
+msgid "No styling at all: your theme and your own CSS do everything."
+msgstr "Egyáltalán nincs formázás: a sablonod és a saját CSS-ed csinál mindent."

@@ -1,5 +1,7 @@
 /**
- * Éter Radio - default stylesheet (the dark radio look of the RadioDJ plugin).
+ * Éter Radio - base stylesheet. The default look is plain: it takes your theme's font and text colour, has no
+ * background picture and no bright colours. The presets in the presets/ folder (Settings → Éter Radio → Preset) only
+ * change the variables below, and your own CSS can do the same.
  *
  * Everything that makes up the look is a CSS variable on .eter-block, and every element of the blocks has its own
  * class. To restyle, override the variables or the classes in Settings → Éter Radio → Your CSS (or in your theme):
@@ -7,8 +9,11 @@
  *     .eter-block { --eter-primary: #e91e63; --eter-font: Georgia, serif; --eter-bg-image: url(/wp-content/uploads/bg.jpg); }
  *     .eter-top .eter-rank-1 { background: url(/wp-content/uploads/gold.svg) center / contain no-repeat; }
  *
- * Specificity: the rules below use :where(), so they have the lowest possible weight. A plain ".eter-artist { ... }" in
- * your own CSS is enough to override them (no !important, no longer selector).
+ * Specificity: the rules below have the weight of one class, so a plain ".eter-artist { ... }" in your own CSS is
+ * enough to override them (no !important, no longer selector).
+ *
+ * Variables that are not set at all (so they follow your theme): --eter-font, --eter-font-size, --eter-text,
+ * --eter-text-light, --eter-header-text, --eter-rank-text, --eter-input-text. A preset or your CSS can set them.
  *
  * The markup (all blocks):
  *
@@ -27,34 +32,42 @@
    VARIABLES - change these first
    ========================================================= */
 .eter-block {
-    /* colours */
-    --eter-bg: #171b20;
-    --eter-text: #e9f1f1;
-    --eter-text-light: #b8c2c2;          /* titles */
-    --eter-text-muted: #9fb0b0;
-    --eter-primary: #2ea3a3;             /* teal */
-    --eter-primary-dark: #123d3d;
-    --eter-primary-hover: #37bcbc;
-    --eter-on-primary: #04211f;          /* text on a primary-coloured button */
-    --eter-accent: #8dc63f;              /* lime */
-    --eter-warn: #f0a840;
-    --eter-danger: #ff8c8c;
-    --eter-row-alt: rgba(46, 163, 163, 0.06);   /* every other row */
-    --eter-row-current: rgba(141, 198, 63, 0.12);
+    /* colours: neutral greys that work on a light and on a dark page */
+    --eter-bg: transparent;
+    --eter-text-muted: #7d7d7d;
+    --eter-primary: #3c434a;             /* buttons, search focus */
+    --eter-primary-dark: #1d2327;
+    --eter-primary-hover: #1d2327;
+    --eter-on-primary: #ffffff;          /* text on a primary-coloured button */
+    --eter-accent: currentColor;         /* progress bar, request tag */
+    --eter-warn: #b45309;
+    --eter-danger: #b32d2e;
+    --eter-border: 1px solid rgba(128, 128, 128, 0.35);       /* around a block; "0" for none */
+    --eter-row-alt: rgba(128, 128, 128, 0.08);                /* every other row */
+    --eter-row-current: rgba(128, 128, 128, 0.12);            /* the track on air */
+    --eter-pill-bg: transparent;                              /* number of plays */
+    --eter-pill-border: rgba(128, 128, 128, 0.4);
+    --eter-input-bg: transparent;                             /* search box */
+    --eter-input-border: rgba(128, 128, 128, 0.55);
+    --eter-input-shadow: none;
+    --eter-badge-text: currentColor;                          /* the request tag */
+    --eter-badge-bg: transparent;
+    --eter-badge-border: rgba(128, 128, 128, 0.55);
+    --eter-note-text: currentColor;                           /* "your request" box */
+    --eter-note-bg: rgba(128, 128, 128, 0.1);
+    --eter-note-border: rgba(128, 128, 128, 0.35);
 
     /* typography */
-    --eter-font: Arial, sans-serif;
-    --eter-font-size: 14px;
     --eter-line-height: 1.4;
     --eter-artist-weight: bold;
     --eter-artist-style: normal;
     --eter-title-weight: normal;
-    --eter-title-style: italic;
+    --eter-title-style: normal;
 
     /* shape and spacing */
-    --eter-radius: 6px;
-    --eter-radius-small: 8px;
-    --eter-pad: 12px;
+    --eter-radius: 4px;
+    --eter-radius-small: 4px;
+    --eter-pad: 10px;
     --eter-gap: 10px;
     --eter-margin: 0 0 1.5em;
 
@@ -65,30 +78,29 @@
     --eter-bg-repeat: no-repeat;
 
     /* heading bar */
-    --eter-header-bg: linear-gradient(135deg, var(--eter-primary-dark) 0%, var(--eter-primary) 50%, var(--eter-primary-dark) 100%);
-    --eter-header-text: #d8d8d8;
-    --eter-header-size: 1.3em;
+    --eter-header-bg: transparent;
+    --eter-header-size: 1.15em;
     --eter-header-weight: bold;
-    --eter-header-pad: 16px 20px;
-    --eter-header-shadow: inset 0 -14px 69px -20px rgba(28, 170, 189, 1);
+    --eter-header-pad: 10px 12px;
+    --eter-header-shadow: none;
     --eter-header-transform: none;
+    --eter-header-border: 1px solid rgba(128, 128, 128, 0.35);   /* under the heading; "0" for none */
 
-    /* rank numbers (the circles of the top list) */
-    --eter-rank-size: 36px;
-    --eter-rank-font-size: 17px;
-    --eter-rank-bg: #e9f1f1;
-    --eter-rank-text: var(--eter-primary-dark);
-    --eter-rank-radius: 50%;
-    --eter-rank-border: 1px solid var(--eter-primary);
-    --eter-rank-glow: 0 0 6px rgba(46, 163, 163, 0.7), 0 0 12px rgba(46, 163, 163, 0.35);
-    --eter-rank-top: #ffc107;            /* gold, places 1-3 */
-    --eter-rank-top-glow: 0 0 7px rgba(255, 193, 7, 0.85), 0 0 15px rgba(255, 193, 7, 0.45);
-    --eter-rank-high: #8dc63f;           /* lime, places 4-10 */
-    --eter-rank-high-glow: 0 0 7px rgba(141, 198, 63, 0.8), 0 0 15px rgba(141, 198, 63, 0.4);
+    /* rank numbers (the numbers of the top list) */
+    --eter-rank-size: 28px;
+    --eter-rank-font-size: 1em;
+    --eter-rank-bg: transparent;
+    --eter-rank-radius: 0;
+    --eter-rank-border: 0;
+    --eter-rank-glow: none;
+    --eter-rank-top: currentColor;       /* ring colour, places 1-3 */
+    --eter-rank-top-glow: none;
+    --eter-rank-high: currentColor;      /* ring colour, places 4-10 */
+    --eter-rank-high-glow: none;
 
     /* progress bar of Now playing */
     --eter-progress-height: 4px;
-    --eter-progress-track: rgba(255, 255, 255, 0.12);
+    --eter-progress-track: rgba(128, 128, 128, 0.25);
     --eter-progress-fill: var(--eter-accent);
 }
 
@@ -99,15 +111,16 @@
     box-sizing: border-box;
     margin: var(--eter-margin);
     overflow: hidden;
-    color: var(--eter-text);
-    font-family: var(--eter-font);
-    font-size: var(--eter-font-size);
+    color: var(--eter-text, inherit);
+    font-family: var(--eter-font, inherit);
+    font-size: var(--eter-font-size, inherit);
     line-height: var(--eter-line-height);
     background-color: var(--eter-bg);
     background-image: var(--eter-bg-image);
     background-size: var(--eter-bg-size);
     background-position: var(--eter-bg-position);
     background-repeat: var(--eter-bg-repeat);
+    border: var(--eter-border);
     border-radius: var(--eter-radius);
 }
 :where(.eter-block) *,
@@ -126,7 +139,7 @@
 :where(.eter-block) .eter-header {
     margin: 0;
     padding: var(--eter-header-pad);
-    color: var(--eter-header-text);
+    color: var(--eter-header-text, inherit);
     font-size: var(--eter-header-size);
     font-weight: var(--eter-header-weight);
     text-transform: var(--eter-header-transform);
@@ -134,17 +147,18 @@
     text-align: left;
     background: var(--eter-header-bg);
     box-shadow: var(--eter-header-shadow);
+    border-bottom: var(--eter-header-border);
     border-radius: var(--eter-radius) var(--eter-radius) 0 0;
 }
 
 /* ---------- a track ---------- */
 :where(.eter-block) .eter-artist {
-    color: var(--eter-text);
+    color: var(--eter-text, inherit);
     font-weight: var(--eter-artist-weight);
     font-style: var(--eter-artist-style);
 }
 :where(.eter-block) .eter-title {
-    color: var(--eter-text-light);
+    color: var(--eter-text-light, inherit);
     font-weight: var(--eter-title-weight);
     font-style: var(--eter-title-style);
 }
@@ -160,13 +174,13 @@
     display: inline-block;
     margin-left: 8px;
     padding: 2px 8px;
-    color: var(--eter-accent);
+    color: var(--eter-badge-text);
     font-size: 11px;
     font-style: normal;
     font-weight: normal;
     vertical-align: middle;
-    background: rgba(141, 198, 63, 0.12);
-    border: 1px solid rgba(141, 198, 63, 0.35);
+    background: var(--eter-badge-bg);
+    border: 1px solid var(--eter-badge-border);
     border-radius: 10px;
 }
 
@@ -202,8 +216,8 @@
     color: var(--eter-text-muted);
     font-size: 11px;
     white-space: nowrap;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--eter-pill-bg);
+    border: 1px solid var(--eter-pill-border);
     border-radius: 10px;
 }
 
@@ -215,8 +229,7 @@
     justify-content: center;
     width: var(--eter-rank-size);
     height: var(--eter-rank-size);
-    color: var(--eter-rank-text);
-    font-family: Arial, sans-serif;
+    color: var(--eter-rank-text, inherit);
     font-size: var(--eter-rank-font-size);
     font-weight: bold;
     font-variant-numeric: tabular-nums;
@@ -302,13 +315,13 @@
     width: 100%;
     margin: 0;
     padding: 10px 12px;
-    color: var(--eter-text);
+    color: var(--eter-input-text, inherit);
     font: inherit;
     font-size: 1em;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: var(--eter-input-bg);
+    border: 1px solid var(--eter-input-border);
     border-radius: var(--eter-radius-small);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+    box-shadow: var(--eter-input-shadow);
     transition: border-color 0.3s ease;
 }
 :where(.eter-request .eter-search):focus {
@@ -365,12 +378,12 @@
 :where(.eter-request) .eter-mine {
     margin: 0 var(--eter-pad) var(--eter-pad);
     padding: 10px 12px;
-    background: rgba(141, 198, 63, 0.12);
-    border: 1px solid rgba(141, 198, 63, 0.4);
+    background: var(--eter-note-bg);
+    border: 1px solid var(--eter-note-border);
     border-radius: var(--eter-radius-small);
 }
 :where(.eter-request) .eter-mine-title {
-    color: var(--eter-accent);
+    color: var(--eter-note-text);
     font-weight: bold;
 }
 :where(.eter-request) .eter-mine-status {

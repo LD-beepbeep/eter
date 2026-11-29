@@ -1,0 +1,54 @@
+/**
+ * Éter preset: Retro vinyl - warm brown and amber, serif type, and a record in the heading bar (images/header-retro.svg).
+ */
+.eter-block {
+    --eter-bg: #2a1c12;
+    --eter-text: #f3e3c3;
+    --eter-text-light: #e2cc9f;
+    --eter-text-muted: #b39a73;
+    --eter-primary: #e39a2d;
+    --eter-primary-dark: #6b3a0f;
+    --eter-primary-hover: #f0b24f;
+    --eter-on-primary: #2a1c12;
+    --eter-accent: #e39a2d;
+    --eter-warn: #ffb74d;
+    --eter-danger: #ff9e80;
+    --eter-border: 3px double #8a5a2b;
+    --eter-row-alt: rgba(227, 154, 45, 0.07);
+    --eter-row-current: rgba(227, 154, 45, 0.16);
+    --eter-pill-bg: rgba(0, 0, 0, 0.2);
+    --eter-pill-border: rgba(227, 154, 45, 0.35);
+    --eter-input-bg: rgba(0, 0, 0, 0.25);
+    --eter-input-border: rgba(227, 154, 45, 0.5);
+    --eter-input-text: #f3e3c3;
+    --eter-badge-text: #2a1c12;
+    --eter-badge-bg: #e39a2d;
+    --eter-badge-border: #e39a2d;
+    --eter-note-text: #f0b24f;
+    --eter-note-bg: rgba(227, 154, 45, 0.14);
+    --eter-note-border: rgba(227, 154, 45, 0.5);
+
+    --eter-font: Georgia, "Times New Roman", serif;
+    --eter-title-style: italic;
+    --eter-radius: 4px;
+    --eter-radius-small: 3px;
+
+    --eter-header-bg: #1a110a url(../images/header-retro.svg) right center / contain no-repeat;
+    --eter-header-text: #f3e3c3;
+    --eter-header-size: 1.4em;
+    --eter-header-pad: 18px 22px;
+    --eter-header-transform: uppercase;
+    --eter-header-border: 3px double #8a5a2b;
+
+    --eter-rank-size: 34px;
+    --eter-rank-bg: #e39a2d;
+    --eter-rank-text: #2a1c12;
+    --eter-rank-radius: 50%;
+    --eter-rank-border: 2px solid #f3e3c3;
+    --eter-rank-top: #ffd54f;
+    --eter-rank-high: #f3e3c3;
+
+    --eter-progress-height: 6px;
+    --eter-progress-track: rgba(0, 0, 0, 0.35);
+}
+.eter-header { letter-spacing: 3px; }
