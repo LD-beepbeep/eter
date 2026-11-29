@@ -2230,5 +2230,20 @@
  "Jobb Ctrl": "Right Ctrl",
  "Következő\\nJobb Ctrl": "Next\\nRight Ctrl",
  "Következő\\n%1 lejátszó · Jobb Ctrl": "Next\\nPlayer %1 · Right Ctrl",
- "Következő (jobb Ctrl)": "Next (right Ctrl)"
+ "Következő (jobb Ctrl)": "Next (right Ctrl)",
+ "A következő elem betöltődik, de te indítod a jobb Ctrl-lal (F9)": "The next item is loaded, but you start it with the right Ctrl (F9)",
+ "Asszisztált üzemmód: a következő elemet a jobb Ctrl-lal indítod.": "Assist mode: you start the next item with the right Ctrl key.",
+ "IDŐZÍTÉS": "TIMED",
+ "Időzítés: „%1” bekerült a playlistbe, %2-kor szól.": "Timed: “%1” is in the playlist, it plays at %2.",
+ "Öt perccel előbb bekerül a playlistbe, fix időponttal; az időpontban a „Fix időpontkor” szabály szerint indul (kiúsztatja vagy megvárja a szóló elemet). Az óraséma ugyanerre az időre eső fix eleme utána szól.": "Goes into the playlist five minutes early, with a fixed time; at its time it starts by the “At a fixed time” rule (fades out or waits for the item on air). The clock's fixed item for the same time plays after it.",
+ "Öt perccel előbb bekerül a playlistbe, fix időponttal; az időpontban elindul, a szóló elemet kiúsztatja – asszisztált módban is. Az óraséma ugyanerre az időre eső fix eleme utána szól.": "Goes into the playlist five minutes early, with a fixed time; at its time it starts and fades out the item on air – in Assist mode too. The clock's fixed item for the same time plays after it.",
+ "A szerver tanúsítványát nem ellenőrzi (helyi hálózat, saját aláírású tanúsítvány)": "Do not verify the server's certificate (local network, self-signed certificate)",
+ "A MariaDB-ügyfélkönyvtár alapból ellenőrzi a szerver TLS-tanúsítványát, ezért egy másik gépen futó, saját aláírású tanúsítványú (vagy TLS nélküli) szerverhez nem kapcsolódik. Bekapcsolva a kapcsolat titkosított marad (ha a szerver tudja), csak a tanúsítványt nem ellenőrzi: megbízható helyi hálózaton ajánlott, interneten át nem.": "The MariaDB client library verifies the server's TLS certificate by default, so it does not connect to a server on another computer that has a self-signed certificate (or no TLS). When this is on, the connection stays encrypted (if the server supports it), only the certificate is not checked: recommended on a trusted local network, not over the internet.",
+ "Ha a szerver a helyi hálózaton saját aláírású tanúsítványt használ (vagy TLS nélkül fut), kapcsold be „A szerver tanúsítványát nem ellenőrzi” beállítást.": "If the server on your local network uses a self-signed certificate (or runs without TLS), turn on “Do not verify the server's certificate”.",
+ "Sweeper csak intróra": "Sweeper only over an intro",
+ "A sweeper csak akkor fekszik rá a szám elejére, ha a számnak van intrója (az elemszerkesztőben vagy a mix editorban megjelölve), és a sweeper belefér. Ha nincs intró, vagy a sweeper hosszabb, a sweeper önállóan, a szám előtt szól, így nem beszél bele az énekbe.": "A sweeper is laid over the start of a song only if the song has an intro (marked in the item editor or the mix editor) and the sweeper fits into it. If there is no intro, or the sweeper is longer, the sweeper plays on its own before the song, so it never talks over the vocals.",
+ "Sweeper": "Sweeper",
+ "csak intróra fekszik rá": "only over an intro",
+ "mindig ráfekszik a szám elejére": "always over the start of the song",
+ "Csak intróra: a sweeper csak akkor fekszik rá a szám elejére, ha a számnak van intrója (az elemszerkesztőben vagy a mix editorban megjelölve), és a sweeper belefér; különben önállóan, a szám előtt szól, így nem beszél bele az énekbe. Mindig: intró nélküli számra is ráfekszik.": "Only over an intro: a sweeper is laid over the start of a song only if the song has an intro (marked in the item editor or the mix editor) and the sweeper fits into it; otherwise it plays on its own before the song, so it never talks over the vocals. Always: it is laid over songs without an intro too."
 }

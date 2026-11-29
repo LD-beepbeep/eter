@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.39.2
+- **Fixed (reported by a user): no connection to an SQL server on another computer** ("TLS/SSL error: Certificate
+  verification failure: The certificate is NOT trusted"). The MariaDB client library in the Windows build (Connector/C
+  3.4 and later) verifies the server's TLS certificate by default; a server on the local network usually has a
+  self-signed certificate (or no TLS), so the connection was refused. On the same computer (localhost) it does not
+  check, which is why it did not show up there.
+  - *Settings → SQL server* has a new option: **Do not verify the server's certificate (local network, self-signed
+    certificate)**. The connection stays encrypted if the server supports it; only the certificate is not checked.
+    Recommended on a trusted local network, not over the internet.
+  - When the connection fails on the certificate, the error message points to this option.
+- **Sweeper only over an intro** (requested by a user; *Scheduler → Rules → Sweeper*: *only over an intro*, the
+  default, or *always over the start of the song*, as before). A clock's sweeper is laid
+  over the start of the next song only if the song has an intro marked and the sweeper fits into it (½ s tolerance).
+  Otherwise the sweeper plays on its own before the song, so it never talks over the vocals. This is decided when the
+  hour is generated, and checked again before playback (if an intro was removed or the rule switched on since then).
+  Overlays laid by hand are not affected.
+
+## 0.39.1
+- **Fixed (reported by a user): timed events at the top of the hour.** A timed event was only put into the playlist
+  when it was due. At the same second the clock's fixed first item (for example a station ID at 00:00) wanted to start
+  too, and the two re-ordered the players against each other: the order was not always the same, an item could play
+  twice, or a jingle could be cut.
+  - *As next* and *Start immediately* events now go into the playlist five minutes before their time, with a fixed
+    time and a TIMED tag, so they can be seen (and moved or removed) in advance.
+  - The event goes in front of the clock's fixed item for the same time: first the event (for example the time
+    announcement at 14:00:00), then the station ID, then the rest of the hour. A fixed item does not fade out a fixed
+    or timed item that is playing for the same time: they play one after the other.
+  - At its time the event starts like the clock's fixed items, by *At a fixed time* (fade out or wait for the item on
+    air); *Start immediately* always fades out what is on air, in Assist mode too. *End of playlist* works as before.
+  - The same event is never put in twice for the same time.
+- The Assist mode hints still named the space bar; they now say the right Ctrl key.
+
 ## 0.39.0
 - **Next is now the right Ctrl key** (it was Space). The left Ctrl and the Ctrl shortcuts (Ctrl+L, Ctrl+Q…) work as
   before; Space no longer starts a player, so it cannot start one by accident. The right Ctrl works in the main window

@@ -40,6 +40,7 @@ Config Config::load()
     c.user = s.value(QStringLiteral("sql/user")).toString();
     c.password = s.value(QStringLiteral("sql/password")).toString();
     c.database = s.value(QStringLiteral("sql/database")).toString();
+    c.verifyCert = s.value(QStringLiteral("sql/verifyCert"), true).toBool();
     return c;
 }
 
@@ -52,6 +53,7 @@ void Config::save() const
     s.setValue(QStringLiteral("sql/user"), user);
     s.setValue(QStringLiteral("sql/password"), password);
     s.setValue(QStringLiteral("sql/database"), database.trimmed());
+    s.setValue(QStringLiteral("sql/verifyCert"), verifyCert);
 }
 
 QString clientId()
@@ -163,10 +165,26 @@ QString openServer(const Config &cfg, const QString &name)
     db.setUserName(cfg.user);
     db.setPassword(cfg.password);
     db.setDatabaseName(cfg.database.trimmed());
-    db.setConnectOptions(QStringLiteral("MYSQL_OPT_CONNECT_TIMEOUT=5;MYSQL_OPT_READ_TIMEOUT=30;MYSQL_OPT_WRITE_TIMEOUT=30"));
+    QString options = QStringLiteral("MYSQL_OPT_CONNECT_TIMEOUT=5;MYSQL_OPT_READ_TIMEOUT=30;MYSQL_OPT_WRITE_TIMEOUT=30");
+    // Tanúsítvány-ellenőrzés nélkül: a MariaDB-ügyfélkönyvtár környezeti változója (minden Qt-verzióval működik), és a
+    // Qt 6.10-től elfogadott kapcsolódási beállítás is.
+    if (cfg.verifyCert) {
+        qunsetenv("MARIADB_TLS_DISABLE_PEER_VERIFICATION");
+    } else {
+        qputenv("MARIADB_TLS_DISABLE_PEER_VERIFICATION", "1");
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+        options += QStringLiteral(";MYSQL_OPT_SSL_VERIFY_SERVER_CERT=0");
+#endif
+    }
+    db.setConnectOptions(options);
     if (!db.open()) {
-        const QString e = db.lastError().text().trimmed();
-        return e.isEmpty() ? TR("A kapcsolat nem jött létre.") : e;
+        QString e = db.lastError().text().trimmed();
+        if (e.isEmpty()) return TR("A kapcsolat nem jött létre.");
+        if (cfg.verifyCert && (e.contains(QStringLiteral("certificate"), Qt::CaseInsensitive) || e.contains(QStringLiteral("SSL is required"), Qt::CaseInsensitive)
+                               || e.contains(QStringLiteral("TLS/SSL"), Qt::CaseInsensitive)))
+            e += QStringLiteral("\n") + TR("Ha a szerver a helyi hálózaton saját aláírású tanúsítványt használ (vagy TLS nélkül fut), "
+                                           "kapcsold be „A szerver tanúsítványát nem ellenőrzi” beállítást.");
+        return e;
     }
     QSqlQuery q(db);
     q.exec(QStringLiteral("SET NAMES utf8mb4"));

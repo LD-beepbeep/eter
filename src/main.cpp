@@ -1219,8 +1219,16 @@ int main(int argc, char **argv)
                         emit sp->editingFinished();
                     }
                 }
+                if (qEnvironmentVariableIsSet("ETER_SQL_NOVERIFY"))
+                    if (auto *c = dlg->findChild<QCheckBox *>("sqlNoVerify")) c->setChecked(true);
                 if (auto *b = dlg->findChild<QPushButton *>("sqlTest")) b->click();
                 if (auto *r = dlg->findChild<QLabel *>("sqlTestResult")) std::printf("teszt: %s\n", qPrintable(r->text()));
+                std::fflush(stdout);
+                if (qEnvironmentVariableIsSet("ETER_SQL_TESTONLY")) {
+                    dlg->grab().save(dir + "/settings_sql.png");
+                    QApplication::exit(0);
+                    return;
+                }
                 if (auto *b = dlg->findChild<QPushButton *>("sqlUpload")) b->click();
                 if (auto *r = dlg->findChild<QLabel *>("sqlTestResult")) std::printf("feltöltés: %s\n", qPrintable(r->text()));
                 QTimer::singleShot(1500, dlg, [dlg, dir] {
@@ -2320,6 +2328,154 @@ int main(int argc, char **argv)
         });
         sampler->start(20);
         QTimer::singleShot(qEnvironmentVariableIntValue("ETER_SMARTMIX_SECS") * 1000 + 2500, &window, [] { QApplication::exit(0); });
+    }
+    if (qEnvironmentVariableIsSet("ETER_SWEEP_TEST")) {
+        // Fejlesztéshez: sweeper csak intróra. ETER_SWEEP_TEST = a song.mp3 és a jingle.mp3 mappája. Hat hely, mindegyik
+        // előtt sweeper; a páros dalnak 8 mp intrója van, a páratlannak nincs. ETER_SWEEP_OFF=1: a szabály kikapcsolva.
+        const QString dir = qEnvironmentVariable("ETER_SWEEP_TEST");
+        const int music = db.addCategory(QStringLiteral("Zene"), "music", "#5cb0ff");
+        const int sweepers = db.addCategory(QStringLiteral("Sweeper"), "jingle", "#f5a524");
+        for (int i = 0; i < 6; ++i) {
+            Item it;
+            it.categoryId = music;
+            it.path = dir + QStringLiteral("/dal%1.mp3").arg(i);
+            QFile::link(dir + "/song.mp3", it.path);
+            it.title = QStringLiteral("Dal %1 (%2)").arg(i + 1).arg(i % 2 ? QStringLiteral("intró nélkül") : QStringLiteral("8 mp intró"));
+            it.artist = QStringLiteral("Előadó %1").arg(i + 1);
+            it.durationMs = 180000;
+            const int id = db.addItem(it);
+            if (i % 2 == 0) db.setItemIntro(id, 8000);
+        }
+        for (int i = 0; i < 3; ++i) {
+            Item it;
+            it.categoryId = sweepers;
+            it.path = dir + QStringLiteral("/sw%1.mp3").arg(i);
+            QFile::link(dir + "/jingle.mp3", it.path);
+            it.title = QStringLiteral("Sweeper %1").arg(i + 1);
+            it.durationMs = 4000;
+            db.addItem(it);
+        }
+        const int clock = db.addClock(QStringLiteral("Óra"), "#f5a524");
+        for (int i = 0; i < 6; ++i) {
+            ClockSlot s;
+            s.clockId = clock;
+            s.type = "category";
+            s.categoryId = music;
+            s.sweeperCategoryId = sweepers;
+            db.addSlot(s);
+        }
+        for (int d = 0; d < 7; ++d)
+            for (int h = 0; h < 24; ++h) db.setGrid(d, h, clock);
+        db.setSetting("artist_separation_min", "0");
+        db.setSetting("title_separation_min", "0");
+        db.setSetting("generate_ahead_hours", "1");
+        if (qEnvironmentVariableIsSet("ETER_SWEEP_OFF")) db.setSetting("sweeper_intro_only", "0");
+        db.notifyItemsChanged();
+        QTimer::singleShot(1500, &window, [&db] {
+            QStringList out;
+            for (const Entry &e : db.pendingEntries()) {
+                if (out.size() >= 12) break;
+                out << (e.overlay ? QStringLiteral("  ↝ %1 (ráfektetve)").arg(e.item.title) : QStringLiteral("%1").arg(e.item.title));
+            }
+            std::printf("%s\n", qPrintable(out.join("\n")));
+            std::fflush(stdout);
+            if (!qEnvironmentVariableIsSet("ETER_SWEEP_SWITCH")) {
+                QApplication::exit(0);
+                return;
+            }
+            // A szabály menet közben bekapcsolva: a lejátszás előtti őr önállóvá teszi az intró nélküli számok sweeperét.
+            db.setSetting("sweeper_intro_only", "1");
+            QTimer::singleShot(1500, qApp, [&db] {
+                std::printf("-- bekapcsolás után:\n");
+                int n = 0;
+                for (const Entry &e : db.pendingEntries()) {
+                    if (++n > 12) break;
+                    std::printf("%s\n", qPrintable(e.overlay ? QStringLiteral("  ↝ %1 (ráfektetve)").arg(e.item.title) : e.item.title));
+                }
+                std::fflush(stdout);
+                QApplication::exit(0);
+            });
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_TIMED_TEST")) {
+        // Fejlesztéshez: időzített esemény az óra elején, az óraséma fix elemével egy időben (GitHub-hibajelentés).
+        // ETER_TIMED_TEST = mappa: song.mp3 (zene), time.mp3 (időbemondás), id.mp3 (station ID), jingle.mp3.
+        // Az óraséma: station ID fix 00:00, egy jingle, zene. Az esemény: time.mp3 a következő egész órakor,
+        // „Következőként” (ETER_TIMED_ACTION=start: „Azonnal indul”). Automata mód; két másodpercenként a lista.
+        const QString dir = qEnvironmentVariable("ETER_TIMED_TEST");
+        auto add = [&db, &dir](int cat, const QString &file, const QString &title, int n) {
+            int id = 0;
+            for (int i = 0; i < n; ++i) {
+                Item it;
+                it.categoryId = cat;
+                it.path = i ? dir + QStringLiteral("/%1-%2.mp3").arg(QFileInfo(file).completeBaseName()).arg(i) : dir + "/" + file;
+                if (i) QFile::link(dir + "/" + file, it.path);
+                it.title = n > 1 ? QStringLiteral("%1 %2").arg(title).arg(i + 1) : title;
+                it.artist = QStringLiteral("Teszt");
+                eter::Decoder dec;
+                if (dec.open(it.path.toStdString())) it.durationMs = dec.durationFrames() * 1000 / eter::kRate;
+                const int got = db.addItem(it);
+                if (!id) id = got;
+            }
+            return id;
+        };
+        const int music = db.addCategory(QStringLiteral("Zene"), "music", "#5cb0ff");
+        const int jingles = db.addCategory(QStringLiteral("Jingle"), "jingle", "#f5a524");
+        const int ids = db.addCategory(QStringLiteral("Station ID"), "jingle", "#a371f7");
+        add(music, "song.mp3", "Dal", 8);
+        add(jingles, "jingle.mp3", "Jingle", 3);
+        const int stationId = add(ids, "id.mp3", "Station ID", 1);
+        const int timeItem = add(ids, "time.mp3", "Pontos idő", 1);
+        const int clock = db.addClock(QStringLiteral("Óra"), "#f5a524");
+        ClockSlot a;
+        a.clockId = clock;
+        a.type = "item";
+        a.itemId = stationId;
+        a.fixedOffsetS = 0;
+        db.addSlot(a);
+        ClockSlot b;
+        b.clockId = clock;
+        b.type = "category";
+        b.categoryId = jingles;
+        db.addSlot(b);
+        ClockSlot c;
+        c.clockId = clock;
+        c.type = "fill";
+        c.categoryId = music;
+        db.addSlot(c);
+        for (int d = 0; d < 7; ++d)
+            for (int h = 0; h < 24; ++h) db.setGrid(d, h, clock);
+        db.setSetting("artist_separation_min", "0");
+        db.setSetting("title_separation_min", "0");
+        db.setSetting("generate_ahead_hours", "2");
+        TimedEvent ev;
+        ev.itemId = timeItem;
+        ev.action = qEnvironmentVariable("ETER_TIMED_ACTION", "next");
+        ev.timeS = (eter::now().time().hour() + 1) % 24 * 3600;
+        ev.weekdays = 127;
+        db.saveTimedEvent(ev);
+        db.notifyItemsChanged();
+        window.setMode(MainWindow::Auto);
+        QTimer::singleShot(1500, &window, [&window] { window.next(); });
+        auto *t = new QTimer(&window);
+        auto *n = new int(0);
+        QObject::connect(t, &QTimer::timeout, &window, [&window, &db, t, n] {
+            QStringList rows = window.rowSummaryForTest();
+            while (rows.size() > 8) rows.removeLast();
+            std::printf("%s  %s\n", qPrintable(eter::now().toString("HH:mm:ss")), qPrintable(rows.join("  ")));
+            std::fflush(stdout);
+            if (++*n >= qEnvironmentVariable("ETER_TIMED_STEPS", "26").toInt()) {
+                t->stop();
+                std::printf("adásnapló:\n");
+                QVector<LogRow> log = db.log(30);
+                std::reverse(log.begin(), log.end());
+                for (const LogRow &l : log)
+                    std::printf("  %s  %s (%s)\n", qPrintable(QDateTime::fromSecsSinceEpoch(l.startedAt).toString("HH:mm:ss")), qPrintable(l.title), qPrintable(l.endReason));
+                std::fflush(stdout);
+                QApplication::exit(0);
+            }
+        });
+        t->start(2000);
     }
     if (qEnvironmentVariableIsSet("ETER_EXT_TEST")) {
         // Fejlesztéshez: külső playlistek. ETER_EXT_TEST = a tesztmappa (pl/ a playlistek, zene/ a hangfájlok, base.mp3

@@ -1008,6 +1008,20 @@ QWidget *SchedulerPage::buildClockPanel()
     rr2->addWidget(policy_);
     rr2->addSpacing(12);
     rr2->addWidget(autoGen_);
+    auto *sweepLabel = new QLabel(TR("Sweeper"));
+    auto *sweepIntro = new QComboBox;
+    sweepIntro->setObjectName("sweeperIntroOnly");
+    sweepIntro->addItem(TR("csak intróra fekszik rá"), "1");
+    sweepIntro->addItem(TR("mindig ráfekszik a szám elejére"), "0");
+    sweepIntro->setToolTip(TR("Csak intróra: a sweeper csak akkor fekszik rá a szám elejére, ha a számnak van intrója (az "
+                              "elemszerkesztőben vagy a mix editorban megjelölve), és a sweeper belefér; különben önállóan, a szám "
+                              "előtt szól, így nem beszél bele az énekbe. Mindig: intró nélküli számra is ráfekszik."));
+    sweepIntro->setCurrentIndex(std::max(0, sweepIntro->findData(db_->setting("sweeper_intro_only", "1"))));
+    sweepLabel->setBuddy(sweepIntro);
+    connect(sweepIntro, &QComboBox::activated, this, [this, sweepIntro] { db_->setSetting("sweeper_intro_only", sweepIntro->currentData().toString()); });
+    rr2->addSpacing(12);
+    rr2->addWidget(sweepLabel);
+    rr2->addWidget(sweepIntro);
     rr2->addStretch(1);
     rl->addLayout(rr2);
     // Pontos időre igazítás: automata módban a fix pont előtt 20 perccel kitölti vagy rövidíti a playlistet.

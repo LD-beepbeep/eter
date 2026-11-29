@@ -119,6 +119,16 @@ public:
     // Fejlesztői tesztekhez: a playlist újratöltése az adatbázisból, és ürítése kérdés nélkül.
     void reloadPlaylistForTest() { syncRowsFromDb(); reconcile(); refreshTable(); }
     void clearListForTest() { clearList(false); }
+    QStringList rowSummaryForTest() const
+    {
+        QStringList out;
+        const char *st[] = {"vár", "kész", "SZÓL", "lejátszva", "kihagyva", "hiba"};
+        for (const Row &r : rows_)
+            out << QStringLiteral("%1[%2%3%4]").arg(r.item.title, QString::fromUtf8(st[std::clamp(int(r.state), 0, 5)]),
+                                                 r.fixedAt.isValid() ? " FIX " + r.fixedAt.toString("HH:mm:ss") : QString(),
+                                                 r.timed ? QStringLiteral(" IDŐZ") : QString());
+        return out;
+    }
     // Külső playlistek: a beállítások lapja ezen keresztül éri el; „Beolvasás most” (a jelentés sorai).
     ExternalPlaylists *externalPlaylists() { return &ext_; }
     QVector<ExtReport> runExternalNow();
@@ -168,6 +178,7 @@ private:
         QDateTime startedAt;              // mikor került ténylegesen adásba
         int logId = 0;
         bool scheduled = false;           // az ütemező tette be
+        int timed = 0;                    // időzített esemény: 1 = „Következőként”, 2 = „Azonnal indul”; 0 = nem az
         QDateTime fixedAt;                // fix kezdési időpont, ha van
         int groupId = 0;                  // kézzel készített playlist blokkja; 0 = nincs
         QString groupName;
@@ -384,7 +395,10 @@ private:
     TimedEventsPage *eventsPage_ = nullptr;
     QVector<TimedEvent> events_;
     void runTimedEvents();
-    void fireTimedEvent(const TimedEvent &e);
+    void fireTimedEvent(const TimedEvent &e, const QDateTime &at);
+    QHash<int, int> timedEntries_;     // időzített eseményből bekerült bejegyzések: 1 = következőként, 2 = azonnal
+    void saveTimedEntries();
+    QSet<int> timedStarted_;           // Asszisztált mód: már elindított „Azonnal indul” sorok
     int pendingStartRowId_ = -1;          // időzítve indítandó sor, amint készenlétbe kerül
     QDateTime pendingStartUntil_;
     // A playlist követi az adásban lévő elemet, amíg kézzel el nem görgetik róla.

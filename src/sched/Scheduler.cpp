@@ -312,6 +312,11 @@ FlowStats Scheduler::flowStats(const QVector<Entry> &entries, int bpmPct, int ke
     return st;
 }
 
+bool Scheduler::sweeperFits(const Item &sweeper, const Item &next)
+{
+    return next.introMs > 0 && sweeper.airMs() <= next.introMs + 500;
+}
+
 GenerateResult Scheduler::generate(const QDateTime &from, int hours, bool replace)
 {
     if (!db_->hasWeekGrid() && !(ext_ && ext_->enabled())) return {};
@@ -423,6 +428,7 @@ GenerateResult Scheduler::generateHours(QVector<QDateTime> hours, const QDateTim
         int fillMin = 0, fillMax = 0;            // és annak energiasávja
         int pendingSweeper = 0;                  // a hely sweeper kategóriája: az első eleme előtti átmenetre
         double sweeperDuck = -6;
+        const bool sweeperIntroOnly = db_->setting("sweeper_intro_only", "1") == "1";
         auto add = [&](const Item &it, int fixed) {
             // A már elmúlt időre (a folyó óra eleje) nem kerül be elem, csak az idő halad.
             if (base + (t + it.airMs()) / 1000 <= nowSecs) {
@@ -435,8 +441,12 @@ GenerateResult Scheduler::generateHours(QVector<QDateTime> hours, const QDateTim
                 // Sweeper: ráfektetve az előző elem és ez közti átmenetre (a mix pontnál indul), időt nem foglal.
                 if (const Item *sw = picker.pick(pendingSweeper, base + t / 1000)) {
                     const Entry se = db_->addEntry(playlist, sw->id, "scheduler", -1);
+                    // Ráfektetve csak akkor, ha a következő számnak van intrója, és a sweeper belefér (a zene az
+                    // intró alatt szól, ének nincs); különben a sweeper önállóan, a szám elé kerül (időt foglal).
+                    const bool over = !sweeperIntroOnly || Scheduler::sweeperFits(*sw, it);
+                    if (se.id && !over) t += sw->airMs();
                     if (se.id) {
-                        db_->setEntryOverlay(se.id, true, 0, sweeperDuck);
+                        if (over) db_->setEntryOverlay(se.id, true, 0, sweeperDuck);
                         if (!pendingNote.isEmpty()) {
                             // A felirat a hely elé kerül: a sweeper fölé.
                             db_->setEntryNote(se.id, pendingNote);
