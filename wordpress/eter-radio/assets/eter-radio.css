@@ -242,18 +242,18 @@
 /* =========================================================
    NOW PLAYING
    ========================================================= */
-:where(.eter-now) ..eter-body {
+:where(.eter-now) .eter-body {
     padding: var(--eter-pad);
     font-size: 1.15em;
     font-weight: bold;
     background: var(--eter-row-current);
 }
-:where(.eter-now) ..eter-progress {
+:where(.eter-now) .eter-progress {
     height: var(--eter-progress-height);
     background: var(--eter-progress-track);
     overflow: hidden;
 }
-:where(.eter-now) ..eter-progress-bar {
+:where(.eter-now) .eter-progress-bar {
     display: block;
     width: 0;
     height: 100%;
@@ -264,15 +264,15 @@
 /* =========================================================
    UP NEXT - artist and title each on their own line
    ========================================================= */
-:where(.eter-next) ..eter-track {
+:where(.eter-next) .eter-track {
     display: flex;
     flex-direction: column;
     gap: 2px;
 }
-:where(.eter-next) ..eter-sep {
+:where(.eter-next) .eter-sep {
     display: none;
 }
-:where(.eter-next) ..eter-badge {
+:where(.eter-next) .eter-badge {
     align-self: flex-start;
     margin: 4px 0 0;
 }
@@ -280,11 +280,11 @@
 /* =========================================================
    SONG REQUEST
    ========================================================= */
-:where(.eter-request) ..eter-closed,
-:where(.eter-request) ..eter-open {
+:where(.eter-request) .eter-closed,
+:where(.eter-request) .eter-open {
     padding: var(--eter-pad);
 }
-:where(.eter-request) ..eter-search {
+:where(.eter-request) .eter-search {
     display: block;
     width: 100%;
     margin: 0;
@@ -298,28 +298,28 @@
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
     transition: border-color 0.3s ease;
 }
-:where(.eter-request) ..eter-search:focus {
+:where(.eter-request) .eter-search:focus {
     border-color: var(--eter-primary);
     outline: none;
 }
-:where(.eter-request) ..eter-search::placeholder {
+:where(.eter-request) .eter-search::placeholder {
     color: var(--eter-text-muted);
 }
-:where(.eter-request) ..eter-results {
+:where(.eter-request) .eter-results {
     margin: 8px 0 0;
     padding: 0;
     list-style: none;
 }
-:where(.eter-request) ..eter-results .eter-item {
+:where(.eter-request) .eter-results .eter-item {
     flex-wrap: wrap;
     padding-left: 0;
     padding-right: 0;
 }
-:where(.eter-request) ..eter-result {
+:where(.eter-request) .eter-result {
     flex: 1 1 8em;
     min-width: 0;
 }
-:where(.eter-request) ..eter-button {
+:where(.eter-request) .eter-button {
     padding: 8px 16px;
     color: var(--eter-on-primary);
     font: inherit;
@@ -330,43 +330,43 @@
     border-radius: var(--eter-radius-small);
     transition: background-color 0.2s ease;
 }
-:where(.eter-request) ..eter-button:hover:not(:disabled) {
+:where(.eter-request) .eter-button:hover:not(:disabled) {
     background: var(--eter-primary-hover);
 }
-:where(.eter-request) ..eter-button:focus-visible {
+:where(.eter-request) .eter-button:focus-visible {
     outline: 2px solid var(--eter-accent);
     outline-offset: 2px;
 }
-:where(.eter-request) ..eter-button:disabled {
+:where(.eter-request) .eter-button:disabled {
     cursor: default;
     opacity: 0.7;
 }
-:where(.eter-request) ..eter-error {
+:where(.eter-request) .eter-error {
     flex-basis: 100%;
     color: var(--eter-danger);
     font-size: 0.9em;
 }
-:where(.eter-request) ..eter-error:empty {
+:where(.eter-request) .eter-error:empty {
     display: none;
 }
-:where(.eter-request) ..eter-mine {
+:where(.eter-request) .eter-mine {
     margin: 0 var(--eter-pad) var(--eter-pad);
     padding: 10px 12px;
     background: rgba(141, 198, 63, 0.12);
     border: 1px solid rgba(141, 198, 63, 0.4);
     border-radius: var(--eter-radius-small);
 }
-:where(.eter-request) ..eter-mine-title {
+:where(.eter-request) .eter-mine-title {
     color: var(--eter-accent);
     font-weight: bold;
 }
-:where(.eter-request) ..eter-mine-status {
+:where(.eter-request) .eter-mine-status {
     color: var(--eter-text-muted);
     font-size: 0.95em;
 }
-:where(.eter-request) ..eter-status-rejected,
-:where(.eter-request) ..eter-status-invalid,
-:where(.eter-request) ..eter-status-removed {
+:where(.eter-request) .eter-status-rejected,
+:where(.eter-request) .eter-status-invalid,
+:where(.eter-request) .eter-status-removed {
     color: var(--eter-warn);
 }
 
