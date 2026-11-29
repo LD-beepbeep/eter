@@ -2,6 +2,8 @@
 // vagy siet hozzájuk a playlist, és kitöltést vagy rövidítést javasol, beállítástól függően végre is hajtja.
 #include "MainWindow.h"
 #include "core/ArtistSplit.h"
+#include "core/MusicKey.h"
+#include "sched/Scheduler.h"
 #include "Widgets.h"
 #include "i18n.h"
 #include "Theme.h"
@@ -204,6 +206,31 @@ QVector<Item> MainWindow::fillPool(int fixRowId, int categoryId, const QSet<int>
     return pool;
 }
 
+void MainWindow::musicAround(int fixIndex, QVector<int> *before, int *after) const
+{
+    if (before) {
+        before->clear();
+        for (int i = 0; i < fixIndex && i < rows_.size(); ++i) {
+            const Row &r = rows_[i];
+            if (r.overlay || r.item.kind != QLatin1String("music")) continue;
+            if (r.state == Row::Played || r.state == Row::Skipped || r.state == Row::Failed) {
+                before->clear();                     // csak a legutóbbi lejátszottól számít (az még szól vagy szólt)
+                before->push_back(i);
+                continue;
+            }
+            before->push_back(i);
+        }
+    }
+    if (after) {
+        *after = -1;
+        for (int i = fixIndex; i < rows_.size(); ++i) {
+            const Row &r = rows_[i];
+            if (r.overlay || r.item.kind != QLatin1String("music")) continue;
+            if (r.state == Row::Pending || r.state == Row::Cued) { *after = i; break; }
+        }
+    }
+}
+
 MainWindow::AdjustPlan MainWindow::planAdjust(int fixRowId, qint64 diffMs, int categoryId, bool allowRemove,
                                               const QSet<int> &avoidItems) const
 {
@@ -239,24 +266,72 @@ MainWindow::AdjustPlan MainWindow::planAdjust(int fixRowId, qint64 diffMs, int c
     for (const Item &it : pool) poolArtists << artists::split(it.artist, seps);
     auto distinct = [&](int a, int b) { return !artists::shareAny(poolArtists[a], poolArtists[b]); };
 
+    // A zenei folyam szabályai (tempó, hangnem, energia): a kivétel és a beszúrás által keletkező új szomszédságokra.
+    // Tervenként a legrosszabb új átmenet szintje számít (0: illik, 1: csak a tempó, 2: az sem); a változatlan
+    // átmenetek nem (azok minden tervnél ugyanazok).
+    const FlowRules flow = FlowRules::load(const_cast<Database *>(db_));
+    QVector<int> seq;
+    int rightIdx = -1;
+    musicAround(at, &seq, &rightIdx);
+    const Item *right = rightIdx >= 0 ? &rows_[rightIdx].item : nullptr;
+    // A tiers szerint külön-külön a legjobb terv; a végén az illő (0) jön előbb, ha időben is elfogadható.
+    AdjustPlan bestT[3];
+    for (AdjustPlan &p : bestT) {
+        p.afterMs = diffMs;
+        p.cost = std::numeric_limits<qint64>::max();
+    }
+    bestT[0].cost = best.cost;                       // a „semmi” terv: nincs új átmenet
+    bestT[0].tier = 0;
+
     // Minden kivétel-változat (semmi, egy vagy két sor) mellé a legjobb 0–3 beszúrt elem. Költség: az eltérés ára,
     // plusz minden változtatás egy kicsit (a kevesebb beavatkozás jobb), és a frissebb elemek egy hajszállal.
     auto evaluate = [&](const QVector<int> &removeIdx) {
         qint64 gap = diffMs;
         for (int k : removeIdx) gap += removable[k].ms;
         const qint64 base = 4000 * removeIdx.size();
+        // A kivétel után megmaradó zenei sorrend: az új szomszédságok szintje, és az utolsó megmaradó zene.
+        QSet<int> removedIds;
+        for (int k : removeIdx) removedIds.insert(removable[k].rowId);
+        int removeTier = 0;
+        const Item *last = nullptr;
+        bool lastIsOriginal = true;                  // az utolsó megmaradó az eredeti utolsó (a jobb szomszéd előtt)
+        int prevKept = -1;
+        bool skipped = false;
+        for (int idx : seq) {
+            if (removedIds.contains(rows_[idx].id)) {
+                skipped = true;
+                continue;
+            }
+            if (prevKept >= 0 && skipped && flow.active())
+                removeTier = std::max(removeTier, flow.tier(&rows_[prevKept].item, &rows_[idx].item));
+            prevKept = idx;
+            skipped = false;
+        }
+        if (prevKept >= 0) last = &rows_[prevKept].item;
+        lastIsOriginal = !skipped;
         auto take = [&](std::initializer_list<int> add) {
             qint64 sum = 0, rank = 0;
             for (int i : add) { sum += pool[i].airMs(); rank += i; }
             const qint64 d = gap - sum;
             const qint64 c = adjustCost(d) + base + 1500 * qint64(add.size()) + rank * 20;
-            if (c >= best.cost) return;
-            best.cost = c;
-            best.afterMs = d;
-            best.remove.clear();
-            for (int k : removeIdx) best.remove << removable[k].rowId;
-            best.add.clear();
-            for (int i : add) best.add << pool[i];
+            int tier = removeTier;
+            if (flow.active()) {
+                const Item *p = last;
+                for (int i : add) {
+                    tier = std::max(tier, flow.tier(p, &pool[i]));
+                    p = &pool[i];
+                }
+                if (add.size() || !lastIsOriginal) tier = std::max(tier, flow.tier(p, right));
+            }
+            AdjustPlan &b = bestT[tier];
+            if (c >= b.cost) return;
+            b.cost = c;
+            b.tier = tier;
+            b.afterMs = d;
+            b.remove.clear();
+            for (int k : removeIdx) b.remove << removable[k].rowId;
+            b.add.clear();
+            for (int i : add) b.add << pool[i];
         };
         take({});
         if (gap <= 0) return;   // semmi sem fér be
@@ -275,6 +350,13 @@ MainWindow::AdjustPlan MainWindow::planAdjust(int fixRowId, qint64 diffMs, int c
         evaluate({i});
         for (int j = i + 1; j < removable.size(); ++j) evaluate({i, j});
     }
+    // Előbb az, ami tempóban és hangnemben is illik; ha ilyen nem ad elfogadható időt, ami a tempóban illik; csak
+    // ha az sem, bármi, ami időben belefér. Ha egyik sem elfogadható, a legjobb javulást hozó, illőbb előnyben.
+    for (int t = 0; t < 3; ++t)
+        if (bestT[t].cost != std::numeric_limits<qint64>::max() && bestT[t].changes() && adjustAcceptable(bestT[t].afterMs)) return bestT[t];
+    for (int t = 0; t < 3; ++t)
+        if (bestT[t].cost != std::numeric_limits<qint64>::max() && bestT[t].changes() && bestT[t].cost + 5000 < adjustCost(diffMs))
+            return bestT[t];
     return best;
 }
 
@@ -295,6 +377,21 @@ static QString diffText(qint64 d)
 {
     if (std::llabs(d) < 1500) return TR("pontosan érkezik");
     return d > 0 ? TR("%1 hiányzik").arg(mmssText(d)) : TR("%1-vel túllóg").arg(mmssText(d));
+}
+
+QString MainWindow::adjustReportForTest()
+{
+    updateStartTimes();
+    const FixInfo *f = nextFix();
+    if (!f) return QStringLiteral("nincs fix pont");
+    const AdjustPlan p = planAdjust(f->rowId, f->diffMs, defaultFillCategory(f->rowId), true);
+    QStringList add;
+    for (const Item &it : p.add) add << QStringLiteral("%1 (%2 BPM, %3, %4)").arg(it.title).arg(it.bpm).arg(mkey::camelot(it.musicKey)).arg(mmssText(it.airMs()));
+    QStringList rem;
+    for (int id : p.remove)
+        if (const Row *r = rowById(id)) rem << r->item.title;
+    return QStringLiteral("eltérés %1 → %2; szint %3; bekerül: %4; kimarad: %5")
+        .arg(diffText(f->diffMs), diffText(p.afterMs)).arg(p.tier).arg(add.join(", "), rem.join(", "));
 }
 
 void MainWindow::autoAdjustFixes()
@@ -342,6 +439,8 @@ void MainWindow::autoAdjustFixes()
                 QString msg = TR("Pontos idő: %1 helyett %2.").arg(diffText(diff), diffText(plan.afterMs));
                 if (!out.isEmpty()) msg += TR(" Kimarad: %1.").arg(out.join(QStringLiteral(", ")));
                 if (!in.isEmpty()) msg += TR(" Bekerül: %1.").arg(in.join(QStringLiteral(", ")));
+                if (plan.tier == 1) msg += TR(" (A hangnem vagy az energia nem illik: illőbb, időben megfelelő szám nem volt.)");
+                else if (plan.tier == 2) msg += TR(" (A tempó sem illik: illőbb, időben megfelelő szám nem volt.)");
                 say(msg, 20000);
                 return;
             }
@@ -366,11 +465,31 @@ bool MainWindow::gapFillOne(int fixRowId, qint64 gapMs)
 {
     const qint64 maxOver = std::clamp(db_->setting("fix_gap_over_s", "20").toLongLong(), 0LL, 600LL) * 1000;
     const QVector<Item> pool = fillPool(fixRowId, defaultFillCategory(fixRowId));
+    // A zenei folyam: a beszúrt szám az előtte szóló és a fix pont utáni zenéhez illeszkedjen (tempó, hangnem,
+    // energia). Előbb az illők között keres; ha ott nincs a hiányt jól kitöltő, a tempóban illők, végül bármi.
+    const FlowRules flow = FlowRules::load(db_);
+    QVector<int> tiers(pool.size(), 0);
+    if (flow.active()) {
+        QVector<int> seq;
+        int rightIdx = -1;
+        musicAround(indexOfRow(fixRowId), &seq, &rightIdx);
+        const Item *left = seq.isEmpty() ? nullptr : &rows_[seq.last()].item;
+        const Item *right = rightIdx >= 0 ? &rows_[rightIdx].item : nullptr;
+        for (int i = 0; i < pool.size(); ++i) tiers[i] = std::max(flow.tier(left, &pool[i]), flow.tier(&pool[i], right));
+    }
     // A legjobb: legalább akkora, mint a hiány, és legfeljebb maxOver-rel hosszabb – ezek közül a legkisebb
     // túllógású. Ha ilyen nincs: a legkisebb túllógású (a csendnél jobb, a fix időpontban kiúszik); ha minden szám
     // rövidebb a hiánynál: a leghosszabb (a maradékot a következő kör tölti ki).
     int best = -1, over = -1, longest = -1;
+    int maxTier = 0;
+    for (; maxTier < 3; ++maxTier) {
+        bool found = false;
+        for (int i = 0; i < pool.size() && !found; ++i)
+            found = tiers[i] <= maxTier && pool[i].airMs() >= gapMs && pool[i].airMs() - gapMs <= maxOver;
+        if (found) break;
+    }
     for (int i = 0; i < pool.size(); ++i) {
+        if (maxTier < 3 && tiers[i] > maxTier) continue;   // van a tűrésen belüli illőbb: csak azok közül
         const qint64 ms = pool[i].airMs();
         if (ms >= gapMs) {
             const bool within = ms - gapMs <= maxOver;

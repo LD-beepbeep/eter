@@ -1,5 +1,77 @@
 # Changelog
 
+## 0.40.0
+- **Transition style per clock element** (requested by a user; *Scheduler → clock → selected element → Transition*):
+  every element of a clock (a jingle, a station ID, a sweeper category, a song) can say how it comes in after the
+  previous item and how the next item follows it. The default is *Automatic* everywhere (the automatic mix decides,
+  as before).
+  - **In:** *Automatic* · *Back to back* (waits for the audible end of the previous item, no overlap) · *Over the
+    previous end* (starts so that it ends together with the previous song; the song fades out underneath) · *Fades
+    out the previous* (starts at the mix point and fades the previous item out in ½ s – a hard switch, e.g. a
+    top-of-the-hour station ID; also used when a fixed-time element interrupts the song).
+  - **Out:** *Automatic* · *Back to back* (the next item starts after the audible end) · *Over the next intro* (the
+    next song starts underneath and the jingle plays over its intro). Options: *Align to the intro* (the jingle ends
+    where the intro ends, or starts together with the song) and *music under it* (dB, default −6). Only for songs
+    with a marked intro and if the jingle fits into it; otherwise back to back.
+  - The clock table has a new *Transition* column; in the playlist the row shows the transition (*over intro*,
+    *fades out*, *over end*, *back to back*), and the estimated start times follow it.
+  - A transition saved in the Mix editor still wins over the clock's setting. The existing *Sweeper on the
+    transition* stays as it was.
+  - The settings travel with the playlist to the SQL server, the remote editor and the backup computer (database
+    schema 18).
+- **The Scheduler's rules open in a window of their own** (*Rules…* button under the clock's elements): the rules
+  no longer squeeze into the bottom of the Scheduler page, where on smaller screens they overlapped the selected
+  element's settings. Changes still apply immediately. The selected element's settings scroll when the page is small.
+
+## 0.39.3
+- **Notes panel** (requested by a user; *Windows → Notes*): a notepad in the main window for to-dos, announcements,
+  phone numbers or the running order. It saves itself as you type (into the database, so it is there after a restart,
+  and on every computer when Éter works with an SQL server). *Time stamp* inserts the current date and time.
+- **Info is now a panel** (requested by a user): the artist's biography, photo and the track's album and year sit in
+  the main window as a dockable panel (*Windows → Info*, Ctrl+I, or the library's *Info* button), by default as a tab
+  next to the library. Like every panel it can be moved, docked elsewhere or popped out into a window of its own.
+- **Fixed (reported by a user): *Fit to the exact time* ignored the BPM and key rules.** The generated playlist
+  followed the Scheduler's flow rules (tempo jump, key, energy jump), but the adjustment before a fixed point (adding
+  or removing songs, filling a gap) chose songs by length only, so it could put a song next to ones it did not match.
+  - It now checks every new neighbourship it creates: between an added song and the songs before and after it
+    (across a fixed jingle too), and between the two songs that become neighbours when one is removed.
+  - Order of preference: first a plan where tempo, key and energy all match and the time is acceptable; if there is
+    none, one where at least the tempo matches; only then anything that fits the time. The status message says when
+    a less fitting song had to be used.
+  - Unknown tempo, key or energy matches anything; rules that are switched off do not count.
+
+## 0.39.2
+- **Fixed (reported by a user): no connection to an SQL server on another computer** ("TLS/SSL error: Certificate
+  verification failure: The certificate is NOT trusted"). The MariaDB client library in the Windows build (Connector/C
+  3.4 and later) verifies the server's TLS certificate by default; a server on the local network usually has a
+  self-signed certificate (or no TLS), so the connection was refused. On the same computer (localhost) it does not
+  check, which is why it did not show up there.
+  - *Settings → SQL server* has a new option: **Do not verify the server's certificate (local network, self-signed
+    certificate)**. The connection stays encrypted if the server supports it; only the certificate is not checked.
+    Recommended on a trusted local network, not over the internet.
+  - When the connection fails on the certificate, the error message points to this option.
+- **Sweeper only over an intro** (requested by a user; *Scheduler → Rules → Sweeper*: *only over an intro*, the
+  default, or *always over the start of the song*, as before). A clock's sweeper is laid
+  over the start of the next song only if the song has an intro marked and the sweeper fits into it (½ s tolerance).
+  Otherwise the sweeper plays on its own before the song, so it never talks over the vocals. This is decided when the
+  hour is generated, and checked again before playback (if an intro was removed or the rule switched on since then).
+  Overlays laid by hand are not affected.
+
+## 0.39.1
+- **Fixed (reported by a user): timed events at the top of the hour.** A timed event was only put into the playlist
+  when it was due. At the same second the clock's fixed first item (for example a station ID at 00:00) wanted to start
+  too, and the two re-ordered the players against each other: the order was not always the same, an item could play
+  twice, or a jingle could be cut.
+  - *As next* and *Start immediately* events now go into the playlist five minutes before their time, with a fixed
+    time and a TIMED tag, so they can be seen (and moved or removed) in advance.
+  - The event goes in front of the clock's fixed item for the same time: first the event (for example the time
+    announcement at 14:00:00), then the station ID, then the rest of the hour. A fixed item does not fade out a fixed
+    or timed item that is playing for the same time: they play one after the other.
+  - At its time the event starts like the clock's fixed items, by *At a fixed time* (fade out or wait for the item on
+    air); *Start immediately* always fades out what is on air, in Assist mode too. *End of playlist* works as before.
+  - The same event is never put in twice for the same time.
+- The Assist mode hints still named the space bar; they now say the right Ctrl key.
+
 ## 0.39.0
 - **Next is now the right Ctrl key** (it was Space). The left Ctrl and the Ctrl shortcuts (Ctrl+L, Ctrl+Q…) work as
   before; Space no longer starts a player, so it cannot start one by accident. The right Ctrl works in the main window

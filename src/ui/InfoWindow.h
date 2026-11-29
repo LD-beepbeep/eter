@@ -23,7 +23,8 @@ public:
     enum Source { Selected = 0, OnAir = 1 };
     using Provider = std::function<Item()>;
 
-    InfoWindow(Database *db, ArtistInfoService *info, QWidget *parent);
+    // panel: a főablak dokkolható panele (Ablakok → Infó); különben önálló ablak (a régi működés).
+    InfoWindow(Database *db, ArtistInfoService *info, QWidget *parent, bool panel = false);
     ~InfoWindow() override;
 
     void setProviders(Provider selected, Provider onAir);
@@ -63,4 +64,5 @@ private:
     QPushButton *refresh_;
     QTimer *timer_;
     bool requested_ = false;            // ehhez az elemhez már kértünk adatot (egyszer elég)
+    bool panel_ = false;
 };

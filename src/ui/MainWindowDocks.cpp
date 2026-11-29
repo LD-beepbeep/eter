@@ -5,6 +5,8 @@
 #include "DockPanels.h"
 #include "Library.h"
 #include "PlayerStrip.h"
+#include "InfoWindow.h"
+#include "NotesPanel.h"
 #include "i18n.h"
 
 #include <QAction>
@@ -65,6 +67,8 @@ void MainWindow::setupDocks()
         {"library", TR("Hangtár"), library_},
         {"cart", TR("Cartwall"), cartPanel_},
         {"requests", TR("Számkérések"), nullptr},
+        {"info", TR("Infó"), infoWindow()},
+        {"notes", TR("Jegyzetek"), new NotesPanel(db_)},
     };
     for (const Def &d : defs) {
         QWidget *content = d.content;
@@ -78,6 +82,12 @@ void MainWindow::setupDocks()
         dockOrder_ << QString::fromLatin1(d.key);
         if (DockTitleBar *t = dockTitle(dock)) connect(t, &DockTitleBar::maximizeRequested, this, [this, dock] { toggleMaximize(dock); });
     }
+    // Az Infó panel állapota a hangtár Infó gombján és az Eszközök menüben.
+    connect(docks_["info"], &QDockWidget::visibilityChanged, this, [this](bool) {
+        const bool on = !docks_["info"]->isHidden();
+        if (library_) library_->setInfoOpen(on);
+        if (infoAction_) infoAction_->setChecked(on);
+    });
     // Az A/B/C sáv megjelenése a régi kapcsolóval (Beállítások → Megjelenés) is egyezzen.
     connect(docks_["strip"], &QDockWidget::visibilityChanged, this, [this](bool) {
         if (!docksReady_) return;
@@ -108,7 +118,7 @@ void MainWindow::applyDefaultLayout()
     }
     QDockWidget *player = docks_["player"], *strip = docks_["strip"], *ctl = docks_["control"], *clock = docks_["clock"],
                 *mixer = docks_["mixer"], *pl = docks_["playlist"], *lib = docks_["library"], *cart = docks_["cart"],
-                *req = docks_["requests"];
+                *req = docks_["requests"], *info = docks_["info"], *notes = docks_["notes"];
     addDockWidget(Qt::TopDockWidgetArea, player);
     splitDockWidget(player, ctl, Qt::Horizontal);
     splitDockWidget(ctl, clock, Qt::Horizontal);
@@ -118,7 +128,11 @@ void MainWindow::applyDefaultLayout()
     splitDockWidget(pl, lib, Qt::Horizontal);
     tabifyDockWidget(lib, cart);
     tabifyDockWidget(cart, req);
+    tabifyDockWidget(req, info);
+    tabifyDockWidget(info, notes);
     for (QDockWidget *d : std::as_const(docks_)) d->show();
+    info->hide();          // az Infó és a Jegyzetek az Ablakok menüből (vagy Ctrl+I) kapcsolható be, fülként a hangtár mellett
+    notes->hide();
     strip->setVisible(playerStripVisible());
     req->hide();
     if (requestsBtn_ && requestsBtn_->isVisible()) req->show();
@@ -344,7 +358,7 @@ void MainWindow::fillWindowsMenu()
     if (windowsMenu_) fillPanelsMenu(windowsMenu_);
 }
 
-// A panelek listája (pipával), az Infó ablak, majd az elrendezések. Ugyanez az Ablakok menüben, az Elrendezés
+// A panelek listája (pipával, az Infó és a Jegyzetek is), majd az elrendezések. Ugyanez az Ablakok menüben, az Elrendezés
 // gomb menüjében és a panelek fejlécén / a fülsoron jobb gombbal.
 void MainWindow::fillPanelsMenu(QMenu *m)
 {
@@ -366,7 +380,8 @@ void MainWindow::fillPanelsMenu(QMenu *m)
         a->setCheckable(true);
         a->setChecked(!d->isHidden() || liveHidden_.contains(d));
         // Fix elrendezésben csak az A/B/C sáv és a számkérések kapcsolható (ahogy korábban is).
-        a->setEnabled(docking_ || k == QLatin1String("strip") || k == QLatin1String("requests"));
+        a->setEnabled(docking_ || k == QLatin1String("strip") || k == QLatin1String("requests") || k == QLatin1String("info")
+                      || k == QLatin1String("notes"));
         connect(a, &QAction::triggered, this, [this, d](bool on) {
             if (on) {
                 if (stack_ && stack_->currentIndex() != 0 && !d->isFloating()) showPage(0);
@@ -378,7 +393,6 @@ void MainWindow::fillPanelsMenu(QMenu *m)
             }
         });
     }
-    m->addAction(TR("Infó ablak"), this, &MainWindow::toggleInfoWindow);
     if (!docking_) return;
     m->addSeparator();
     QAction *lh = m->addAction(TR("Elrendezés"));

@@ -8,10 +8,13 @@
 #include "Theme.h"
 
 #include <QApplication>
+#include <QButtonGroup>
 #include <QCheckBox>
 #include <QDateEdit>
 #include <QDoubleSpinBox>
 #include <QDialog>
+#include <QScreen>
+#include <QDialogButtonBox>
 #include <QInputDialog>
 #include <functional>
 #include <QDropEvent>
@@ -20,6 +23,7 @@
 #include <algorithm>
 #include <QComboBox>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -32,6 +36,7 @@
 #include "sched/Scheduler.h"
 #include "sched/ExternalPlaylist.h"
 #include <QSplitter>
+#include <QScrollArea>
 #include <QTableView>
 #include <QTableWidget>
 #include <QTimeEdit>
@@ -51,6 +56,43 @@ static QLabel *caption(const QString &text)
     auto *l = new QLabel(text);
     l->setObjectName("caption");
     return l;
+}
+
+static QWidget *segmentBox(QButtonGroup *g, const QStringList &labels)
+{
+    auto *w = new QWidget;
+    w->setObjectName("segment");
+    w->setAttribute(Qt::WA_StyledBackground);
+    auto *l = new QHBoxLayout(w);
+    l->setContentsMargins(2, 2, 2, 2);
+    l->setSpacing(2);
+    for (int i = 0; i < labels.size(); ++i) {
+        auto *b = new QToolButton;
+        b->setText(labels[i]);
+        b->setCheckable(true);
+        b->setFocusPolicy(Qt::TabFocus);
+        g->addButton(b, i);
+        l->addWidget(b);
+    }
+    g->setExclusive(true);
+    w->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    return w;
+}
+
+static const char *kTransIn[] = {"auto", "after", "outro", "cut"};
+static const char *kTransOut[] = {"auto", "after", "intro"};
+
+// Az óraséma táblázatának „Átmenet” oszlopa: rövid leírás (üres = automatikus).
+static QString transSummary(const ClockTrans &t)
+{
+    QStringList parts;
+    if (t.in == QLatin1String("after")) parts << TR("be: egymás után");
+    else if (t.in == QLatin1String("outro")) parts << TR("be: az előző végére");
+    else if (t.in == QLatin1String("cut")) parts << TR("be: kiúsztatja az előzőt");
+    if (t.out == QLatin1String("after")) parts << TR("ki: egymás után");
+    else if (t.out == QLatin1String("intro"))
+        parts << TR("ki: intróra · %1 dB").arg(QString::number(t.duckDb, 'f', 0).replace(QLatin1Char('-'), QChar(0x2212)));
+    return parts.join(QStringLiteral(" · "));
 }
 
 // A séma színéből sötét cellaháttér, hogy a világos szöveg olvasható maradjon rajta.
@@ -741,9 +783,9 @@ QWidget *SchedulerPage::buildClockPanel()
         });
     }
 
-    slotTable_ = new QTableWidget(0, 5);
+    slotTable_ = new QTableWidget(0, 6);
     slotTable_->setHorizontalHeaderLabels({QStringLiteral("#"), TR("Időzítés"), TR("Típus"),
-                                           TR("Forrás"), TR("Becsült")});
+                                           TR("Forrás"), TR("Becsült"), TR("Átmenet")});
     slotTable_->verticalHeader()->hide();
     slotTable_->verticalHeader()->setDefaultSectionSize(28);
     slotTable_->setShowGrid(false);
@@ -760,6 +802,8 @@ QWidget *SchedulerPage::buildClockPanel()
     slotTable_->setColumnWidth(1, 110);
     slotTable_->setColumnWidth(2, 100);
     slotTable_->setColumnWidth(4, 76);
+    slotTable_->setColumnWidth(5, 190);
+    slotTable_->setMinimumHeight(110);
     makeColumnsResizable(slotTable_, QStringLiteral("clockSlots"));
     // A sorok húzással is átrendezhetők; az ejtést az eventFilter kezeli (a sorrend az adatbázisba kerül).
     slotTable_->setDragEnabled(true);
@@ -910,36 +954,113 @@ QWidget *SchedulerPage::buildClockPanel()
     row3->addWidget(slotSweeperDuck_);
     row3->addStretch(1);
     fl->addLayout(row3);
+    // Átmenet: hogyan jön az elem az előző után (belépés), és hogyan jön utána a következő (kilépés).
+    slotTransBox_ = new QWidget;
+    {
+        auto *tg = new QGridLayout(slotTransBox_);
+        tg->setContentsMargins(0, 6, 0, 0);
+        tg->setHorizontalSpacing(8);
+        tg->setVerticalSpacing(6);
+        tg->addWidget(caption(TR("ÁTMENET")), 0, 0, 1, 3);
+        slotTransIn_ = new QButtonGroup(this);
+        QWidget *inSeg = segmentBox(slotTransIn_, {TR("Automatikus"), TR("Egymás után"), TR("Az előző végére"), TR("Kiúsztatja az előzőt")});
+        inSeg->setObjectName("segment");
+        slotTransIn_->button(0)->setToolTip(TR("Az automatikus mix keveri, mint eddig."));
+        slotTransIn_->button(1)->setToolTip(TR("Megvárja az előző elem hallható végét: nincs átfedés."));
+        slotTransIn_->button(2)->setToolTip(TR("Úgy indul, hogy az előző elemmel együtt érjen véget; alatta az előző kiúszik."));
+        slotTransIn_->button(3)->setToolTip(TR("A mix pontnál indul, az előző elemet ½ mp alatt kiúsztatja (például óra eleji station ID)."));
+        auto *inLabel = new QLabel(TR("Belépés:"));
+        tg->addWidget(inLabel, 1, 0);
+        tg->addWidget(inSeg, 1, 1, 1, 2, Qt::AlignLeft);
+        slotTransOut_ = new QButtonGroup(this);
+        QWidget *outSeg = segmentBox(slotTransOut_, {TR("Automatikus"), TR("Egymás után"), TR("A következő intrójára")});
+        slotTransOut_->button(0)->setToolTip(TR("A következő elem az automatikus mix szerint jön."));
+        slotTransOut_->button(1)->setToolTip(TR("A következő elem ennek a hallható vége után indul, átfedés nélkül."));
+        slotTransOut_->button(2)->setToolTip(TR("A következő szám ez alatt indul: az elem a szám intrójára fekszik. Csak megjelölt "
+                                                "intrónál, és ha belefér; különben egymás után."));
+        auto *outLabel = new QLabel(TR("Kilépés:"));
+        tg->addWidget(outLabel, 2, 0);
+        tg->addWidget(outSeg, 2, 1, 1, 2, Qt::AlignLeft);
+        auto *row = new QHBoxLayout;
+        row->setSpacing(8);
+        slotTransAlignLabel_ = new QLabel(TR("Igazítás az intróhoz"));
+        slotTransAlign_ = new QComboBox;
+        slotTransAlign_->addItem(TR("a vége az intró végére esik"), 0);
+        slotTransAlign_->addItem(TR("a számmal együtt indul"), 1);
+        slotTransAlignLabel_->setBuddy(slotTransAlign_);
+        slotTransDuckLabel_ = new QLabel(TR("alatta a zene"));
+        slotTransDuck_ = new QDoubleSpinBox;
+        slotTransDuck_->setRange(-30, 0);
+        slotTransDuck_->setDecimals(0);
+        slotTransDuck_->setSuffix(TR(" dB"));
+        slotTransDuck_->setToolTip(TR("Ennyivel halkabban indul a szám az elem alatt (0: nem halkul)"));
+        slotTransDuckLabel_->setBuddy(slotTransDuck_);
+        row->addWidget(slotTransAlignLabel_);
+        row->addWidget(slotTransAlign_);
+        row->addWidget(slotTransDuckLabel_);
+        row->addWidget(slotTransDuck_);
+        row->addStretch(1);
+        tg->addLayout(row, 3, 1, 1, 2);
+        slotTransHint_ = new QLabel;
+        slotTransHint_->setObjectName("small");
+        slotTransHint_->setWordWrap(true);
+        tg->addWidget(slotTransHint_, 4, 1, 1, 2);
+        tg->setColumnStretch(2, 1);
+    }
+    fl->addWidget(slotTransBox_);
     slotHint_ = new QLabel;
     slotHint_->setObjectName("small");
     slotHint_->setWordWrap(true);
     fl->addWidget(slotHint_);
-    v->addWidget(slotForm_);
+    {
+        // Kis ablakban görgethető (az átmenet beállításaival együtt magas).
+        auto *scroll = new QScrollArea;
+        scroll->setObjectName("slotFormScroll");
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setWidgetResizable(true);
+        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        scroll->setWidget(slotForm_);
+        scroll->setMinimumHeight(110);
+        scroll->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+        v->addWidget(scroll);
+    }
 
     // Szabályok
-    auto *rules = new QFrame;
-    rules->setObjectName("panelFooter");
-    auto *ro = new QVBoxLayout(rules);
-    ro->setContentsMargins(10, 6, 10, 6);
-    ro->setSpacing(4);
-    // Lecsukható: alapból csukva, a fejlécre kattintva nyílik.
-    auto *rulesToggle = new QToolButton;
+    // A szabályok külön ablakban nyílnak (az Ütemező lapján nem férnek el); a beállítások azonnal érvényesek.
+    auto *rulesToggle = new QPushButton;
     rulesToggle->setObjectName("rulesToggle");
-    rulesToggle->setText(TR("SZABÁLYOK"));
-    rulesToggle->setCheckable(true);
-    rulesToggle->setChecked(false);
-    rulesToggle->setArrowType(Qt::RightArrow);
-    rulesToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    rulesToggle->setAutoRaise(true);
-    rulesToggle->setToolTip(TR("A szabályok megjelenítése vagy elrejtése"));
-    ro->addWidget(rulesToggle);
+    rulesToggle->setText(TR("Szabályok…"));
+    rulesToggle->setToolTip(TR("Az ütemező szabályai (elválasztás, fix időpontok, folyam, sweeper, automatikus generálás) "
+                               "külön ablakban"));
+    // A gomb a sorok alatti gombsorba kerül (a „↓” után), így nem foglal külön sort.
+    b->insertWidget(4, rulesToggle);
+    auto *rulesDlg = new QDialog(this);
+    rulesDlg->setObjectName("rulesDialog");
+    rulesDlg->setWindowTitle(TR("Ütemező – szabályok"));
+    rulesDlg->setModal(false);
+    auto *dl = new QVBoxLayout(rulesDlg);
+    dl->setContentsMargins(14, 12, 14, 12);
+    dl->setSpacing(10);
+    auto *rulesScroll = new QScrollArea;
+    rulesScroll->setFrameShape(QFrame::NoFrame);
+    rulesScroll->setWidgetResizable(true);
     auto *rulesBody = new QWidget;
     rulesBody->setObjectName("rulesBody");
-    rulesBody->setVisible(false);
-    ro->addWidget(rulesBody);
-    connect(rulesToggle, &QToolButton::toggled, this, [rulesToggle, rulesBody](bool on) {
-        rulesToggle->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
-        rulesBody->setVisible(on);
+    rulesScroll->setWidget(rulesBody);
+    dl->addWidget(rulesScroll, 1);
+    auto *rulesClose = new QDialogButtonBox(QDialogButtonBox::Close);
+    rulesClose->button(QDialogButtonBox::Close)->setText(TR("Bezárás"));
+    connect(rulesClose, &QDialogButtonBox::rejected, rulesDlg, &QDialog::hide);
+    dl->addWidget(rulesClose);
+    connect(rulesToggle, &QPushButton::clicked, this, [rulesDlg, rulesBody] {
+        if (!rulesDlg->isVisible()) {
+            const QSize want = rulesBody->sizeHint() + QSize(60, 90);
+            const QRect avail = rulesDlg->screen() ? rulesDlg->screen()->availableGeometry() : QRect(0, 0, 1280, 800);
+            rulesDlg->resize(std::min(want.width(), avail.width() - 80), std::min(want.height(), avail.height() - 80));
+        }
+        rulesDlg->show();
+        rulesDlg->raise();
+        rulesDlg->activateWindow();
     });
     auto *rl = new QVBoxLayout(rulesBody);
     rl->setContentsMargins(0, 4, 0, 4);
@@ -1008,6 +1129,20 @@ QWidget *SchedulerPage::buildClockPanel()
     rr2->addWidget(policy_);
     rr2->addSpacing(12);
     rr2->addWidget(autoGen_);
+    auto *sweepLabel = new QLabel(TR("Sweeper"));
+    auto *sweepIntro = new QComboBox;
+    sweepIntro->setObjectName("sweeperIntroOnly");
+    sweepIntro->addItem(TR("csak intróra fekszik rá"), "1");
+    sweepIntro->addItem(TR("mindig ráfekszik a szám elejére"), "0");
+    sweepIntro->setToolTip(TR("Csak intróra: a sweeper csak akkor fekszik rá a szám elejére, ha a számnak van intrója (az "
+                              "elemszerkesztőben vagy a mix editorban megjelölve), és a sweeper belefér; különben önállóan, a szám "
+                              "előtt szól, így nem beszél bele az énekbe. Mindig: intró nélküli számra is ráfekszik."));
+    sweepIntro->setCurrentIndex(std::max(0, sweepIntro->findData(db_->setting("sweeper_intro_only", "1"))));
+    sweepLabel->setBuddy(sweepIntro);
+    connect(sweepIntro, &QComboBox::activated, this, [this, sweepIntro] { db_->setSetting("sweeper_intro_only", sweepIntro->currentData().toString()); });
+    rr2->addSpacing(12);
+    rr2->addWidget(sweepLabel);
+    rr2->addWidget(sweepIntro);
     rr2->addStretch(1);
     rl->addLayout(rr2);
     // Pontos időre igazítás: automata módban a fix pont előtt 20 perccel kitölti vagy rövidíti a playlistet.
@@ -1160,8 +1295,6 @@ QWidget *SchedulerPage::buildClockPanel()
     connect(fixAdjust_, &QComboBox::activated, this, [this] { db_->setSetting("fix_adjust", fixAdjust_->currentData().toString()); });
     connect(fixCategory_, &QComboBox::activated, this, [this] { db_->setSetting("fix_fill_category", fixCategory_->currentData().toString()); });
     connect(db_, &Database::categoriesChanged, this, &SchedulerPage::reloadFixCategories);
-    v->addWidget(rules);
-
     connect(policy_, &QComboBox::activated, this, [this] { db_->setSetting("fixed_time_policy", policy_->currentData().toString()); });
     connect(autoGen_, &QCheckBox::toggled, this, [this](bool on) { db_->setSetting("auto_generate", on ? "1" : "0"); });
 
@@ -1246,6 +1379,10 @@ QWidget *SchedulerPage::buildClockPanel()
     connect(slotNote_, &QLineEdit::editingFinished, this, &SchedulerPage::applySlot);
     connect(slotSweeper_, &QComboBox::activated, this, &SchedulerPage::applySlot);
     connect(slotSweeperDuck_, &QDoubleSpinBox::valueChanged, this, &SchedulerPage::applySlot);
+    connect(slotTransIn_, &QButtonGroup::idClicked, this, &SchedulerPage::applySlot);
+    connect(slotTransOut_, &QButtonGroup::idClicked, this, &SchedulerPage::applySlot);
+    connect(slotTransAlign_, &QComboBox::activated, this, &SchedulerPage::applySlot);
+    connect(slotTransDuck_, &QDoubleSpinBox::valueChanged, this, &SchedulerPage::applySlot);
     return p;
 }
 
@@ -1359,8 +1496,9 @@ void SchedulerPage::reloadSlots(int selectSlotId)
             estimate = QStringLiteral("~") + formatMs(ms);
         }
         total += ms;
-        const QString cells[5] = {QString::number(r + 1), timing, kindLabel(s.kind), source, estimate};
-        for (int c = 0; c < 5; ++c) {
+        const QString cells[6] = {QString::number(r + 1), timing, kindLabel(s.kind), source, estimate,
+                                  s.type == "note" ? QString() : transSummary(s.trans)};
+        for (int c = 0; c < 6; ++c) {
             auto *item = new QTableWidgetItem(cells[c]);
             if (c == 0 || c == 1 || c == 4) item->setFont(mono);
             if (c == 1 && s.fixedOffsetS >= 0) item->setForeground(theme::amberSoft);
@@ -1372,6 +1510,7 @@ void SchedulerPage::reloadSlots(int selectSlotId)
                 item->setForeground(theme::c("#c9b27a"));
             }
             if (c == 4) item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            if (c == 5) item->setForeground(theme::c("#ffd88a"));
             slotTable_->setItem(r, c, item);
         }
         if (s.id == selectSlotId) selectRow = r;
@@ -1494,6 +1633,22 @@ void SchedulerPage::showSlot()
         slotSweeper_->addItem(swatchIcon(QColor(c.color)), QStringLiteral("%1 (%2)").arg(c.name).arg(c.itemCount), c.id);
     slotSweeper_->setCurrentIndex(std::max(0, slotSweeper_->findData(s.sweeperCategoryId)));
     slotSweeperDuck_->setValue(s.sweeperDuckDb);
+    {
+        int in = 0, out = 0;
+        for (int i = 0; i < 4; ++i) if (s.trans.in == QLatin1String(kTransIn[i])) in = i;
+        for (int i = 0; i < 3; ++i) if (s.trans.out == QLatin1String(kTransOut[i])) out = i;
+        slotTransIn_->button(in)->setChecked(true);
+        slotTransOut_->button(out)->setChecked(true);
+        slotTransAlign_->setCurrentIndex(s.trans.align == 1 ? 1 : 0);
+        slotTransDuck_->setValue(s.trans.duckDb);
+        const bool intro = out == 2;
+        for (QWidget *w : std::initializer_list<QWidget *>{slotTransAlignLabel_, slotTransAlign_, slotTransDuckLabel_, slotTransDuck_})
+            w->setVisible(intro);
+        slotTransHint_->setText(intro ? TR("Csak megjelölt intrójú számnál, és ha az elem belefér az intróba; különben egymás után jön.")
+                                : s.trans.isAuto() ? TR("Automatikus: az automatikus mix keveri. A Mix editorban mentett átmenet mindig erősebb.")
+                                                   : QString());
+        slotTransHint_->setVisible(!slotTransHint_->text().isEmpty());
+    }
 
     const bool isItem = s.type == "item", isFill = s.type == "fill", isNote = s.type == "note";
     slotCategoryLabel_->setVisible(!isItem && !isNote);
@@ -1509,6 +1664,7 @@ void SchedulerPage::showSlot()
     for (QWidget *w : std::initializer_list<QWidget *>{slotEnergyLabel_, slotEnergyMin_, slotEnergyDash_, slotEnergyMax_})
         w->setVisible(!isItem && !isNote);
     for (QWidget *w : std::initializer_list<QWidget *>{slotSweeperLabel_, slotSweeper_}) w->setVisible(!isNote);
+    slotTransBox_->setVisible(!isNote);
     for (QWidget *w : std::initializer_list<QWidget *>{slotSweeperDuckLabel_, slotSweeperDuck_})
         w->setVisible(!isNote && s.sweeperCategoryId > 0);
     slotTime_->setEnabled(s.fixedOffsetS >= 0);
@@ -1528,6 +1684,10 @@ void SchedulerPage::applySlot()
     s.type = slotType_->currentData().toString();
     s.sweeperCategoryId = s.type == "note" ? 0 : slotSweeper_->currentData().toInt();
     s.sweeperDuckDb = slotSweeperDuck_->value();
+    s.trans.in = QLatin1String(kTransIn[std::clamp(slotTransIn_->checkedId(), 0, 3)]);
+    s.trans.out = QLatin1String(kTransOut[std::clamp(slotTransOut_->checkedId(), 0, 2)]);
+    s.trans.align = slotTransAlign_->currentData().toInt();
+    s.trans.duckDb = slotTransDuck_->value();
     if (s.type == "note") {
         s.note = slotNote_->text().trimmed();
         s.categoryId = 0;

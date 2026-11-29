@@ -531,6 +531,7 @@ void RemoteEditorWindow::applyState(const QJsonObject &m)
         }
         r.entry.groupId = o.value("group").toInt();
         r.entry.groupName = o.value("groupName").toString();
+        r.entry.trans = ClockTrans::fromString(o.value("trans").toString());
         if (o.contains("ovl")) {
             const QJsonObject ov = o.value("ovl").toObject();
             r.entry.overlay = true;

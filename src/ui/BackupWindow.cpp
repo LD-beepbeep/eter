@@ -498,6 +498,7 @@ bool BackupWindow::applyLiveState(Database &db, const QJsonObject &state)
         }
         e.groupId = o.value("group").toInt();
         e.groupName = o.value("groupName").toString();
+        e.trans = ClockTrans::fromString(o.value("trans").toString());
         if (o.contains("ovl")) {
             const QJsonObject ov = o.value("ovl").toObject();
             e.overlay = true;

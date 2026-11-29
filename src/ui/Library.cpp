@@ -340,7 +340,7 @@ LibraryPanel::LibraryPanel(Database *db, QWidget *parent) : QFrame(parent), db_(
     infoBtn_ = new QPushButton(TR("Infó"));
     infoBtn_->setObjectName("infoBtn");
     infoBtn_->setFocusPolicy(Qt::NoFocus);
-    infoBtn_->setToolTip(TR("Infó ablak: a kijelölt elem albuma, éve, az előadó adatai és életrajza (Ctrl+I)"));
+    infoBtn_->setToolTip(TR("Infó panel: a kijelölt elem albuma, éve, az előadó adatai és életrajza (Ctrl+I)"));
     connect(infoBtn_, &QPushButton::clicked, this, &LibraryPanel::infoRequested);
     h->addWidget(importBtn);
     h->addWidget(catBtn);
