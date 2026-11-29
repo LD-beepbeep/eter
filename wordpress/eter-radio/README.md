@@ -132,3 +132,12 @@ your CSS applies both to the first paint and to live updates.
   variables are documented here and in the admin help; the Now playing, Up next and Song request styles were
   restored after a broken selector in the stylesheet.
 - **2.0.0**: rebuilt around CSS classes and variables, PHP 7.3.
+
+
+## Some Pictures how it can been seen on the wordpress website but you are in control
+
+<img width="898" height="675" alt="wpscrn1" src="https://github.com/user-attachments/assets/5acad8c1-06a6-461e-a219-e0c78302b33e" />
+<img width="917" height="515" alt="wpscrn2" src="https://github.com/user-attachments/assets/64a2fbda-a10c-4502-be84-44b4a9c3d40e" />
+<img width="915" height="223" alt="wpscrn3" src="https://github.com/user-attachments/assets/d7e60dc7-2c23-449c-ad51-a3980f9f5fac" />
+<img width="892" height="392" alt="wpscrn4" src="https://github.com/user-attachments/assets/e0c26796-e50b-4d79-87af-636a42bb8bab" />
+<img width="1725" height="911" alt="wpscrn5" src="https://github.com/user-attachments/assets/c841cd09-8a0c-4bd8-9c0c-4545a391d640" />
