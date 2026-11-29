@@ -100,4 +100,5 @@ return ['domain'=>'eter-radio','plural-forms'=>'nplurals=2; plural=(n != 1);','l
  'Éter Radio'=>'Éter Rádió',
  'Éter default (dark radio look)'=>'Éter alapértelmezett (sötét rádiós kinézet)',
  'Éter has not connected yet.'=>'Az Éter még nem csatlakozott.',
+ 'Progress bar'=>'Folyamatjelző sáv',
 ]];

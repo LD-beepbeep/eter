@@ -81,6 +81,7 @@ class Admin
             [__('Lists and rows', 'eter-radio'), '.eter-list  .eter-item  .eter-is-request  .eter-empty  .eter-muted'],
             [__('Rank numbers', 'eter-radio'), '.eter-position  .eter-rank-top (1-3)  .eter-rank-high (4-10)  .eter-rank-1 … .eter-rank-20'],
             [__('Now playing', 'eter-radio'), '.eter-body  .eter-progress  .eter-progress-bar'],
+            [__('Progress bar', 'eter-radio'), '.eter-progress  .eter-progress-bar  --eter-progress-height (4px)  --eter-progress-fill  --eter-progress-track'],
             [__('Song request', 'eter-radio'), '.eter-open  .eter-closed  .eter-search  .eter-results  .eter-result  .eter-button  .eter-error  .eter-mine  .eter-mine-title  .eter-mine-status'],
             [__('Variables', 'eter-radio'), '--eter-bg  --eter-bg-image  --eter-text  --eter-text-muted  --eter-primary  --eter-accent  --eter-rank-top  --eter-rank-high  --eter-font  --eter-font-size  --eter-radius  --eter-header-bg  --eter-header-text  --eter-rank-size  … (see assets/eter-radio.css)'],
         ];

@@ -300,3 +300,5 @@ msgstr "Éter alapértelmezett (sötét rádiós kinézet)"
 msgid "Éter has not connected yet."
 msgstr "Az Éter még nem csatlakozott."
 
+msgid "Progress bar"
+msgstr "Folyamatjelző sáv"

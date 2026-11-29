@@ -262,19 +262,32 @@
 }
 
 /* =========================================================
-   UP NEXT - artist and title each on their own line
+   UP NEXT - artist and title each on their own line, the request tag at the right
    ========================================================= */
 :where(.eter-next) .eter-track {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--eter-gap);
+    row-gap: 2px;
+    align-items: center;
+}
+:where(.eter-next) .eter-artist {
+    grid-column: 1;
+    grid-row: 1;
 }
 :where(.eter-next) .eter-sep {
     display: none;
 }
+:where(.eter-next) .eter-title {
+    grid-column: 1;
+    grid-row: 2;
+}
+/* the request tag: right side, vertically centred against the two lines */
 :where(.eter-next) .eter-badge {
-    align-self: flex-start;
-    margin: 4px 0 0;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    margin: 0;
 }
 
 /* =========================================================

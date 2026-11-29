@@ -100,4 +100,5 @@ return ['domain'=>'eter-radio','plural-forms'=>'nplurals=2; plural=(n != 1);','l
  'Éter Radio'=>'Éter Radio',
  'Éter default (dark radio look)'=>'Éter standaard (donkere radiolook)',
  'Éter has not connected yet.'=>'Éter heeft nog geen verbinding gemaakt.',
+ 'Progress bar'=>'Voortgangsbalk',
 ]];

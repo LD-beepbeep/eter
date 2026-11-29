@@ -300,3 +300,5 @@ msgstr "Éter standaard (donkere radiolook)"
 msgid "Éter has not connected yet."
 msgstr "Éter heeft nog geen verbinding gemaakt."
 
+msgid "Progress bar"
+msgstr "Voortgangsbalk"

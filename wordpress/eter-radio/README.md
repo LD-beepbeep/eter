@@ -1,4 +1,4 @@
-# Éter Radio (WordPress plugin) 2.0
+# Éter Radio (WordPress plugin) 2.0.1
 
 Now playing, Up next, Most played and Song request blocks for your site, fed live by the Éter playout.
 Requires PHP 7.3 or newer and WordPress 5.8 or newer.
@@ -58,9 +58,10 @@ circles (size, colours, glow for the top 3 and for 4–10), the progress bar.
 ### Layout
 
 ```css
-/* up next: artist and title on one line again */
-.eter-next .eter-track { flex-direction: row; }
+/* up next: artist and title on one line again, the request tag right after them */
+.eter-next .eter-track { display: block; }
 .eter-next .eter-sep { display: inline; }
+.eter-next .eter-badge { margin-left: 8px; }
 
 /* most played as two columns */
 .eter-top .eter-list { display: grid; grid-template-columns: 1fr 1fr; }
@@ -73,6 +74,29 @@ circles (size, colours, glow for the top 3 and for 4–10), the progress bar.
 /* a picture for the winner */
 .eter-rank-1 { background: url(/wp-content/uploads/gold.svg) center / contain no-repeat; color: transparent; }
 ```
+
+### Progress bar (Now playing)
+
+The bar under the track that fills while it plays. Its look comes from three variables on `.eter-block` (or `.eter-now`
+for that block only):
+
+| Variable | Default | What it does |
+|---|---|---|
+| `--eter-progress-height` | `4px` | thickness of the bar |
+| `--eter-progress-fill` | `var(--eter-accent)` (lime) | the moving part |
+| `--eter-progress-track` | `rgba(255, 255, 255, 0.12)` | the empty part behind it |
+
+```css
+.eter-block {
+    --eter-progress-height: 8px;                      /* twice as thick */
+    --eter-progress-fill: #ff5722;
+    --eter-progress-track: rgba(255, 255, 255, .2);
+}
+```
+
+The elements are `.eter-progress` (the track) and `.eter-progress-bar` (the moving part), so `.eter-progress { border-radius: 4px; }`
+works too. Hide it with the block's "Show progress bar" switch, `progress="no"` on the shortcode, or
+`.eter-progress { display: none; }`.
 
 ### The markup
 
@@ -101,3 +125,10 @@ your CSS applies both to the first paint and to live updates.
   Rest, Render (all the markup in one place), Blocks, Admin, I18n.
 - Accent-insensitive request search also works on servers without the mbstring extension.
 - `uninstall.php` removes the options and the requests table when the plugin is deleted.
+
+## Changelog
+
+- **2.0.1**: Up next shows the request tag at the right, vertically centred next to artist and title. The progress bar
+  variables are documented here and in the admin help; the Now playing, Up next and Song request styles were
+  restored after a broken selector in the stylesheet.
+- **2.0.0**: rebuilt around CSS classes and variables, PHP 7.3.
