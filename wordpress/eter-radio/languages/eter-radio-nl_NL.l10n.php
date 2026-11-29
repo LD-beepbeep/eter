@@ -174,7 +174,7 @@ return ['domain'=>'eter-radio','plural-forms'=>'nplurals=2; plural=(n != 1);','l
  'Éter default'=>'Éter standaard',
  'Plain and neutral: your theme’s font and colours, thin grey lines, no pictures. The best starting point for your own CSS.'=>'Simpel en neutraal: het lettertype en de kleuren van je thema, dunne grijze lijnen, geen afbeeldingen. Het beste startpunt voor je eigen CSS.',
  'Editor’s Pick'=>'Editor’s Pick',
- 'The dark radio look: charcoal blocks, a teal heading bar, lime accents and glowing gold, lime and teal rank numbers.'=>'De donkere radiolook: antraciet blokken, een groenblauwe titelbalk, limoenkleurige accenten en gloeiende goud-, limoen- en groenblauwe positienummers.',
+ 'The dark radio look: charcoal blocks, a textured heading bar, lime accents, glowing gold, lime and teal rank numbers, a blinking live dot and Now playing as a bar fixed to the bottom of the screen.'=>'De donkere radiolook: antraciet blokken, een titelbalk met structuur, limoenkleurige accenten, gloeiende goud-, limoen- en groenblauwe positienummers, een knipperend live-puntje en Nu op de radio als balk vast onderaan het scherm.',
  'Pink radio'=>'Roze radio',
  'Editor’s Pick with pink buttons and rings, a dark textured heading bar, Arial and a thicker progress bar.'=>'Editor’s Pick met roze knoppen en ringen, een donkere titelbalk met structuur, Arial en een dikkere voortgangsbalk.',
  'Light'=>'Licht',

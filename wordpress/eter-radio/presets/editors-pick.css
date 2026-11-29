@@ -1,6 +1,7 @@
 /**
- * Éter preset: Editor's Pick - the dark radio look (teal, lime and gold) of the RadioDJ plugin.
- * Loaded after assets/eter-radio.css; it only changes variables.
+ * Éter preset: Editor's Pick - the dark radio look (teal, lime and gold) of the RadioDJ plugin, with a textured
+ * heading bar (images/header.png), a blinking "live" dot and Now playing as a bar fixed to the bottom of the screen.
+ * Loaded after assets/eter-radio.css; it only changes variables and adds a few rules.
  */
 .eter-block {
     --eter-bg: #171b20;
@@ -38,7 +39,8 @@
     --eter-radius-small: 8px;
     --eter-pad: 12px;
 
-    --eter-header-bg: linear-gradient(135deg, var(--eter-primary-dark) 0%, var(--eter-primary) 50%, var(--eter-primary-dark) 100%);
+    /* heading bar: the picture (it was overruled by the old gradient line further down) */
+    --eter-header-bg: url(../images/header.png);
     --eter-header-text: #d8d8d8;
     --eter-header-size: 1.3em;
     --eter-header-pad: 16px 20px;
@@ -61,3 +63,34 @@
 }
 .eter-header { letter-spacing: 0.5px; }
 .eter-now .eter-body { font-size: 1.15em; }
+
+/* a blinking "live" dot in front of the track on air */
+.eter-now .eter-body::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 10px;
+    background: #f44336;
+    border-radius: 50%;
+    animation: eter-live 1.5s infinite;
+}
+@keyframes eter-live { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* Now playing as a bar fixed to the bottom of the screen, with a thicker progress bar */
+.eter-now {
+    --eter-progress-height: 8px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9999;
+    margin: 0;
+    border-radius: 0;
+}
+.eter-now .eter-header { display: none; }
+/* ...but not inside the block editor, where a fixed bar would cover the page you are editing */
+.editor-styles-wrapper .eter-now {
+    position: relative;
+    z-index: auto;
+}

@@ -522,8 +522,8 @@ msgstr "Egyszerű és semleges: a sablonod betűtípusa és színei, vékony sz�
 msgid "Editor’s Pick"
 msgstr "Editor’s Pick"
 
-msgid "The dark radio look: charcoal blocks, a teal heading bar, lime accents and glowing gold, lime and teal rank numbers."
-msgstr "A sötét rádiós kinézet: szénszürke blokkok, kékeszöld címsáv, lime akcentusok, valamint fénylő arany, lime és kékeszöld helyezésszámok."
+msgid "The dark radio look: charcoal blocks, a textured heading bar, lime accents, glowing gold, lime and teal rank numbers, a blinking live dot and Now playing as a bar fixed to the bottom of the screen."
+msgstr "A sötét rádiós kinézet: szénszürke blokkok, texturált címsáv, lime akcentusok, fénylő arany, lime és kékeszöld helyezésszámok, villogó élő pont, és a Most szól blokk a képernyő aljára rögzített sávként."
 
 msgid "Pink radio"
 msgstr "Rózsaszín rádió"

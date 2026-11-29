@@ -522,8 +522,8 @@ msgstr "Simpel en neutraal: het lettertype en de kleuren van je thema, dunne gri
 msgid "Editor’s Pick"
 msgstr "Editor’s Pick"
 
-msgid "The dark radio look: charcoal blocks, a teal heading bar, lime accents and glowing gold, lime and teal rank numbers."
-msgstr "De donkere radiolook: antraciet blokken, een groenblauwe titelbalk, limoenkleurige accenten en gloeiende goud-, limoen- en groenblauwe positienummers."
+msgid "The dark radio look: charcoal blocks, a textured heading bar, lime accents, glowing gold, lime and teal rank numbers, a blinking live dot and Now playing as a bar fixed to the bottom of the screen."
+msgstr "De donkere radiolook: antraciet blokken, een titelbalk met structuur, limoenkleurige accenten, gloeiende goud-, limoen- en groenblauwe positienummers, een knipperend live-puntje en Nu op de radio als balk vast onderaan het scherm."
 
 msgid "Pink radio"
 msgstr "Roze radio"

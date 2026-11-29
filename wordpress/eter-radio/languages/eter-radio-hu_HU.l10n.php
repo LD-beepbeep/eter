@@ -174,7 +174,7 @@ return ['domain'=>'eter-radio','plural-forms'=>'nplurals=2; plural=(n != 1);','l
  'Éter default'=>'Éter alapértelmezett',
  'Plain and neutral: your theme’s font and colours, thin grey lines, no pictures. The best starting point for your own CSS.'=>'Egyszerű és semleges: a sablonod betűtípusa és színei, vékony szürke vonalak, képek nélkül. A legjobb kiindulópont a saját CSS-hez.',
  'Editor’s Pick'=>'Editor’s Pick',
- 'The dark radio look: charcoal blocks, a teal heading bar, lime accents and glowing gold, lime and teal rank numbers.'=>'A sötét rádiós kinézet: szénszürke blokkok, kékeszöld címsáv, lime akcentusok, valamint fénylő arany, lime és kékeszöld helyezésszámok.',
+ 'The dark radio look: charcoal blocks, a textured heading bar, lime accents, glowing gold, lime and teal rank numbers, a blinking live dot and Now playing as a bar fixed to the bottom of the screen.'=>'A sötét rádiós kinézet: szénszürke blokkok, texturált címsáv, lime akcentusok, fénylő arany, lime és kékeszöld helyezésszámok, villogó élő pont, és a Most szól blokk a képernyő aljára rögzített sávként.',
  'Pink radio'=>'Rózsaszín rádió',
  'Editor’s Pick with pink buttons and rings, a dark textured heading bar, Arial and a thicker progress bar.'=>'Editor’s Pick rózsaszín gombokkal és gyűrűkkel, sötét, texturált címsávval, Arial betűtípussal és vastagabb folyamatjelző sávval.',
  'Light'=>'Világos',

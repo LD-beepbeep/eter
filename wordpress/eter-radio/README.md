@@ -44,7 +44,7 @@ The pictures they use are in the `images/` folder. Copy a preset file if you wan
 | Preset | Look |
 |---|---|
 | **Éter default** | plain and neutral: your theme's font and colours, thin grey lines, no pictures (the default) |
-| **Editor's Pick** | the dark radio look: charcoal, teal heading bar, lime accents, glowing gold / lime / teal rank numbers |
+| **Editor's Pick** | the dark radio look: charcoal, textured heading bar (`images/header.png`), lime accents, glowing gold / lime / teal rank numbers, a blinking live dot, and Now playing as a bar fixed to the bottom of the screen |
 | **Pink radio** | Editor's Pick with pink buttons, a dark textured heading bar (`images/header.png`), Arial and an 8px progress bar |
 | **Light** | white blocks, dark text, blue accent |
 | **Follow device** | Light, and Dark when the visitor's phone or computer is in dark mode (`prefers-color-scheme`) |

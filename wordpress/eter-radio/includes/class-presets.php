@@ -46,7 +46,7 @@ class Presets
             ],
             'editors-pick' => [
                 __('Editor’s Pick', 'eter-radio'),
-                __('The dark radio look: charcoal blocks, a teal heading bar, lime accents and glowing gold, lime and teal rank numbers.', 'eter-radio'),
+                __('The dark radio look: charcoal blocks, a textured heading bar, lime accents, glowing gold, lime and teal rank numbers, a blinking live dot and Now playing as a bar fixed to the bottom of the screen.', 'eter-radio'),
                 ['#171b20', '#2ea3a3', '#8dc63f'],
             ],
             'pink-header' => [
