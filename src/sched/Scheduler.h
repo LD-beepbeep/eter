@@ -34,6 +34,16 @@ struct FlowStats {
     int vocalKnown = 0, vocalOk = 0;   // számító (férfi, női, együttes, vegyes) énekű szám / és nem lépi túl a sorozatot
 };
 
+// A zenei folyam szabályai két egymást követő zene között (az ütemező beállításaiból), a pontos időre igazításhoz is.
+// tier(): 0 = minden szabálynak megfelel (tempó, hangnem, energia), 1 = a tempó illik, a hangnem vagy az energia nem,
+// 2 = a tempó sem. Ismeretlen tempó, hangnem vagy energia mindenhez illik; a kikapcsolt szabály nem számít.
+struct FlowRules {
+    int bpmJumpPct = 0, keyRule = 0, energyJump = 0;
+    static FlowRules load(Database *db);
+    bool active() const { return bpmJumpPct > 0 || keyRule > 0 || energyJump > 0; }
+    int tier(const Item *a, const Item *b) const;
+};
+
 class Scheduler {
 public:
     explicit Scheduler(Database *db) : db_(db) {}

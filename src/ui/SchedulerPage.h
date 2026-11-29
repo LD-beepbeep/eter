@@ -90,6 +90,12 @@ private:
     QComboBox *slotSweeper_ = nullptr;              // sweeper az ide vezető átmenetre
     class QDoubleSpinBox *slotSweeperDuck_ = nullptr;
     QLabel *slotSweeperLabel_ = nullptr, *slotSweeperDuckLabel_ = nullptr;
+    // Az elem átmenete (belépés, kilépés): lásd ClockTrans.
+    QWidget *slotTransBox_ = nullptr;
+    class QButtonGroup *slotTransIn_ = nullptr, *slotTransOut_ = nullptr;
+    QComboBox *slotTransAlign_ = nullptr;
+    class QDoubleSpinBox *slotTransDuck_ = nullptr;
+    QLabel *slotTransAlignLabel_ = nullptr, *slotTransDuckLabel_ = nullptr, *slotTransHint_ = nullptr;
     bool loading_ = false;
 
     QSpinBox *artistGap_, *titleGap_, *ahead_;

@@ -71,8 +71,9 @@ tartalék playout egyetlen asztali alkalmazásban.
   feltöltve, saját kimenettel (alapból az A lejátszóét követi).
 - **Előadói adatok** a MusicBrainzből (ingyenes), a Wikipédiából és a TheAudioDB-ből (*Beállítások → Előadói
   adatok*, mind kikapcsolható): fotó, ország, évek, műfaj és életrajz a lejátszóban; az üres album és év kitöltése.
-  A külön **Infó ablak** (a hangtár fejlécének *Infó* gombja, *Eszközök → Infó ablak*, Ctrl+I) a kijelölt vagy az
+  Az **Infó panel** (a hangtár fejlécének *Infó* gombja, *Ablakok → Infó*, Ctrl+I) a kijelölt vagy az
   adásban lévő elem minden ismert adatát mutatja.
+- **Jegyzetek panel** (*Ablakok → Jegyzetek*): jegyzetfüzet a főablakban, gépelés közben magától ment.
 - **Külső playlistek** (*Beállítások → Külső playlistek*): egy másik ütemező (például a StationPlaylist Creator)
   által írt playlistek (M3U vagy `#EXTM3U`) beolvasása egy figyelt mappából, óránként vagy egész napra. Az elemeket
   útvonal szerint keresi a hangtárban, a hiányzókat beolvassa; minden óra fix időponttal indul, és ha egy órához nincs
@@ -124,7 +125,7 @@ tartalék playout egyetlen asztali alkalmazásban.
 
 - **Hangtár** SQLite adatbázisban, saját kategóriákkal, fájlok és egész mappák importálásával,
   elemszerkesztővel (cím, előadó, album, év, kategória, kezdőpont, intro és outro jelölő).
-- **Ütemező** (1920×1080-nál kisebb képernyőn külön ablakban nyílik): órasémák kategóriákból, fix idejű elemekkel, kitöltéssel, jegyzet sorokkal és soronkénti sweeperrel,
+- **Ütemező** (1920×1080-nál kisebb képernyőn külön ablakban nyílik): órasémák kategóriákból, fix idejű elemekkel, kitöltéssel, jegyzet sorokkal, soronkénti sweeperrel és elemenkénti átmenettel (egymás után, az előző végére, a következő intrójára, kiúsztatás),
   több heti rács kézi vagy időszak szerinti váltással, előadó- (az „A and B” két előadó) és számismétlési szabályok, automatikus előre generálás. Az elemeknek energiája (1–5), tempója (a hangból
   becsülve vagy kopogtatva), hangneme és napszakai lehetnek; a szabályok szétválasztják a lassú számokat, korlátozzák
   az energiaugrást és a tempóváltást, és egy séma-hely energiasávot is kérhet. A kitöltés a következő fix pont közelében

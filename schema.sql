@@ -118,6 +118,7 @@ CREATE TABLE clock_slots (
     note_text      TEXT NOT NULL DEFAULT '',    -- 'note': a playlistben megjelenő felirat
     sweeper_category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,  -- sweeper az ide vezető átmenetre
     sweeper_duck_db REAL NOT NULL DEFAULT -6,   -- ennyivel halkul alatta a zene
+    trans          TEXT NOT NULL DEFAULT '',    -- az elem átmenete: „be:ki:igazítás:halkítás” (üres = automatikus)
     UNIQUE (clock_id, position),
     CHECK ( (slot_type = 'item' AND item_id IS NOT NULL)
          OR (slot_type IN ('category','fill') AND category_id IS NOT NULL)
@@ -183,6 +184,7 @@ CREATE TABLE playlist_entries (
     overlay_offset_ms INTEGER,               -- ráfektetett elem: a kezdése a szomszédos átmenet mix pontjához képest
     overlay_duck_db   REAL NOT NULL DEFAULT 0, -- ennyivel halkul alatta a zene
     note          TEXT NOT NULL DEFAULT '',  -- felirat a sor előtt (órasémák „Jegyzet” eleme)
+    trans         TEXT NOT NULL DEFAULT '',  -- az óraséma szerinti átmenet (lásd clock_slots.trans)
     UNIQUE (playlist_id, position)
 ) STRICT;
 

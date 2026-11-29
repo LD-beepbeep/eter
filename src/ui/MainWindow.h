@@ -119,6 +119,7 @@ public:
     // Fejlesztői tesztekhez: a playlist újratöltése az adatbázisból, és ürítése kérdés nélkül.
     void reloadPlaylistForTest() { syncRowsFromDb(); reconcile(); refreshTable(); }
     void clearListForTest() { clearList(false); }
+    QString adjustReportForTest();   // a pontos időre igazítás terve a következő fix pontra (MainWindowTiming.cpp)
     QStringList rowSummaryForTest() const
     {
         QStringList out;
@@ -129,6 +130,7 @@ public:
                                                  r.timed ? QStringLiteral(" IDŐZ") : QString());
         return out;
     }
+    QString playersForTest();        // a szóló lejátszók: cím, pozíció (mp), kiúszik-e (MainWindow.cpp)
     // Külső playlistek: a beállítások lapja ezen keresztül éri el; „Beolvasás most” (a jelentés sorai).
     ExternalPlaylists *externalPlaylists() { return &ext_; }
     QVector<ExtReport> runExternalNow();
@@ -189,6 +191,7 @@ private:
         double overlayDuckDb = 0;
         int overlayVoice = -1;            // szóló ráfektetett elem csatornája (0 vagy 1), különben −1
         QString note;                     // felirat a sor fölött (az órasémák „Jegyzet” eleme)
+        ClockTrans trans;                 // az óraséma szerinti átmenet (belépés, kilépés)
     };
     // A táblázat egy sora: playlist-sor, vagy egy blokk fejléce (row < 0; first/count: a blokk sorai).
     // Item: playlist-sor (row); Header: blokk fejléce (first, count); Hour: óraelválasztó (first: az óra első sora);
@@ -246,6 +249,9 @@ private:
     QString rowPlayerStatus(const Row &row) const;   // „ADÁSBAN · B”, „KIÚSZIK · A”, „KÉSZENLÉT · C”
     int autoMixMode(const Row *from, const Row *to, bool hasSaved) const;
     MixPlan planForBase(int outPlayer, int inPlayer);
+    void applyClockTrans(MixPlan &plan, int outPlayer, int inPlayer);
+    qint64 audibleEndFrame(int player);
+    qint64 transAdvanceMs(int row, qint64 baseMs) const;
     void guardDeadAir(const float *playerPeak, float otherPeak);
     bool deadAirOn_ = true;
     int deadAirMs_ = 3000;
@@ -522,10 +528,14 @@ public:
         QVector<Item> add;                             // a fix elem elé
         qint64 afterMs = 0;                            // az eltérés utána (> 0: hiány, < 0: túllógás)
         qint64 cost = 0;
+        int tier = 0;                                  // a zenei folyam: 0 = illik, 1 = csak a tempó, 2 = az sem
         bool changes() const { return !remove.isEmpty() || !add.isEmpty(); }
     };
     AdjustPlan planAdjust(int fixRowId, qint64 diffMs, int categoryId, bool allowRemove, const QSet<int> &avoidItems = {}) const;
-    qint64 adjustCost(qint64 diffMs) const;            // mennyire rossz egy eltérés (a tervek összevetéséhez)
+    qint64 adjustCost(qint64 diffMs) const;
+    // A fix pont körüli zenei szomszédok: az előtte álló zenei sorok indexei (az első aktívtól), és az utána következő
+    // első zenei sor indexe (−1, ha nincs). A ráfektetett elemek nem számítanak.
+    void musicAround(int fixIndex, QVector<int> *before, int *after) const;            // mennyire rossz egy eltérés (a tervek összevetéséhez)
     bool adjustAcceptable(qint64 diffMs) const;        // a tűrésen belül van-e
     void applyAdjust(int fixRowId, const AdjustPlan &plan);
     QVector<Item> fillPool(int fixRowId, int categoryId, const QSet<int> &avoidItems = {}) const;   // beszúrható számok

@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.40.0
+- **Transition style per clock element** (requested by a user; *Scheduler → clock → selected element → Transition*):
+  every element of a clock (a jingle, a station ID, a sweeper category, a song) can say how it comes in after the
+  previous item and how the next item follows it. The default is *Automatic* everywhere (the automatic mix decides,
+  as before).
+  - **In:** *Automatic* · *Back to back* (waits for the audible end of the previous item, no overlap) · *Over the
+    previous end* (starts so that it ends together with the previous song; the song fades out underneath) · *Fades
+    out the previous* (starts at the mix point and fades the previous item out in ½ s – a hard switch, e.g. a
+    top-of-the-hour station ID; also used when a fixed-time element interrupts the song).
+  - **Out:** *Automatic* · *Back to back* (the next item starts after the audible end) · *Over the next intro* (the
+    next song starts underneath and the jingle plays over its intro). Options: *Align to the intro* (the jingle ends
+    where the intro ends, or starts together with the song) and *music under it* (dB, default −6). Only for songs
+    with a marked intro and if the jingle fits into it; otherwise back to back.
+  - The clock table has a new *Transition* column; in the playlist the row shows the transition (*over intro*,
+    *fades out*, *over end*, *back to back*), and the estimated start times follow it.
+  - A transition saved in the Mix editor still wins over the clock's setting. The existing *Sweeper on the
+    transition* stays as it was.
+  - The settings travel with the playlist to the SQL server, the remote editor and the backup computer (database
+    schema 18).
+- **The Scheduler's rules open in a window of their own** (*Rules…* button under the clock's elements): the rules
+  no longer squeeze into the bottom of the Scheduler page, where on smaller screens they overlapped the selected
+  element's settings. Changes still apply immediately. The selected element's settings scroll when the page is small.
+
+## 0.39.3
+- **Notes panel** (requested by a user; *Windows → Notes*): a notepad in the main window for to-dos, announcements,
+  phone numbers or the running order. It saves itself as you type (into the database, so it is there after a restart,
+  and on every computer when Éter works with an SQL server). *Time stamp* inserts the current date and time.
+- **Info is now a panel** (requested by a user): the artist's biography, photo and the track's album and year sit in
+  the main window as a dockable panel (*Windows → Info*, Ctrl+I, or the library's *Info* button), by default as a tab
+  next to the library. Like every panel it can be moved, docked elsewhere or popped out into a window of its own.
+- **Fixed (reported by a user): *Fit to the exact time* ignored the BPM and key rules.** The generated playlist
+  followed the Scheduler's flow rules (tempo jump, key, energy jump), but the adjustment before a fixed point (adding
+  or removing songs, filling a gap) chose songs by length only, so it could put a song next to ones it did not match.
+  - It now checks every new neighbourship it creates: between an added song and the songs before and after it
+    (across a fixed jingle too), and between the two songs that become neighbours when one is removed.
+  - Order of preference: first a plan where tempo, key and energy all match and the time is acceptable; if there is
+    none, one where at least the tempo matches; only then anything that fits the time. The status message says when
+    a less fitting song had to be used.
+  - Unknown tempo, key or energy matches anything; rules that are switched off do not count.
+
 ## 0.39.2
 - **Fixed (reported by a user): no connection to an SQL server on another computer** ("TLS/SSL error: Certificate
   verification failure: The certificate is NOT trusted"). The MariaDB client library in the Windows build (Connector/C

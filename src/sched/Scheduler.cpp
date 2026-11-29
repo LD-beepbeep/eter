@@ -312,6 +312,31 @@ FlowStats Scheduler::flowStats(const QVector<Entry> &entries, int bpmPct, int ke
     return st;
 }
 
+FlowRules FlowRules::load(Database *db)
+{
+    FlowRules r;
+    r.bpmJumpPct = db->setting("rule_bpm_jump_pct", "0").toInt();
+    r.keyRule = std::clamp(db->setting("rule_key", "0").toInt(), 0, 2);
+    r.energyJump = db->setting("rule_energy_jump", "0").toInt();
+    return r;
+}
+
+int FlowRules::tier(const Item *a, const Item *b) const
+{
+    if (!a || !b || a->kind != QLatin1String("music") || b->kind != QLatin1String("music")) return 0;
+    bool bpmOk = true;
+    if (bpmJumpPct > 0 && a->bpm > 0 && b->bpm > 0) {
+        double ratio = b->bpm / a->bpm;           // a fél- és kétszeres tempó is illeszkedik (ugyanaz az ütem)
+        if (ratio < 0.75) ratio *= 2;
+        if (ratio > 1.5) ratio /= 2;
+        bpmOk = std::abs(ratio - 1.0) * 100.0 <= bpmJumpPct;
+    }
+    const bool keyOk = keyRule == 0 || mkey::compatible(a->musicKey, b->musicKey);
+    const bool energyOk = energyJump == 0 || a->energy <= 0 || b->energy <= 0 || std::abs(a->energy - b->energy) <= energyJump;
+    if (bpmOk && keyOk && energyOk) return 0;
+    return bpmOk ? 1 : 2;
+}
+
 bool Scheduler::sweeperFits(const Item &sweeper, const Item &next)
 {
     return next.introMs > 0 && sweeper.airMs() <= next.introMs + 500;
@@ -429,6 +454,7 @@ GenerateResult Scheduler::generateHours(QVector<QDateTime> hours, const QDateTim
         int pendingSweeper = 0;                  // a hely sweeper kategóriája: az első eleme előtti átmenetre
         double sweeperDuck = -6;
         const bool sweeperIntroOnly = db_->setting("sweeper_intro_only", "1") == "1";
+        QVector<int> slotEntries;                // a folyó hely bekerült elemei (az átmenet beállításához)
         auto add = [&](const Item &it, int fixed) {
             // A már elmúlt időre (a folyó óra eleje) nem kerül be elem, csak az idő halad.
             if (base + (t + it.airMs()) / 1000 <= nowSecs) {
@@ -461,6 +487,7 @@ GenerateResult Scheduler::generateHours(QVector<QDateTime> hours, const QDateTim
                 pendingSweeper = 0;
             }
             const Entry added = db_->addEntry(playlist, it.id, "scheduler", fixed);
+            if (added.id) slotEntries << added.id;
             if (!pendingNote.isEmpty() && added.id) {
                 db_->setEntryNote(added.id, pendingNote);
                 pendingNote.clear();
@@ -510,6 +537,7 @@ GenerateResult Scheduler::generateHours(QVector<QDateTime> hours, const QDateTim
             }
             pendingSweeper = slot.sweeperCategoryId;  // a hely első eleme előtti átmenetre
             sweeperDuck = slot.sweeperDuckDb;
+            slotEntries.clear();
             if (slot.type == "item") {
                 const Item it = db_->item(slot.itemId);
                 if (it.id) add(it, fixed);
@@ -548,6 +576,19 @@ GenerateResult Scheduler::generateHours(QVector<QDateTime> hours, const QDateTim
                     fillMax = slot.energyMax;
                 }
             }
+            if (!slot.trans.isAuto() && !slotEntries.isEmpty()) {
+                // Az átmenet: a belépés a hely első elemére, a kilépés az utolsóra kerül.
+                if (slotEntries.size() == 1) {
+                    db_->setEntryTrans(slotEntries.first(), slot.trans);
+                } else {
+                    ClockTrans first = slot.trans, last = slot.trans;
+                    first.out = QStringLiteral("auto");
+                    last.in = QStringLiteral("auto");
+                    if (!first.isAuto()) db_->setEntryTrans(slotEntries.first(), first);
+                    if (!last.isAuto()) db_->setEntryTrans(slotEntries.last(), last);
+                }
+            }
+            slotEntries.clear();
         }
         pendingSweeper = 0;
         db_->markGenerated(playlist, clockId);
