@@ -31,15 +31,44 @@ class Admin
         return admin_url('options-general.php?page=' . self::SLUG . ($msg !== '' ? '&eter_msg=' . $msg : ''));
     }
 
-    // The CSS box gets the WordPress code editor (syntax highlighting), when the user has it switched on.
+    // The CSS box gets the WordPress code editor (syntax highlighting) when the user has it switched on; the example
+    // buttons copy to the clipboard or add to that box.
     public static function assets()
     {
         $editor = wp_enqueue_code_editor(['type' => 'text/css']);
-        if ($editor) {
-            wp_add_inline_script('code-editor',
-                'jQuery(function(){var t=document.getElementById("eter-custom-css");if(t){wp.codeEditor.initialize(t,'
-                . wp_json_encode($editor) . ');}});');
-        }
+        wp_register_script('eter-radio-admin', false, ['jquery'], ETER_RADIO_VERSION, true);
+        wp_enqueue_script('eter-radio-admin');
+        $texts = [
+            'copied' => __('Copied ✓', 'eter-radio'),
+            'added' => __('Added ✓ – now press Save Changes', 'eter-radio'),
+            'copy' => __('Copy', 'eter-radio'),
+            'add' => __('Add to my CSS', 'eter-radio'),
+        ];
+        $js = 'jQuery(function($){var T=' . wp_json_encode($texts) . ',S=' . wp_json_encode($editor ? $editor : null) . ','
+            . 'ta=document.getElementById("eter-custom-css"),ed=null;'
+            . 'if(ta&&S&&window.wp&&wp.codeEditor){ed=wp.codeEditor.initialize(ta,S);}'
+            . 'function flash(b,t,o){var old=b.data("o")||b.text();b.data("o",old).text(t);setTimeout(function(){b.text(old);},2200);}'
+            . 'function copy(text,b){var done=function(){flash(b,T.copied);};'
+            . 'if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(done);return;}'
+            . 'var x=document.createElement("textarea");x.value=text;x.style.position="fixed";x.style.opacity="0";document.body.appendChild(x);'
+            . 'x.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(x);done();}'
+            . '$(document).on("click","[data-eter-copy]",function(){var b=$(this);copy(b.closest(".eter-example").find("code").text(),b);});'
+            . '$(document).on("click","[data-eter-add]",function(){var b=$(this),code=b.closest(".eter-example").find("code").text();'
+            . 'if(ed){var cm=ed.codemirror,end=cm.lineCount();cm.replaceRange((cm.getValue()?"\n\n":"")+code+"\n",{line:end,ch:0});}'
+            . 'else if(ta){ta.value=(ta.value?ta.value.replace(/\s+$/,"")+"\n\n":"")+code+"\n";}'
+            . 'flash(b,T.added);});'
+            . '});';
+        wp_add_inline_script('eter-radio-admin', $js);
+        wp_register_style('eter-radio-admin', false, [], ETER_RADIO_VERSION);
+        wp_enqueue_style('eter-radio-admin');
+        wp_add_inline_style('eter-radio-admin',
+            '.eter-help{margin-top:10px;max-width:900px}.eter-help summary{cursor:pointer;padding:6px 0}'
+            . '.eter-help h4{margin:20px 0 6px;font-size:14px}.eter-tips{list-style:disc;margin-left:20px}'
+            . '.eter-example-wrap{margin:0 0 12px}.eter-example-title{font-weight:600;margin-bottom:3px}'
+            . '.eter-example{position:relative}.eter-code{margin:0 0 4px;padding:8px 10px;overflow:auto;background:#f6f7f7;border:1px solid #dcdcde;border-radius:3px;font-size:12px;line-height:1.5}'
+            . '.eter-code code{background:none;padding:0;white-space:pre}'
+            . '.eter-admin-table{max-width:900px;margin-top:8px}.eter-admin-table td,.eter-admin-table th{vertical-align:top}'
+            . '.eter-admin-table .eter-code{margin:0 0 4px}');
     }
 
     public static function save()
@@ -87,6 +116,168 @@ class Admin
         ];
     }
 
+    // ---- Help on the page: CSS examples and shortcodes ----------------------------------------------------------------
+
+    // Groups of ready-made CSS examples: [group title, [[example title, css], …]]. The titles are translated, the CSS
+    // (with its English comments) is copied into the user's own CSS as it is.
+    private static function examples()
+    {
+        return [
+            [__('Colours and look', 'eter-radio'), [
+                [__('Change the main colour', 'eter-radio'), ".eter-block {\n    --eter-primary: #e91e63;        /* heading bar, buttons, rank rings */\n    --eter-primary-dark: #5b0a26;   /* the dark side of the heading gradient */\n    --eter-primary-hover: #f06292;\n    --eter-accent: #ffeb3b;         /* progress bar, request tag, numbers 4-10 */\n    --eter-rank-high: #ffeb3b;\n}"],
+                [__('Light version', 'eter-radio'), ".eter-block {\n    --eter-bg: #ffffff;\n    --eter-text: #1d2327;\n    --eter-text-light: #50575e;\n    --eter-text-muted: #6c7781;\n    --eter-row-alt: rgba(0, 0, 0, .04);\n    --eter-row-current: rgba(46, 163, 163, .12);\n    --eter-rank-bg: #f0f4f4;\n}\n.eter-search { color: #1d2327; background: #fff; border-color: #c3c4c7; }\n.eter-plays { background: rgba(0, 0, 0, .05); border-color: rgba(0, 0, 0, .15); }"],
+                [__('Follow the visitor’s light or dark mode', 'eter-radio'), "@media (prefers-color-scheme: light) {\n    .eter-block {\n        --eter-bg: #ffffff;\n        --eter-text: #1d2327;\n        --eter-text-light: #50575e;\n        --eter-text-muted: #6c7781;\n        --eter-row-alt: rgba(0, 0, 0, .04);\n        --eter-rank-bg: #f0f4f4;\n    }\n}"],
+                [__('Transparent blocks, your page shows through', 'eter-radio'), ".eter-block {\n    --eter-bg: transparent;\n    --eter-text: #ffffff;\n    --eter-text-light: #e0e0e0;\n    --eter-row-alt: rgba(255, 255, 255, .06);\n}"],
+                [__('Frosted glass look', 'eter-radio'), ".eter-block {\n    --eter-bg: rgba(10, 10, 10, .45);\n    backdrop-filter: blur(10px);\n}"],
+                [__('Solid heading bar instead of the gradient', 'eter-radio'), ".eter-block {\n    --eter-header-bg: #e91e63;\n    --eter-header-shadow: none;\n    --eter-header-text: #ffffff;\n}"],
+                [__('Sharp or very round corners', 'eter-radio'), ".eter-block { --eter-radius: 0; }          /* sharp */\n/* .eter-block { --eter-radius: 24px; }    very round */"],
+                [__('Divider lines instead of striped rows', 'eter-radio'), ".eter-item:nth-child(odd) { background: none; }\n.eter-item { border-bottom: 1px solid rgba(255, 255, 255, .1); }\n.eter-item:last-child { border-bottom: 0; }"],
+                [__('A different colour for each block', 'eter-radio'), ".eter-now     { --eter-primary: #2ea3a3; }\n.eter-next    { --eter-primary: #3f51b5; --eter-primary-dark: #141a4d; }\n.eter-top     { --eter-primary: #ff9800; --eter-primary-dark: #4a2c00; }\n.eter-request { --eter-primary: #8dc63f; --eter-primary-dark: #20330a; --eter-on-primary: #10200a; }"],
+                [__('Make the request tag stand out', 'eter-radio'), ".eter-badge {\n    color: #000;\n    font-weight: bold;\n    text-transform: uppercase;\n    background: #ffeb3b;\n    border-color: #ffeb3b;\n}"],
+                [__('Style the request button and search box', 'eter-radio'), ".eter-button {\n    padding: 10px 22px;\n    color: #fff;\n    text-transform: uppercase;\n    letter-spacing: 1px;\n    background: #e91e63;\n    border-radius: 999px;\n}\n.eter-button:hover:not(:disabled) { background: #f06292; }\n.eter-search { border-radius: 999px; padding-left: 18px; }"],
+                [__('Only on one page (use your theme’s body class)', 'eter-radio'), ".home .eter-block { --eter-primary: #ff5722; }\n.page-id-42 .eter-top { --eter-bg: #000; }"],
+            ]],
+            [__('Fonts', 'eter-radio'), [
+                [__('Another font', 'eter-radio'), ".eter-block {\n    --eter-font: Georgia, \"Times New Roman\", serif;\n    --eter-font-size: 16px;\n}"],
+                [__('A Google font (@import)', 'eter-radio'), "/* Pick a font on fonts.google.com, press \"Get embed code\", choose @import and copy the address. */\n@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap');\n\n.eter-block { --eter-font: 'Poppins', sans-serif; }"],
+                [__('Your own font file (@font-face, no Google)', 'eter-radio'), "/* Upload the .woff2 file to the Media Library, then use its address. */\n@font-face {\n    font-family: 'MyRadioFont';\n    src: url('/wp-content/uploads/fonts/myradiofont.woff2') format('woff2');\n    font-display: swap;\n}\n.eter-block { --eter-font: 'MyRadioFont', sans-serif; }"],
+                [__('A different font for the heading only', 'eter-radio'), "@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');\n\n.eter-header {\n    font-family: 'Bebas Neue', sans-serif;\n    font-size: 1.6em;\n    font-weight: normal;\n    letter-spacing: 3px;\n    text-transform: uppercase;\n}"],
+                [__('Artist and title style', 'eter-radio'), ".eter-block {\n    --eter-artist-weight: 800;\n    --eter-artist-style: normal;\n    --eter-title-weight: 300;\n    --eter-title-style: normal;     /* no italics */\n}\n.eter-artist { text-transform: uppercase; }"],
+                [__('Bigger text in Now playing', 'eter-radio'), ".eter-now .eter-body {\n    padding: 22px;\n    font-size: 1.7em;\n}"],
+            ]],
+            [__('Pictures', 'eter-radio'), [
+                [__('A picture behind a block, with a dark layer on top', 'eter-radio'), ".eter-now {\n    --eter-bg-image: linear-gradient(rgba(0, 0, 0, .6), rgba(0, 0, 0, .6)), url(/wp-content/uploads/studio.jpg);\n    --eter-bg-size: cover;\n    --eter-bg-position: center;\n}\n.eter-now .eter-body { background: none; }"],
+                [__('A tiled pattern as background', 'eter-radio'), ".eter-top {\n    --eter-bg-image: url(/wp-content/uploads/pattern.png);\n    --eter-bg-size: 120px;\n    --eter-bg-repeat: repeat;\n}"],
+                [__('A picture in the heading bar', 'eter-radio'), ".eter-header {\n    --eter-header-bg: url(/wp-content/uploads/banner.jpg) center / cover;\n    --eter-header-shadow: none;\n    text-shadow: 0 1px 4px rgba(0, 0, 0, .8);\n}"],
+                [__('A logo or icon before the heading', 'eter-radio'), ".eter-header::before {\n    content: '';\n    display: inline-block;\n    width: 26px;\n    height: 26px;\n    margin-right: 10px;\n    vertical-align: middle;\n    background: url(/wp-content/uploads/logo.svg) center / contain no-repeat;\n}"],
+                [__('A picture instead of number 1', 'eter-radio'), ".eter-rank-1 {\n    color: transparent;\n    background: url(/wp-content/uploads/gold.svg) center / contain no-repeat;\n    border: 0;\n    box-shadow: none;\n}"],
+                [__('Medals for the top 3', 'eter-radio'), ".eter-rank-1, .eter-rank-2, .eter-rank-3 {\n    font-size: 0;\n    background: none;\n    border: 0;\n    box-shadow: none;\n}\n.eter-rank-1::before { content: '🥇'; font-size: 26px; }\n.eter-rank-2::before { content: '🥈'; font-size: 26px; }\n.eter-rank-3::before { content: '🥉'; font-size: 26px; }"],
+            ]],
+            [__('Rank numbers', 'eter-radio'), [
+                [__('Bigger numbers', 'eter-radio'), ".eter-block {\n    --eter-rank-size: 46px;\n    --eter-rank-font-size: 22px;\n}"],
+                [__('Square numbers without glow', 'eter-radio'), ".eter-block {\n    --eter-rank-radius: 6px;\n    --eter-rank-glow: none;\n    --eter-rank-top-glow: none;\n    --eter-rank-high-glow: none;\n}"],
+                [__('Other colours for the top 3 and for 4-10', 'eter-radio'), ".eter-block {\n    --eter-rank-top: #e91e63;\n    --eter-rank-top-glow: 0 0 8px #e91e63;\n    --eter-rank-high: #9c27b0;\n    --eter-rank-high-glow: 0 0 8px #9c27b0;\n}"],
+                [__('Plain numbers, no circles', 'eter-radio'), ".eter-position {\n    color: inherit;\n    background: none;\n    border: 0;\n    box-shadow: none;\n}\n.eter-position::after { content: '.'; }"],
+            ]],
+            [__('Layout and extras', 'eter-radio'), [
+                [__('Up next: artist and title on one line', 'eter-radio'), ".eter-next .eter-track { display: block; }\n.eter-next .eter-sep { display: inline; }\n.eter-next .eter-badge { margin-left: 8px; }"],
+                [__('Most played in two columns', 'eter-radio'), ".eter-top .eter-list {\n    display: grid;\n    grid-template-columns: 1fr 1fr;\n}"],
+                [__('Hide parts you do not need', 'eter-radio'), ".eter-header { display: none; }     /* the heading bar */\n.eter-plays { display: none; }      /* number of plays */\n.eter-time { display: none; }       /* start times in Up next */\n.eter-badge { display: none; }      /* request tag */"],
+                [__('Compact lists', 'eter-radio'), ".eter-block {\n    --eter-font-size: 12px;\n    --eter-header-pad: 8px 12px;\n    --eter-rank-size: 26px;\n    --eter-rank-font-size: 12px;\n}\n.eter-item { padding: 4px 8px; }"],
+                [__('Fixed width, centred', 'eter-radio'), ".eter-block {\n    max-width: 420px;\n    margin-left: auto;\n    margin-right: auto;\n}"],
+                [__('Scroll a long list', 'eter-radio'), ".eter-top .eter-list {\n    max-height: 320px;\n    overflow-y: auto;\n}"],
+                [__('Hide a block on phones', 'eter-radio'), "@media (max-width: 600px) {\n    .eter-top { display: none; }\n}"],
+                [__('Progress bar: thicker, other colour', 'eter-radio'), ".eter-block {\n    --eter-progress-height: 8px;\n    --eter-progress-fill: #ff5722;\n    --eter-progress-track: rgba(255, 255, 255, .2);\n}\n.eter-progress { border-radius: 4px; }"],
+                [__('Progress bar between heading and track', 'eter-radio'), ".eter-now { display: flex; flex-direction: column; }\n.eter-now .eter-progress { order: 1; }\n.eter-now .eter-body { order: 2; }"],
+                [__('A blinking “live” dot in Now playing', 'eter-radio'), ".eter-now .eter-body::before {\n    content: '';\n    display: inline-block;\n    width: 10px;\n    height: 10px;\n    margin-right: 10px;\n    background: #f44336;\n    border-radius: 50%;\n    animation: eter-live 1.5s infinite;\n}\n@keyframes eter-live { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }"],
+                [__('Now playing as a bar at the bottom of the screen', 'eter-radio'), ".eter-now {\n    position: fixed;\n    left: 0;\n    right: 0;\n    bottom: 0;\n    z-index: 9999;\n    margin: 0;\n    border-radius: 0;\n}\n.eter-now .eter-header { display: none; }"],
+            ]],
+        ];
+    }
+
+    // The shortcodes and their options: [shortcode, [[option, description], …], example]
+    private static function shortcodes()
+    {
+        $heading = ['heading', __('The heading text. Empty: the name of the block.', 'eter-radio')];
+        $header = ['header', __('yes (default) or no: show the heading bar.', 'eter-radio')];
+        return [
+            ['[eter_now_playing]', [
+                $heading, $header,
+                ['progress', __('yes (default) or no: the moving bar under the track.', 'eter-radio')],
+            ], '[eter_now_playing heading="On air" progress="yes"]'],
+            ['[eter_up_next]', [
+                $heading, $header,
+                ['count', __('How many tracks, 1 to 20. Default 5.', 'eter-radio')],
+                ['times', __('yes (default) or no: the start time before each track.', 'eter-radio')],
+            ], '[eter_up_next count="3" times="no"]'],
+            ['[eter_most_played]', [
+                $heading, $header,
+                ['period', __('day (last 24 hours), week (7 days, default) or month (30 days).', 'eter-radio')],
+                ['count', __('How many tracks, 1 to 20. Default 10.', 'eter-radio')],
+                ['plays', __('yes (default) or no: the number of plays behind each track.', 'eter-radio')],
+            ], '[eter_most_played period="month" count="5" heading="Hits of the month"]'],
+            ['[eter_request]', [
+                $heading, $header,
+            ], '[eter_request heading="Request a song"]'],
+        ];
+    }
+
+    private static function code_box($code)
+    {
+        echo '<div class="eter-example">';
+        echo '<pre class="eter-code"><code>' . esc_html($code) . '</code></pre>';
+        echo '<button type="button" class="button button-small" data-eter-copy>' . esc_html__('Copy', 'eter-radio') . '</button>';
+        echo '</div>';
+    }
+
+    private static function shortcodes_section()
+    {
+        ?>
+        <h2><?php esc_html_e('Shortcodes', 'eter-radio'); ?></h2>
+        <p><?php esc_html_e('Do you not use the block editor? Put a shortcode in a classic editor, a text widget, a page builder or a theme template. They show exactly the same as the blocks and can be styled in the same way.', 'eter-radio'); ?></p>
+        <table class="widefat striped eter-admin-table">
+            <thead><tr>
+                <th><?php esc_html_e('Shortcode', 'eter-radio'); ?></th>
+                <th><?php esc_html_e('Options', 'eter-radio'); ?></th>
+                <th><?php esc_html_e('Example', 'eter-radio'); ?></th>
+            </tr></thead>
+            <tbody>
+            <?php foreach (self::shortcodes() as $sc) : ?>
+                <tr>
+                    <td><code><?php echo esc_html($sc[0]); ?></code></td>
+                    <td>
+                        <?php foreach ($sc[1] as $opt) : ?>
+                            <div><code><?php echo esc_html($opt[0]); ?></code> – <?php echo esc_html($opt[1]); ?></div>
+                        <?php endforeach; ?>
+                    </td>
+                    <td><?php self::code_box($sc[2]); ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+        <p class="description"><?php esc_html_e('In a theme template (PHP):', 'eter-radio'); ?>
+            <code>&lt;?php echo do_shortcode( '[eter_up_next count="5"]' ); ?&gt;</code></p>
+        <?php
+    }
+
+    // Under the CSS box: a collapsible list of examples and the collapsible list of classes and variables.
+    private static function css_help()
+    {
+        ?>
+        <details class="eter-help">
+            <summary><strong><?php esc_html_e('Examples: click to open, then copy what you like', 'eter-radio'); ?></strong></summary>
+            <p class="description"><?php esc_html_e('“Add to my CSS” puts the example at the end of the box above; press Save Changes to apply it. Change the values (colours, sizes, picture addresses) to what you want. A few tips:', 'eter-radio'); ?></p>
+            <ul class="eter-tips">
+                <li><?php esc_html_e('Most of the look is set with variables on .eter-block (they start with --eter-). Change those first; the list of variables is at the top of assets/eter-radio.css.', 'eter-radio'); ?></li>
+                <li><?php esc_html_e('Set a variable on .eter-now, .eter-next, .eter-top or .eter-request to change one block only.', 'eter-radio'); ?></li>
+                <li><?php esc_html_e('A @import line (Google Fonts) is placed at the start of the CSS automatically, where it has to be. Google Fonts are loaded from Google’s servers, which sends your visitors’ addresses to Google; with your own font file (@font-face) that does not happen.', 'eter-radio'); ?></li>
+                <li><?php esc_html_e('Pictures: upload them in the Media Library and use their address, for example url(/wp-content/uploads/picture.jpg).', 'eter-radio'); ?></li>
+            </ul>
+            <?php foreach (self::examples() as $group) : ?>
+                <h4><?php echo esc_html($group[0]); ?></h4>
+                <?php foreach ($group[1] as $ex) : ?>
+                    <div class="eter-example-wrap">
+                        <div class="eter-example-title"><?php echo esc_html($ex[0]); ?></div>
+                        <div class="eter-example">
+                            <pre class="eter-code"><code><?php echo esc_html($ex[1]); ?></code></pre>
+                            <button type="button" class="button button-small" data-eter-copy><?php esc_html_e('Copy', 'eter-radio'); ?></button>
+                            <button type="button" class="button button-small" data-eter-add><?php esc_html_e('Add to my CSS', 'eter-radio'); ?></button>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            <?php endforeach; ?>
+        </details>
+        <details class="eter-help">
+            <summary><strong><?php esc_html_e('Classes and variables you can style', 'eter-radio'); ?></strong></summary>
+            <table class="widefat striped eter-admin-table"><tbody>
+                <?php foreach (self::reference() as $row) : ?>
+                    <tr><th scope="row"><?php echo esc_html($row[0]); ?></th><td><code><?php echo esc_html($row[1]); ?></code></td></tr>
+                <?php endforeach; ?>
+            </tbody></table>
+        </details>
+        <?php
+    }
+
     public static function page()
     {
         if (!current_user_can('manage_options')) {
@@ -131,7 +322,10 @@ class Admin
             </table>
 
             <h2><?php esc_html_e('Blocks', 'eter-radio'); ?></h2>
-            <p><?php esc_html_e('Add the Now playing, Up next, Most played and Song request blocks in the block editor (Widgets category). In classic themes and page builders use the shortcodes [eter_now_playing], [eter_up_next count="5"], [eter_most_played period="week" count="10"] and [eter_request].', 'eter-radio'); ?></p>
+            <p><?php esc_html_e('Add the Now playing, Up next, Most played and Song request blocks in the block editor (Widgets category). Do you not use the block editor? Use the shortcodes below.', 'eter-radio'); ?></p>
+            <?php self::shortcodes_section(); ?>
+
+            <h2><?php esc_html_e('Settings', 'eter-radio'); ?></h2>
             <?php self::form_start('settings'); ?>
                 <table class="form-table" role="presentation">
                     <tr>
@@ -176,14 +370,7 @@ class Admin
                         <td>
                             <textarea id="eter-custom-css" name="custom_css" rows="12" class="large-text code"><?php echo esc_textarea($set['custom_css']); ?></textarea>
                             <p class="description"><?php esc_html_e('Loaded after the stylesheet, on every page that has an Éter block, and in the block editor. Example: .eter-block { --eter-primary: #e91e63; --eter-font: Georgia, serif; }', 'eter-radio'); ?></p>
-                            <details>
-                                <summary><?php esc_html_e('Classes and variables you can style', 'eter-radio'); ?></summary>
-                                <table class="widefat striped" style="max-width:900px;margin-top:8px"><tbody>
-                                    <?php foreach (self::reference() as $row) : ?>
-                                        <tr><th scope="row"><?php echo esc_html($row[0]); ?></th><td><code><?php echo esc_html($row[1]); ?></code></td></tr>
-                                    <?php endforeach; ?>
-                                </tbody></table>
-                            </details>
+                            <?php self::css_help(); ?>
                         </td>
                     </tr>
                 </table>

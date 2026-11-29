@@ -1,4 +1,4 @@
-# Éter Radio (WordPress plugin) 2.0.1
+# Éter Radio (WordPress plugin) 2.1.0
 
 Now playing, Up next, Most played and Song request blocks for your site, fed live by the Éter playout.
 Requires PHP 7.3 or newer and WordPress 5.8 or newer.
@@ -31,6 +31,8 @@ teal / lime / gold look of the RadioDJ plugin, including the glowing round rank 
 
 - **Stylesheet**: *Éter default*, or *None* (no styling at all, so your theme and your own CSS do everything).
 - **Your CSS**: loaded after the stylesheet, on every page with an Éter block and in the block editor.
+  Under the box are about 40 ready-made examples (colours, fonts, Google Fonts, pictures, rank numbers, layout) that you
+  can copy or add to your CSS with one click.
 
 You can also put the CSS in your theme or in *Appearance → Customize → Additional CSS*.
 
@@ -128,6 +130,9 @@ your CSS applies both to the first paint and to live updates.
 
 ## Changelog
 
+- **2.1.0**: the settings page has a Shortcodes section with every option, and a collapsible list of CSS examples
+  with Copy / Add to my CSS buttons. `@import` lines in your CSS (Google Fonts) are moved to the start automatically,
+  where they have to be. All bundled rules now have single-class weight, so `.eter-rank-1 { … }` is enough to override them.
 - **2.0.1**: Up next shows the request tag at the right, vertically centred next to artist and title. The progress bar
   variables are documented here and in the admin help; the Now playing, Up next and Song request styles were
   restored after a broken selector in the stylesheet.

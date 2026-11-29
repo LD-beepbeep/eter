@@ -302,3 +302,207 @@ msgstr "Az Éter még nem csatlakozott."
 
 msgid "Progress bar"
 msgstr "Folyamatjelző sáv"
+
+msgid "Copied ✓"
+msgstr "Másolva ✓"
+
+msgid "Added ✓ – now press Save Changes"
+msgstr "Hozzáadva ✓ – most nyomd meg a Módosítások mentése gombot"
+
+msgid "Copy"
+msgstr "Másolás"
+
+msgid "Add to my CSS"
+msgstr "Hozzáadás a saját CSS-hez"
+
+msgid "Colours and look"
+msgstr "Színek és megjelenés"
+
+msgid "Change the main colour"
+msgstr "A fő szín megváltoztatása"
+
+msgid "Light version"
+msgstr "Világos változat"
+
+msgid "Follow the visitor’s light or dark mode"
+msgstr "A látogató világos vagy sötét módjának követése"
+
+msgid "Transparent blocks, your page shows through"
+msgstr "Átlátszó blokkok, átlátszik az oldalad"
+
+msgid "Frosted glass look"
+msgstr "Matt üveg hatás"
+
+msgid "Solid heading bar instead of the gradient"
+msgstr "Egyszínű címsáv az átmenet helyett"
+
+msgid "Sharp or very round corners"
+msgstr "Éles vagy nagyon lekerekített sarkok"
+
+msgid "Divider lines instead of striped rows"
+msgstr "Elválasztó vonalak a csíkozott sorok helyett"
+
+msgid "A different colour for each block"
+msgstr "Minden blokk más színű"
+
+msgid "Make the request tag stand out"
+msgstr "A kérésjelző kiemelése"
+
+msgid "Style the request button and search box"
+msgstr "A kérés gomb és a keresőmező formázása"
+
+msgid "Only on one page (use your theme’s body class)"
+msgstr "Csak egy oldalon (használd a sablonod body osztályát)"
+
+msgid "Fonts"
+msgstr "Betűtípusok"
+
+msgid "Another font"
+msgstr "Másik betűtípus"
+
+msgid "A Google font (@import)"
+msgstr "Google betűtípus (@import)"
+
+msgid "Your own font file (@font-face, no Google)"
+msgstr "Saját betűtípusfájl (@font-face, Google nélkül)"
+
+msgid "A different font for the heading only"
+msgstr "Másik betűtípus csak a címhez"
+
+msgid "Artist and title style"
+msgstr "Az előadó és a cím stílusa"
+
+msgid "Bigger text in Now playing"
+msgstr "Nagyobb szöveg a Most szól blokkban"
+
+msgid "Pictures"
+msgstr "Képek"
+
+msgid "A picture behind a block, with a dark layer on top"
+msgstr "Kép egy blokk mögött, sötét réteggel"
+
+msgid "A tiled pattern as background"
+msgstr "Ismétlődő minta háttérként"
+
+msgid "A picture in the heading bar"
+msgstr "Kép a címsávban"
+
+msgid "A logo or icon before the heading"
+msgstr "Logó vagy ikon a cím előtt"
+
+msgid "A picture instead of number 1"
+msgstr "Kép az 1. szám helyett"
+
+msgid "Medals for the top 3"
+msgstr "Érmek a top 3-nak"
+
+msgid "Bigger numbers"
+msgstr "Nagyobb számok"
+
+msgid "Square numbers without glow"
+msgstr "Szögletes számok fénylés nélkül"
+
+msgid "Other colours for the top 3 and for 4-10"
+msgstr "Más színek a top 3-nak és a 4–10. helynek"
+
+msgid "Plain numbers, no circles"
+msgstr "Sima számok, kör nélkül"
+
+msgid "Layout and extras"
+msgstr "Elrendezés és extrák"
+
+msgid "Up next: artist and title on one line"
+msgstr "Következő számok: előadó és cím egy sorban"
+
+msgid "Most played in two columns"
+msgstr "Legtöbbet játszott két oszlopban"
+
+msgid "Hide parts you do not need"
+msgstr "A nem kívánt részek elrejtése"
+
+msgid "Compact lists"
+msgstr "Kompakt listák"
+
+msgid "Fixed width, centred"
+msgstr "Fix szélesség, középre igazítva"
+
+msgid "Scroll a long list"
+msgstr "Hosszú lista görgethetővé tétele"
+
+msgid "Hide a block on phones"
+msgstr "Blokk elrejtése telefonon"
+
+msgid "Progress bar: thicker, other colour"
+msgstr "Folyamatjelző sáv: vastagabb, más szín"
+
+msgid "Progress bar between heading and track"
+msgstr "Folyamatjelző sáv a cím és a szám között"
+
+msgid "A blinking “live” dot in Now playing"
+msgstr "Villogó „élő” pont a Most szól blokkban"
+
+msgid "Now playing as a bar at the bottom of the screen"
+msgstr "A Most szól blokk sávként a képernyő alján"
+
+msgid "The heading text. Empty: the name of the block."
+msgstr "A cím szövege. Üres: a blokk neve."
+
+msgid "yes (default) or no: show the heading bar."
+msgstr "yes (alapértelmezett) vagy no: a címsáv megjelenítése."
+
+msgid "yes (default) or no: the moving bar under the track."
+msgstr "yes (alapértelmezett) vagy no: a szám alatti mozgó sáv."
+
+msgid "How many tracks, 1 to 20. Default 5."
+msgstr "A számok száma, 1–20. Alapértelmezett: 5."
+
+msgid "yes (default) or no: the start time before each track."
+msgstr "yes (alapértelmezett) vagy no: az indulási idő minden szám előtt."
+
+msgid "day (last 24 hours), week (7 days, default) or month (30 days)."
+msgstr "day (utolsó 24 óra), week (7 nap, alapértelmezett) vagy month (30 nap)."
+
+msgid "How many tracks, 1 to 20. Default 10."
+msgstr "A számok száma, 1–20. Alapértelmezett: 10."
+
+msgid "yes (default) or no: the number of plays behind each track."
+msgstr "yes (alapértelmezett) vagy no: a lejátszások száma minden szám mellett."
+
+msgid "Shortcodes"
+msgstr "Shortcode-ok"
+
+msgid "Do you not use the block editor? Put a shortcode in a classic editor, a text widget, a page builder or a theme template. They show exactly the same as the blocks and can be styled in the same way."
+msgstr "Nem használod a blokkszerkesztőt? Tegyél egy shortcode-ot a klasszikus szerkesztőbe, szövegmodulba, oldalépítőbe vagy sablonba. Pontosan ugyanazt mutatják, mint a blokkok, és ugyanúgy formázhatók."
+
+msgid "Shortcode"
+msgstr "Shortcode"
+
+msgid "Options"
+msgstr "Beállítások"
+
+msgid "Example"
+msgstr "Példa"
+
+msgid "In a theme template (PHP):"
+msgstr "Sablonban (PHP):"
+
+msgid "Examples: click to open, then copy what you like"
+msgstr "Példák: kattints a megnyitáshoz, majd másold ki, ami tetszik"
+
+msgid "“Add to my CSS” puts the example at the end of the box above; press Save Changes to apply it. Change the values (colours, sizes, picture addresses) to what you want. A few tips:"
+msgstr "A „Hozzáadás a saját CSS-hez” a példát a fenti mező végére teszi; az alkalmazáshoz nyomd meg a Módosítások mentése gombot. Írd át az értékeket (színek, méretek, képcímek) a kívánt módon. Néhány tipp:"
+
+msgid "Most of the look is set with variables on .eter-block (they start with --eter-). Change those first; the list of variables is at the top of assets/eter-radio.css."
+msgstr "A megjelenés nagy része a .eter-block változóival állítható (ezek --eter- előtaggal kezdődnek). Először ezeket módosítsd; a változók listája az assets/eter-radio.css elején van."
+
+msgid "Set a variable on .eter-now, .eter-next, .eter-top or .eter-request to change one block only."
+msgstr "Állíts be egy változót a .eter-now, .eter-next, .eter-top vagy .eter-request elemen, hogy csak az az egy blokk változzon."
+
+msgid "A @import line (Google Fonts) is placed at the start of the CSS automatically, where it has to be. Google Fonts are loaded from Google’s servers, which sends your visitors’ addresses to Google; with your own font file (@font-face) that does not happen."
+msgstr "A @import sort (Google Fonts) a rendszer automatikusan a CSS elejére teszi, ahol működik. A Google betűtípusok a Google szervereiről töltődnek be, így a látogatók címe a Google-hoz kerül; saját betűtípusfájllal (@font-face) ez nem történik meg."
+
+msgid "Pictures: upload them in the Media Library and use their address, for example url(/wp-content/uploads/picture.jpg)."
+msgstr "Képek: töltsd fel őket a Médiatárba, és használd a címüket, például url(/wp-content/uploads/kep.jpg)."
+
+msgid "Add the Now playing, Up next, Most played and Song request blocks in the block editor (Widgets category). Do you not use the block editor? Use the shortcodes below."
+msgstr "Add hozzá a Most szól, Következő számok, Legtöbbet játszott és Számkérés blokkokat a blokkszerkesztőben (Widgetek kategória). Nem használod a blokkszerkesztőt? Használd az alábbi shortcode-okat."

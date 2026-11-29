@@ -16,16 +16,21 @@ class Blocks
         $url = plugins_url('assets/', ETER_RADIO_FILE);
         $settings = Settings::all();
 
+        // @import (for example a Google Font) only works at the very start of a stylesheet, so those lines are moved
+        // to the front of the inline CSS, before the one rule the plugin adds itself.
+        list($imports, $custom) = self::split_imports($settings['custom_css']);
+
         // style = none: no bundled stylesheet at all, only the one rule the script needs ([hidden] must hide).
         $base = '.eter-block [hidden]{display:none !important}';
         if ($settings['style'] === 'default') {
             wp_register_style('eter-radio', $url . 'eter-radio.css', [], ETER_RADIO_VERSION);
+            $inline = $imports . $custom;
         } else {
             wp_register_style('eter-radio', false, [], ETER_RADIO_VERSION);
-            wp_add_inline_style('eter-radio', $base);
+            $inline = $imports . $base . "\n" . $custom;
         }
-        if ($settings['custom_css'] !== '') {
-            wp_add_inline_style('eter-radio', $settings['custom_css']);       // after the bundled CSS: it wins
+        if (trim($inline) !== '') {
+            wp_add_inline_style('eter-radio', $inline);      // after the bundled CSS: it wins
         }
 
         wp_register_script('eter-radio', $url . 'eter-radio.js', [], ETER_RADIO_VERSION, true);
@@ -100,6 +105,18 @@ class Blocks
             $a = shortcode_atts(['heading' => '', 'header' => 'yes'], $a);
             return self::render_request(['heading' => $a['heading'], 'showHeading' => $a['header'] !== 'no']);
         });
+    }
+
+    // Splits "@import …;" statements off the custom CSS. Returns [imports, rest]. The address may contain a ; itself
+    // (Google Fonts: wght@400;700), so it is matched as a whole: url(…), "…" or '…'.
+    public static function split_imports($css)
+    {
+        $imports = '';
+        if (preg_match_all('/@import\s+(?:url\(\s*[^)]*\)|"[^"]*"|\'[^\']*\')[^;]*;/i', $css, $m)) {
+            $imports = implode("\n", $m[0]) . "\n";
+            $css = str_replace($m[0], '', $css);
+        }
+        return [$imports, trim($css)];
     }
 
     // The front-end script and its texts, once per page.
