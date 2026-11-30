@@ -1,23 +1,56 @@
 <?php
-// The three blocks (Now playing, Up next, Song request) and the same as shortcodes for classic themes and page
-// builders: [eter_now_playing], [eter_up_next count="5"], [eter_request]. The server renders the current state, the
-// script in the page keeps it up to date.
+// The six blocks (Now playing, Up next, Recently played, Most played, Most requested, Song request) and the same as
+// shortcodes for classic themes and page builders: [eter_now_playing], [eter_up_next count="5"], [eter_recently_played
+// count="5"], [eter_most_played period="week"], [eter_most_requested period="month"], [eter_request].
+// The server renders the current state, the script in the page keeps it up to date.
+
+namespace Eter\Radio;
 
 if (!defined('ABSPATH')) {
     exit;
 }
 
-class Eter_Radio_Blocks
+class Blocks
 {
+    // The handle of the last stylesheet (base, or the chosen preset): the block asks for it and it pulls in the others.
+    private static $style = 'eter-radio';
+
     public static function register()
     {
         $url = plugins_url('assets/', ETER_RADIO_FILE);
-        wp_register_style('eter-radio', $url . 'eter-radio.css', [], ETER_RADIO_VERSION);
+        $settings = Settings::all();
+
+        // @import (for example a Google Font) only works at the very start of a stylesheet, so those lines are moved
+        // to the front of the inline CSS, before the one rule the plugin adds itself.
+        list($imports, $custom) = self::split_imports($settings['custom_css']);
+
+        // The stylesheets: the base one (plain default look), then the chosen preset (one or two small files that only
+        // change variables), then your own CSS. "none": no stylesheet at all, only the one rule the script needs
+        // ([hidden] must hide). Presets are linked files so that the pictures in them (../images/) resolve.
+        $base = '.eter-block [hidden]{display:none !important}';
+        $preset = $settings['preset'];
+        if ($preset === Presets::NONE) {
+            wp_register_style('eter-radio', false, [], ETER_RADIO_VERSION);
+            $inline = $imports . $base . "\n" . $custom;
+        } else {
+            wp_register_style('eter-radio', $url . 'eter-radio.css', [], ETER_RADIO_VERSION);
+            self::$style = 'eter-radio';
+            foreach (Presets::chain($preset) as $slug) {
+                $handle = 'eter-radio-preset-' . $slug;
+                wp_register_style($handle, plugins_url('presets/' . $slug . '.css', ETER_RADIO_FILE), [self::$style], ETER_RADIO_VERSION);
+                self::$style = $handle;
+            }
+            $inline = $imports . $custom;
+        }
+        if (trim($inline) !== '') {
+            wp_add_inline_style(self::$style, $inline);      // after the stylesheets above: it wins
+        }
+
         wp_register_script('eter-radio', $url . 'eter-radio.js', [], ETER_RADIO_VERSION, true);
         wp_register_script('eter-radio-editor', $url . 'editor.js',
             ['wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-server-side-render', 'wp-i18n'],
             ETER_RADIO_VERSION, true);
-        wp_set_script_translations('eter-radio-editor', 'eter-radio', plugin_dir_path(ETER_RADIO_FILE) . 'languages');
+        wp_set_script_translations('eter-radio-editor', 'eter-radio', ETER_RADIO_DIR . 'languages');
         wp_localize_script('eter-radio-editor', 'eterRadioEditor', [
             'now' => __('Now playing', 'eter-radio'),
             'nowDesc' => __('The track on air, updated live by Éter.', 'eter-radio'),
@@ -26,6 +59,7 @@ class Eter_Radio_Blocks
             'request' => __('Song request', 'eter-radio'),
             'requestDesc' => __('Visitors search the library and request a track, while requests are open.', 'eter-radio'),
             'heading' => __('Heading', 'eter-radio'),
+            'showHeading' => __('Show the heading', 'eter-radio'),
             'count' => __('Number of tracks', 'eter-radio'),
             'showTimes' => __('Show start times', 'eter-radio'),
             'showProgress' => __('Show progress bar', 'eter-radio'),
@@ -36,64 +70,104 @@ class Eter_Radio_Blocks
             'week' => __('Last 7 days', 'eter-radio'),
             'month' => __('Last 30 days', 'eter-radio'),
             'showPlays' => __('Show the number of plays', 'eter-radio'),
+            'recent' => __('Recently played', 'eter-radio'),
+            'recentDesc' => __('The tracks that were on air just before the current one, newest first.', 'eter-radio'),
+            'requested' => __('Most requested', 'eter-radio'),
+            'requestedDesc' => __('The most requested songs, with how many times each was requested.', 'eter-radio'),
+            'allTime' => __('All time', 'eter-radio'),
+            'showCounts' => __('Show how many times it was requested', 'eter-radio'),
         ]);
 
-        $common = ['editor_script' => 'eter-radio-editor', 'style' => 'eter-radio'];
+        $heading = ['heading' => ['type' => 'string', 'default' => ''], 'showHeading' => ['type' => 'boolean', 'default' => true]];
+        $common = ['editor_script' => 'eter-radio-editor', 'style' => self::$style];
         register_block_type('eter/now-playing', $common + [
-            'attributes' => [
-                'heading' => ['type' => 'string', 'default' => ''],
-                'showProgress' => ['type' => 'boolean', 'default' => true],
-            ],
+            'attributes' => $heading + ['showProgress' => ['type' => 'boolean', 'default' => true]],
             'render_callback' => [__CLASS__, 'render_now'],
         ]);
         register_block_type('eter/up-next', $common + [
-            'attributes' => [
-                'heading' => ['type' => 'string', 'default' => ''],
+            'attributes' => $heading + [
                 'count' => ['type' => 'number', 'default' => 5],
                 'showTimes' => ['type' => 'boolean', 'default' => true],
             ],
             'render_callback' => [__CLASS__, 'render_next'],
         ]);
+        register_block_type('eter/recently-played', $common + [
+            'attributes' => $heading + [
+                'count' => ['type' => 'number', 'default' => 5],
+                'showTimes' => ['type' => 'boolean', 'default' => true],
+            ],
+            'render_callback' => [__CLASS__, 'render_recent'],
+        ]);
         register_block_type('eter/most-played', $common + [
-            'attributes' => [
-                'heading' => ['type' => 'string', 'default' => ''],
+            'attributes' => $heading + [
                 'period' => ['type' => 'string', 'default' => 'week'],
                 'count' => ['type' => 'number', 'default' => 10],
                 'showPlays' => ['type' => 'boolean', 'default' => true],
             ],
             'render_callback' => [__CLASS__, 'render_top'],
         ]);
-        register_block_type('eter/request', $common + [
-            'attributes' => [
-                'heading' => ['type' => 'string', 'default' => ''],
+        register_block_type('eter/most-requested', $common + [
+            'attributes' => $heading + [
+                'period' => ['type' => 'string', 'default' => 'month'],
+                'count' => ['type' => 'number', 'default' => 10],
+                'showCounts' => ['type' => 'boolean', 'default' => true],
             ],
+            'render_callback' => [__CLASS__, 'render_requested'],
+        ]);
+        register_block_type('eter/request', $common + [
+            'attributes' => $heading,
             'render_callback' => [__CLASS__, 'render_request'],
         ]);
 
+        // Shortcodes: header="no" hides the heading; heading="…" sets its text.
         add_shortcode('eter_now_playing', function ($a) {
-            $a = shortcode_atts(['heading' => '', 'progress' => 'yes'], $a);
-            return self::render_now(['heading' => $a['heading'], 'showProgress' => $a['progress'] !== 'no']);
+            $a = shortcode_atts(['heading' => '', 'header' => 'yes', 'progress' => 'yes'], $a);
+            return self::render_now(['heading' => $a['heading'], 'showHeading' => $a['header'] !== 'no',
+                                     'showProgress' => $a['progress'] !== 'no']);
         });
         add_shortcode('eter_up_next', function ($a) {
-            $a = shortcode_atts(['heading' => '', 'count' => 5, 'times' => 'yes'], $a);
-            return self::render_next(['heading' => $a['heading'], 'count' => (int) $a['count'], 'showTimes' => $a['times'] !== 'no']);
+            $a = shortcode_atts(['heading' => '', 'header' => 'yes', 'count' => 5, 'times' => 'yes'], $a);
+            return self::render_next(['heading' => $a['heading'], 'showHeading' => $a['header'] !== 'no',
+                                      'count' => (int) $a['count'], 'showTimes' => $a['times'] !== 'no']);
+        });
+        add_shortcode('eter_recently_played', function ($a) {
+            $a = shortcode_atts(['heading' => '', 'header' => 'yes', 'count' => 5, 'times' => 'yes'], $a);
+            return self::render_recent(['heading' => $a['heading'], 'showHeading' => $a['header'] !== 'no',
+                                        'count' => (int) $a['count'], 'showTimes' => $a['times'] !== 'no']);
         });
         add_shortcode('eter_most_played', function ($a) {
-            $a = shortcode_atts(['heading' => '', 'period' => 'week', 'count' => 10, 'plays' => 'yes'], $a);
-            return self::render_top(['heading' => $a['heading'], 'period' => $a['period'], 'count' => (int) $a['count'],
-                                     'showPlays' => $a['plays'] !== 'no']);
+            $a = shortcode_atts(['heading' => '', 'header' => 'yes', 'period' => 'week', 'count' => 10, 'plays' => 'yes'], $a);
+            return self::render_top(['heading' => $a['heading'], 'showHeading' => $a['header'] !== 'no',
+                                     'period' => $a['period'], 'count' => (int) $a['count'], 'showPlays' => $a['plays'] !== 'no']);
+        });
+        add_shortcode('eter_most_requested', function ($a) {
+            $a = shortcode_atts(['heading' => '', 'header' => 'yes', 'period' => 'month', 'count' => 10, 'counts' => 'yes'], $a);
+            return self::render_requested(['heading' => $a['heading'], 'showHeading' => $a['header'] !== 'no',
+                                           'period' => $a['period'], 'count' => (int) $a['count'], 'showCounts' => $a['counts'] !== 'no']);
         });
         add_shortcode('eter_request', function ($a) {
-            $a = shortcode_atts(['heading' => ''], $a);
-            return self::render_request(['heading' => $a['heading']]);
+            $a = shortcode_atts(['heading' => '', 'header' => 'yes'], $a);
+            return self::render_request(['heading' => $a['heading'], 'showHeading' => $a['header'] !== 'no']);
         });
+    }
+
+    // Splits "@import …;" statements off the custom CSS. Returns [imports, rest]. The address may contain a ; itself
+    // (Google Fonts: wght@400;700), so it is matched as a whole: url(…), "…" or '…'.
+    public static function split_imports($css)
+    {
+        $imports = '';
+        if (preg_match_all('/@import\s+(?:url\(\s*[^)]*\)|"[^"]*"|\'[^\']*\')[^;]*;/i', $css, $m)) {
+            $imports = implode("\n", $m[0]) . "\n";
+            $css = str_replace($m[0], '', $css);
+        }
+        return [$imports, trim($css)];
     }
 
     // The front-end script and its texts, once per page.
     private static function enqueue()
     {
         static $done = false;
-        wp_enqueue_style('eter-radio');
+        wp_enqueue_style(self::$style);
         if ($done) {
             return;
         }
@@ -101,8 +175,8 @@ class Eter_Radio_Blocks
         wp_enqueue_script('eter-radio');
         wp_localize_script('eter-radio', 'eterRadio', [
             'rest' => esc_url_raw(rest_url('eter/v1/')),
-            'refresh' => Eter_Radio_Store::settings()['refresh'],
-            'state' => Eter_Radio_Rest::public_state(),
+            'refresh' => Settings::all()['refresh'],
+            'state' => State::public_state(),
             't' => [
                 'offline' => __('The station is offline right now.', 'eter-radio'),
                 'nothing' => __('Nothing is playing right now.', 'eter-radio'),
@@ -116,7 +190,15 @@ class Eter_Radio_Blocks
                 'error' => __('Something went wrong, please try again.', 'eter-radio'),
                 'yourRequest' => __('Your request: %s', 'eter-radio'),
                 'requestBadge' => __('request', 'eter-radio'),
+                'noRecent' => __('Nothing has been played yet.', 'eter-radio'),
                 'noTop' => __('No plays in this period yet.', 'eter-radio'),
+                'noRequested' => __('No requests in this period yet.', 'eter-radio'),
+                /* translators: %d: number of requests */
+                'requests' => __('%d requests', 'eter-radio'),
+                'request1' => __('1 request', 'eter-radio'),
+                'showMore' => __('Show more', 'eter-radio'),
+                /* translators: 1: number of tracks shown, 2: number of tracks found */
+                'resultsInfo' => __('Showing %1$d of %2$d tracks. Refine your search or show more.', 'eter-radio'),
                 /* translators: %d: number of plays */
                 'plays' => __('%d plays', 'eter-radio'),
                 'play1' => __('1 play', 'eter-radio'),
@@ -133,94 +215,49 @@ class Eter_Radio_Blocks
         ]);
     }
 
-    private static function heading($text)
-    {
-        return $text !== '' ? '<h3 class="eter-heading">' . esc_html($text) . '</h3>' : '';
-    }
-
-    private static function line($t)
-    {
-        $artist = trim((string) ($t['artist'] ?? ''));
-        $title = trim((string) ($t['title'] ?? ''));
-        return '<span class="eter-artist">' . esc_html($artist) . '</span>'
-            . ($artist !== '' && $title !== '' ? '<span class="eter-sep"> – </span>' : '')
-            . '<span class="eter-title">' . esc_html($title) . '</span>'
-            . (!empty($t['request']) ? '<span class="eter-badge">' . esc_html__('request', 'eter-radio') . '</span>' : '');
-    }
-
     public static function render_now($a)
     {
         self::enqueue();
-        $s = Eter_Radio_Rest::public_state();
-        $body = $s['now'] ? self::line($s['now'])
-            : '<span class="eter-muted">' . esc_html($s['online'] ? __('Nothing is playing right now.', 'eter-radio')
-                                                                    : __('The station is offline right now.', 'eter-radio')) . '</span>';
-        return '<div class="eter-block eter-now" data-eter="now" data-progress="' . (!empty($a['showProgress']) ? '1' : '0') . '">'
-            . self::heading((string) ($a['heading'] ?? ''))
-            . '<div class="eter-body">' . $body . '</div>'
-            . (!empty($a['showProgress']) ? '<div class="eter-progress"><span></span></div>' : '')
-            . '</div>';
+        return Render::now(self::defaults($a));
     }
 
     public static function render_next($a)
     {
         self::enqueue();
-        $count = max(1, min(20, (int) ($a['count'] ?? 5)));
-        $s = Eter_Radio_Rest::public_state();
-        $items = '';
-        foreach (array_slice($s['next'], 0, $count) as $t) {
-            $time = !empty($t['start']) ? wp_date('H:i', (int) floor($t['start'] / 1000)) : '';
-            $items .= '<li' . (!empty($t['request']) ? ' class="eter-is-request"' : '') . '>'
-                . (!empty($a['showTimes']) ? '<span class="eter-time">' . esc_html($time) . '</span>' : '') . self::line($t) . '</li>';
-        }
-        if ($items === '') {
-            $items = '<li class="eter-muted">' . esc_html($s['online'] ? __('No upcoming tracks yet.', 'eter-radio')
-                                                                      : __('The station is offline right now.', 'eter-radio')) . '</li>';
-        }
-        return '<div class="eter-block eter-next" data-eter="next" data-count="' . $count . '" data-times="'
-            . (!empty($a['showTimes']) ? '1' : '0') . '">'
-            . self::heading((string) ($a['heading'] ?? ''))
-            . '<ol class="eter-list">' . $items . '</ol></div>';
+        return Render::next(self::defaults($a));
+    }
+
+    public static function render_recent($a)
+    {
+        self::enqueue();
+        return Render::recent(self::defaults($a));
     }
 
     public static function render_top($a)
     {
         self::enqueue();
-        $period = in_array($a['period'] ?? 'week', ['day', 'week', 'month'], true) ? $a['period'] : 'week';
-        $count = max(1, min(20, (int) ($a['count'] ?? 10)));
-        $plays = !empty($a['showPlays']);
-        $s = Eter_Radio_Rest::public_state();
-        $items = '';
-        foreach (array_slice((array) ($s['top'][$period] ?? []), 0, $count) as $t) {
-            $n = (int) $t['plays'];
-            $items .= '<li>' . self::line($t)
-                . ($plays ? '<span class="eter-plays">' . esc_html($n === 1 ? __('1 play', 'eter-radio')
-                                                                             : sprintf(__('%d plays', 'eter-radio'), $n)) . '</span>' : '')
-                . '</li>';
-        }
-        if ($items === '') {
-            $items = '<li class="eter-muted">' . esc_html__('No plays in this period yet.', 'eter-radio') . '</li>';
-        }
-        return '<div class="eter-block eter-top" data-eter="top" data-period="' . esc_attr($period) . '" data-count="' . $count
-            . '" data-plays="' . ($plays ? '1' : '0') . '">'
-            . self::heading((string) ($a['heading'] ?? ''))
-            . '<ol class="eter-list eter-ranked">' . $items . '</ol></div>';
+        return Render::top(self::defaults($a));
+    }
+
+    public static function render_requested($a)
+    {
+        self::enqueue();
+        return Render::requested(self::defaults($a));
     }
 
     public static function render_request($a)
     {
         self::enqueue();
-        $s = Eter_Radio_Rest::public_state();
-        return '<div class="eter-block eter-request" data-eter="request">'
-            . self::heading((string) ($a['heading'] ?? ''))
-            . '<div class="eter-closed eter-muted"' . ($s['requests']['open'] ? ' hidden' : '') . '>'
-            . esc_html(__('Requests are closed right now.', 'eter-radio')) . '</div>'
-            . '<div class="eter-open"' . ($s['requests']['open'] ? '' : ' hidden') . '>'
-            . '<input type="search" class="eter-search" autocomplete="off" placeholder="'
-            . esc_attr(__('Search for an artist or title…', 'eter-radio')) . '" aria-label="'
-            . esc_attr(__('Search for an artist or title…', 'eter-radio')) . '">'
-            . '<ul class="eter-results"></ul></div>'
-            . '<div class="eter-mine" hidden></div>'
-            . '</div>';
+        return Render::request(self::defaults($a));
+    }
+
+    // A block saved before the heading switch existed has no showHeading: it shows its heading.
+    private static function defaults($a)
+    {
+        $a = is_array($a) ? $a : [];
+        if (!array_key_exists('showHeading', $a)) {
+            $a['showHeading'] = true;
+        }
+        return $a;
     }
 }

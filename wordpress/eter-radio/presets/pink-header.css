@@ -1,0 +1,6 @@
+/**
+ * Éter preset: Pink radio - Editor's Pick (loaded first) with pink buttons and rings, a dark textured heading bar
+ * (images/header.png), Arial and a thicker progress bar.
+ */
+.eter-block { --eter-primary: #e91e63; --eter-font: Arial, sans-serif; --eter-header-bg: url(../images/header.png);}
+.eter-now { --eter-progress-height: 8px; }

@@ -1,0 +1,96 @@
+/**
+ * Éter preset: Editor's Pick - the dark radio look (teal, lime and gold) of the RadioDJ plugin, with a textured
+ * heading bar (images/header.png), a blinking "live" dot and Now playing as a bar fixed to the bottom of the screen.
+ * Loaded after assets/eter-radio.css; it only changes variables and adds a few rules.
+ */
+.eter-block {
+    --eter-bg: #171b20;
+    --eter-text: #e9f1f1;
+    --eter-text-light: #b8c2c2;
+    --eter-text-muted: #9fb0b0;
+    --eter-primary: #2ea3a3;
+    --eter-primary-dark: #123d3d;
+    --eter-primary-hover: #37bcbc;
+    --eter-on-primary: #04211f;
+    --eter-accent: #8dc63f;
+    --eter-warn: #f0a840;
+    --eter-danger: #ff8c8c;
+    --eter-border: 0;
+    --eter-row-alt: rgba(46, 163, 163, 0.06);
+    --eter-row-current: rgba(141, 198, 63, 0.12);
+    --eter-pill-bg: rgba(255, 255, 255, 0.05);
+    --eter-pill-border: rgba(255, 255, 255, 0.12);
+    --eter-input-bg: rgba(255, 255, 255, 0.08);
+    --eter-input-border: rgba(255, 255, 255, 0.2);
+    --eter-input-text: #e9f1f1;
+    --eter-input-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+    --eter-badge-text: #8dc63f;
+    --eter-badge-bg: rgba(141, 198, 63, 0.12);
+    --eter-badge-border: rgba(141, 198, 63, 0.35);
+    --eter-note-text: #8dc63f;
+    --eter-note-bg: rgba(141, 198, 63, 0.12);
+    --eter-note-border: rgba(141, 198, 63, 0.4);
+
+    --eter-font: Arial, sans-serif;
+    --eter-font-size: 14px;
+    --eter-title-style: italic;
+
+    --eter-radius: 6px;
+    --eter-radius-small: 8px;
+    --eter-pad: 12px;
+
+    /* heading bar: the picture (it was overruled by the old gradient line further down) */
+    --eter-header-bg: url(../images/header.png);
+    --eter-header-text: #d8d8d8;
+    --eter-header-size: 1.3em;
+    --eter-header-pad: 16px 20px;
+    --eter-header-shadow: inset 0 -14px 69px -20px rgba(28, 170, 189, 1);
+    --eter-header-border: 0;
+
+    --eter-rank-size: 36px;
+    --eter-rank-font-size: 17px;
+    --eter-rank-bg: #e9f1f1;
+    --eter-rank-text: var(--eter-primary-dark);
+    --eter-rank-radius: 50%;
+    --eter-rank-border: 1px solid var(--eter-primary);
+    --eter-rank-glow: 0 0 6px rgba(46, 163, 163, 0.7), 0 0 12px rgba(46, 163, 163, 0.35);
+    --eter-rank-top: #ffc107;
+    --eter-rank-top-glow: 0 0 7px rgba(255, 193, 7, 0.85), 0 0 15px rgba(255, 193, 7, 0.45);
+    --eter-rank-high: #8dc63f;
+    --eter-rank-high-glow: 0 0 7px rgba(141, 198, 63, 0.8), 0 0 15px rgba(141, 198, 63, 0.4);
+
+    --eter-progress-track: rgba(255, 255, 255, 0.12);
+}
+.eter-header { letter-spacing: 0.5px; }
+.eter-now .eter-body { font-size: 1.15em; }
+
+/* a blinking "live" dot in front of the track on air */
+.eter-now .eter-body::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 10px;
+    background: #f44336;
+    border-radius: 50%;
+    animation: eter-live 1.5s infinite;
+}
+@keyframes eter-live { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* Now playing as a bar fixed to the bottom of the screen, with a thicker progress bar */
+.eter-now {
+    --eter-progress-height: 8px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9999;
+    margin: 0;
+    border-radius: 0;
+}
+.eter-now .eter-header { display: none; }
+/* ...but not inside the block editor, where a fixed bar would cover the page you are editing */
+.editor-styles-wrapper .eter-now {
+    position: relative;
+    z-index: auto;
+}

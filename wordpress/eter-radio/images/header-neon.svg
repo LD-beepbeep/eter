@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#12082b"/><stop offset="0.5" stop-color="#1d0b44"/><stop offset="1" stop-color="#0a1230"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="0.18" cy="0.2" r="0.5"><stop offset="0" stop-color="#ff2bd6" stop-opacity="0.55"/><stop offset="1" stop-color="#ff2bd6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glow2" cx="0.85" cy="0.3" r="0.5"><stop offset="0" stop-color="#00e5ff" stop-opacity="0.45"/><stop offset="1" stop-color="#00e5ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12082b" stop-opacity="0.9"/><stop offset="0.45" stop-color="#12082b" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="1200" height="120" fill="url(#bg)"/>
+  <rect width="1200" height="120" fill="url(#glow1)"/>
+  <rect width="1200" height="120" fill="url(#glow2)"/>
+  <g stroke="#00e5ff" stroke-opacity="0.55" stroke-width="1" fill="none">
+    <line x1="600" y1="40" x2="-660" y2="140" />
+    <line x1="600" y1="40" x2="-570" y2="140" />
+    <line x1="600" y1="40" x2="-480" y2="140" />
+    <line x1="600" y1="40" x2="-390" y2="140" />
+    <line x1="600" y1="40" x2="-300" y2="140" />
+    <line x1="600" y1="40" x2="-210" y2="140" />
+    <line x1="600" y1="40" x2="-120" y2="140" />
+    <line x1="600" y1="40" x2="-30" y2="140" />
+    <line x1="600" y1="40" x2="60" y2="140" />
+    <line x1="600" y1="40" x2="150" y2="140" />
+    <line x1="600" y1="40" x2="240" y2="140" />
+    <line x1="600" y1="40" x2="330" y2="140" />
+    <line x1="600" y1="40" x2="420" y2="140" />
+    <line x1="600" y1="40" x2="510" y2="140" />
+    <line x1="600" y1="40" x2="600" y2="140" />
+    <line x1="600" y1="40" x2="690" y2="140" />
+    <line x1="600" y1="40" x2="780" y2="140" />
+    <line x1="600" y1="40" x2="870" y2="140" />
+    <line x1="600" y1="40" x2="960" y2="140" />
+    <line x1="600" y1="40" x2="1050" y2="140" />
+    <line x1="600" y1="40" x2="1140" y2="140" />
+    <line x1="600" y1="40" x2="1230" y2="140" />
+    <line x1="600" y1="40" x2="1320" y2="140" />
+    <line x1="600" y1="40" x2="1410" y2="140" />
+    <line x1="600" y1="40" x2="1500" y2="140" />
+    <line x1="600" y1="40" x2="1590" y2="140" />
+    <line x1="600" y1="40" x2="1680" y2="140" />
+    <line x1="600" y1="40" x2="1770" y2="140" />
+    <line x1="600" y1="40" x2="1860" y2="140" />
+    <line x1="0" y1="58" x2="1200" y2="58" />
+    <line x1="0" y1="72" x2="1200" y2="72" />
+    <line x1="0" y1="90" x2="1200" y2="90" />
+    <line x1="0" y1="112" x2="1200" y2="112" />
+  </g>
+  <rect width="1200" height="120" fill="url(#fade)"/>
+</svg>

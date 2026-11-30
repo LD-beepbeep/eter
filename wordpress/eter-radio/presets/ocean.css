@@ -1,0 +1,53 @@
+/**
+ * Éter preset: Ocean - deep blue blocks with waves in the heading bar (images/header-ocean.svg).
+ */
+.eter-block {
+    --eter-bg: #0b2a3c;
+    --eter-text: #e8f6fb;
+    --eter-text-light: #bfe3f0;
+    --eter-text-muted: #86aebf;
+    --eter-primary: #19b5d6;
+    --eter-primary-dark: #06384f;
+    --eter-primary-hover: #4ccbe6;
+    --eter-on-primary: #02222e;
+    --eter-accent: #4de1c1;
+    --eter-warn: #ffcc66;
+    --eter-danger: #ff9a9a;
+    --eter-border: 0;
+    --eter-row-alt: rgba(25, 181, 214, 0.07);
+    --eter-row-current: rgba(77, 225, 193, 0.14);
+    --eter-pill-bg: rgba(255, 255, 255, 0.06);
+    --eter-pill-border: rgba(255, 255, 255, 0.16);
+    --eter-input-bg: rgba(255, 255, 255, 0.07);
+    --eter-input-border: rgba(255, 255, 255, 0.25);
+    --eter-input-text: #e8f6fb;
+    --eter-badge-text: #4de1c1;
+    --eter-badge-bg: rgba(77, 225, 193, 0.12);
+    --eter-badge-border: rgba(77, 225, 193, 0.4);
+    --eter-note-text: #4de1c1;
+    --eter-note-bg: rgba(77, 225, 193, 0.12);
+    --eter-note-border: rgba(77, 225, 193, 0.4);
+
+    --eter-font: "Segoe UI", Arial, sans-serif;
+    --eter-radius: 12px;
+    --eter-radius-small: 8px;
+
+    --eter-header-bg: url(../images/header-ocean.svg) center / cover;
+    --eter-header-text: #ffffff;
+    --eter-header-size: 1.3em;
+    --eter-header-pad: 18px 20px;
+    --eter-header-border: 0;
+
+    --eter-rank-size: 32px;
+    --eter-rank-bg: rgba(255, 255, 255, 0.08);
+    --eter-rank-text: #e8f6fb;
+    --eter-rank-radius: 50%;
+    --eter-rank-border: 1px solid rgba(255, 255, 255, 0.3);
+    --eter-rank-top: #ffd166;
+    --eter-rank-top-glow: 0 0 8px rgba(255, 209, 102, 0.6);
+    --eter-rank-high: #4de1c1;
+
+    --eter-progress-height: 6px;
+    --eter-progress-track: rgba(255, 255, 255, 0.15);
+}
+.eter-header { text-shadow: 0 1px 4px rgba(0, 20, 40, 0.5); }
