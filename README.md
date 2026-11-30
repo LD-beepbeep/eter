@@ -72,9 +72,10 @@ for Icecast and a backup playout in one desktop application.
 - **Cartwall** in place of the library (the view selector above the library): coloured walls of instant-start buttons, filled from the library or
   from files, with its own output (by default it follows player A).
 - **Artist info** from MusicBrainz (free), Wikipedia and TheAudioDB (*Settings → Artist info*, each optional): photo,
-  country, years, genre and biography in the player; empty album and year filled in. The separate **Info window**
-  (library header *Info* button, *Tools → Info window*, Ctrl+I) shows everything known about the selected or the
+  country, years, genre and biography in the player; empty album and year filled in. The **Info panel**
+  (library header *Info* button, *Windows → Info*, Ctrl+I) shows everything known about the selected or the
   on-air item.
+- **Notes panel** (*Windows → Notes*): a notepad in the main window that saves itself as you type.
 - **External playlists** (*Settings → External playlists*): playlists written by another scheduler (for example
   StationPlaylist Creator, M3U or `#EXTM3U`) are read from a watched folder, by hour or by whole day. Items are matched
   to the library by path, missing ones are imported; every hour starts at a fixed time, and hours without a file fall
@@ -125,7 +126,7 @@ for Icecast and a backup playout in one desktop application.
 
 - **Library** in SQLite with user-defined categories, import of files and whole folders, and an item editor
   for title, artist, album, year, category, cue-in, intro and outro markers.
-- **Scheduler** (on screens below 1920×1080 it opens in its own window): clocks built from categories, fixed-time elements and fills, note rows and per-row sweepers,
+- **Scheduler** (on screens below 1920×1080 it opens in its own window): clocks built from categories, fixed-time elements and fills, note rows, per-row sweepers and per-element transition styles (back to back, over the previous end, over the next intro, hard fade),
   several week grids switched by hand or by date period, artist (“A and B” counts as two) and title separation, automatic generation ahead of time. Items can have an energy (1–5), a tempo (estimated
   from the audio or tapped in), a musical key and dayparts; rules keep slow songs apart, limit energy jumps and tempo
   changes, and a clock slot can ask for an energy band. Fills end close to the next fixed point (the last 1–3 tracks

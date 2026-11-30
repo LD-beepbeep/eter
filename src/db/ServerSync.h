@@ -28,6 +28,10 @@ struct Config {
     QString host;
     int port = 3306;
     QString user, password, database;
+    // A szerver TLS-tanúsítványának ellenőrzése. A MariaDB-ügyfélkönyvtár (Connector/C 3.4-től) alapból ellenőrzi, és a
+    // saját aláírású tanúsítványt (más gépen futó szerver a helyi hálózaton) elutasítja; a TLS nélküli szerverhez sem
+    // kapcsolódik. Ugyanazon a gépen (localhost) nem ellenőriz, ezért ott nem jön elő.
+    bool verifyCert = true;
     static Config load();       // QSettings sql/…
     void save() const;
     bool complete() const { return !host.trimmed().isEmpty() && !user.isEmpty() && !database.trimmed().isEmpty(); }

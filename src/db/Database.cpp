@@ -346,6 +346,16 @@ bool Database::open(const QString &path, QString *err)
         }
         v = 17;
     }
+    if (v == 17) {
+        // 18. séma: az óraséma elemeinek átmenete (belépés, kilépés), és a playlist sorában is.
+        if (!q.exec("ALTER TABLE clock_slots ADD COLUMN trans TEXT NOT NULL DEFAULT ''")
+            || !q.exec("ALTER TABLE playlist_entries ADD COLUMN trans TEXT NOT NULL DEFAULT ''")
+            || !q.exec("PRAGMA user_version = 18")) {
+            if (err) *err = TR("Az adatbázis frissítése nem sikerült: %1").arg(q.lastError().text());
+            return false;
+        }
+        v = 18;
+    }
     housekeeping();
     return true;
 }
@@ -801,6 +811,15 @@ void Database::setEntryOverlay(int entryId, bool on, qint64 offsetMs, double duc
     run(q);
 }
 
+void Database::setEntryTrans(int entryId, const ClockTrans &t)
+{
+    QSqlQuery q;
+    q.prepare("UPDATE playlist_entries SET trans = ? WHERE id = ?");
+    q.addBindValue(t.toString());
+    q.addBindValue(entryId);
+    run(q);
+}
+
 void Database::setEntryNote(int entryId, const QString &note)
 {
     QSqlQuery q;
@@ -1163,7 +1182,7 @@ QVector<Entry> Database::pendingEntries()
     QSqlQuery q(QStringLiteral(
         "SELECT e.id, e.playlist_id, CAST(REPLACE(p.air_date, '-', '') AS INTEGER) * 100 + p.hour, "
         ETER_ITEM_COLS ", e.source, COALESCE(e.fixed_start_s, -1), COALESCE(e.group_id, 0), COALESCE(e.group_name, ''), "
-        "e.overlay_offset_ms, e.overlay_duck_db, e.note "
+        "e.overlay_offset_ms, e.overlay_duck_db, e.note, e.trans "
         "FROM playlist_entries e JOIN playlists p ON p.id = e.playlist_id "
         "JOIN items i ON i.id = e.item_id JOIN categories c ON c.id = i.category_id "
         "WHERE e.status = 'pending' ORDER BY p.air_date, p.hour, e.position"));
@@ -1181,6 +1200,7 @@ QVector<Entry> Database::pendingEntries()
         e.overlayOffsetMs = q.value(7 + kItemColumns).toLongLong();
         e.overlayDuckDb = q.value(8 + kItemColumns).toDouble();
         e.note = q.value(9 + kItemColumns).toString();
+        e.trans = ClockTrans::fromString(q.value(10 + kItemColumns).toString());
         out.push_back(e);
     }
     return out;
@@ -1341,7 +1361,7 @@ QVector<ClockSlot> Database::clockSlots(int clockId)
     QSqlQuery q;
     q.prepare("SELECT s.id, s.position, s.slot_type, COALESCE(s.category_id, 0), COALESCE(s.item_id, 0), s.item_count, "
               "COALESCE(s.fixed_offset_s, -1), c.name, c.kind, c.color, i.title, i.artist, ic.kind, ic.color, s.energy_min, s.energy_max, s.up_to_fit, "
-              "s.note_text, COALESCE(s.sweeper_category_id, 0), s.sweeper_duck_db "
+              "s.note_text, COALESCE(s.sweeper_category_id, 0), s.sweeper_duck_db, s.trans "
               "FROM clock_slots s LEFT JOIN categories c ON c.id = s.category_id "
               "LEFT JOIN items i ON i.id = s.item_id LEFT JOIN categories ic ON ic.id = i.category_id "
               "WHERE s.clock_id = ? ORDER BY s.position");
@@ -1363,6 +1383,7 @@ QVector<ClockSlot> Database::clockSlots(int clockId)
         s.note = q.value(17).toString();
         s.sweeperCategoryId = q.value(18).toInt();
         s.sweeperDuckDb = q.value(19).toDouble();
+        s.trans = ClockTrans::fromString(q.value(20).toString());
         if (s.type == "note") {
             s.label = s.note;
             s.kind = QStringLiteral("note");
@@ -1385,8 +1406,8 @@ int Database::addSlot(const ClockSlot &slot)
 {
     QSqlQuery q;
     q.prepare("INSERT INTO clock_slots (clock_id, position, slot_type, category_id, item_id, item_count, fixed_offset_s, energy_min, energy_max, up_to_fit, "
-              "note_text, sweeper_category_id, sweeper_duck_db) "
-              "VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 FROM clock_slots WHERE clock_id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+              "note_text, sweeper_category_id, sweeper_duck_db, trans) "
+              "VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 FROM clock_slots WHERE clock_id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
     q.addBindValue(slot.clockId);
     q.addBindValue(slot.clockId);
     q.addBindValue(slot.type);
@@ -1400,6 +1421,7 @@ int Database::addSlot(const ClockSlot &slot)
     q.addBindValue(slot.type == "note" ? (slot.note.isNull() ? QStringLiteral("") : slot.note) : QStringLiteral(""));
     q.addBindValue(slot.sweeperCategoryId > 0 ? QVariant(slot.sweeperCategoryId) : QVariant());
     q.addBindValue(std::clamp(slot.sweeperDuckDb, -30.0, 0.0));
+    q.addBindValue(slot.type == "note" ? QString("") : slot.trans.toString());
     if (!run(q)) return 0;
     return q.lastInsertId().toInt();
 }
@@ -1408,7 +1430,7 @@ void Database::updateSlot(const ClockSlot &slot)
 {
     QSqlQuery q;
     q.prepare("UPDATE clock_slots SET slot_type = ?, category_id = ?, item_id = ?, item_count = ?, fixed_offset_s = ?, "
-              "energy_min = ?, energy_max = ?, up_to_fit = ?, note_text = ?, sweeper_category_id = ?, sweeper_duck_db = ? WHERE id = ?");
+              "energy_min = ?, energy_max = ?, up_to_fit = ?, note_text = ?, sweeper_category_id = ?, sweeper_duck_db = ?, trans = ? WHERE id = ?");
     q.addBindValue(slot.type);
     q.addBindValue(slot.type != "item" && slot.categoryId ? QVariant(slot.categoryId) : QVariant());
     q.addBindValue(slot.type == "item" && slot.itemId ? QVariant(slot.itemId) : QVariant());
@@ -1420,6 +1442,7 @@ void Database::updateSlot(const ClockSlot &slot)
     q.addBindValue(slot.type == "note" ? (slot.note.isNull() ? QStringLiteral("") : slot.note) : QStringLiteral(""));
     q.addBindValue(slot.sweeperCategoryId > 0 ? QVariant(slot.sweeperCategoryId) : QVariant());
     q.addBindValue(std::clamp(slot.sweeperDuckDb, -30.0, 0.0));
+    q.addBindValue(slot.type == "note" ? QString("") : slot.trans.toString());
     q.addBindValue(slot.id);
     run(q);
 }
@@ -1958,7 +1981,7 @@ bool Database::mirrorState(const QVector<MirrorRow> &rows, const QVector<Transit
     QSqlQuery pl, en;
     ok = ok && pl.prepare("INSERT OR IGNORE INTO playlists (id, air_date, hour) VALUES (?, ?, ?)");
     ok = ok && en.prepare("INSERT INTO playlist_entries (id, playlist_id, position, item_id, fixed_start_s, source, status, "
-                          "group_id, group_name, overlay_offset_ms, overlay_duck_db, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                          "group_id, group_name, overlay_offset_ms, overlay_duck_db, note, trans) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
     QHash<int, int> position;
     QSet<int> playlists;
     for (const MirrorRow &r : rows) {
@@ -1985,6 +2008,7 @@ bool Database::mirrorState(const QVector<MirrorRow> &rows, const QVector<Transit
         en.addBindValue(e.overlay ? QVariant(e.overlayOffsetMs) : QVariant());
         en.addBindValue(e.overlay ? e.overlayDuckDb : 0.0);
         en.addBindValue(e.note.isNull() ? QStringLiteral("") : e.note);
+        en.addBindValue(e.trans.toString());
         ok = en.exec();
     }
     if (!ok) {

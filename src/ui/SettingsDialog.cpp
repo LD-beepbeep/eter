@@ -1897,6 +1897,14 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
         form->addRow(TR("Jelszó"), pass);
         form->addRow(TR("Adatbázis neve"), dbName);
         root->addLayout(form);
+        auto *noVerify = new QCheckBox(TR("A szerver tanúsítványát nem ellenőrzi (helyi hálózat, saját aláírású tanúsítvány)"));
+        noVerify->setObjectName("sqlNoVerify");
+        noVerify->setChecked(!cfg.verifyCert);
+        noVerify->setToolTip(TR("A MariaDB-ügyfélkönyvtár alapból ellenőrzi a szerver TLS-tanúsítványát, ezért egy másik gépen "
+                                "futó, saját aláírású tanúsítványú (vagy TLS nélküli) szerverhez nem kapcsolódik. Bekapcsolva a "
+                                "kapcsolat titkosított marad (ha a szerver tudja), csak a tanúsítványt nem ellenőrzi: megbízható "
+                                "helyi hálózaton ajánlott, interneten át nem."));
+        root->addWidget(noVerify);
         auto current = [=] {
             sqlsrv::Config c = sqlsrv::Config::load();
             c.host = host->text().trimmed();
@@ -1904,6 +1912,7 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
             c.user = user->text();
             c.password = pass->text();
             c.database = dbName->text().trimmed();
+            c.verifyCert = !noVerify->isChecked();
             return c;
         };
         auto *testRow = new QHBoxLayout;
@@ -1956,7 +1965,8 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
         auto saveFields = [=] {
             const sqlsrv::Config c = current();
             const sqlsrv::Config old = sqlsrv::Config::load();
-            if (c.host == old.host && c.port == old.port && c.user == old.user && c.password == old.password && c.database == old.database)
+            if (c.host == old.host && c.port == old.port && c.user == old.user && c.password == old.password && c.database == old.database
+                && c.verifyCert == old.verifyCert)
                 return;
             c.save();
             if (c.enabled && sync) {
@@ -1966,6 +1976,7 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
         };
         for (QLineEdit *e : {host, user, pass, dbName}) connect(e, &QLineEdit::editingFinished, this, saveFields);
         connect(port, &QSpinBox::editingFinished, this, saveFields);
+        connect(noVerify, &QCheckBox::toggled, this, saveFields);
 
         auto describe = [](const sqlsrv::ServerInfo &i) {
             if (!i.ok) return TR("Nem sikerült kapcsolódni: %1").arg(i.error);

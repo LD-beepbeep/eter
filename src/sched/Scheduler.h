@@ -34,6 +34,16 @@ struct FlowStats {
     int vocalKnown = 0, vocalOk = 0;   // számító (férfi, női, együttes, vegyes) énekű szám / és nem lépi túl a sorozatot
 };
 
+// A zenei folyam szabályai két egymást követő zene között (az ütemező beállításaiból), a pontos időre igazításhoz is.
+// tier(): 0 = minden szabálynak megfelel (tempó, hangnem, energia), 1 = a tempó illik, a hangnem vagy az energia nem,
+// 2 = a tempó sem. Ismeretlen tempó, hangnem vagy energia mindenhez illik; a kikapcsolt szabály nem számít.
+struct FlowRules {
+    int bpmJumpPct = 0, keyRule = 0, energyJump = 0;
+    static FlowRules load(Database *db);
+    bool active() const { return bpmJumpPct > 0 || keyRule > 0 || energyJump > 0; }
+    int tier(const Item *a, const Item *b) const;
+};
+
 class Scheduler {
 public:
     explicit Scheduler(Database *db) : db_(db) {}
@@ -48,6 +58,8 @@ public:
     void setUnavailable(const QSet<int> &itemIds) { unavailable_ = itemIds; }
     // Külső playlistek (figyelt mappa): a „Külső playlist” sémájú és a séma nélküli órák ebből készülnek.
     void setExternal(class ExternalPlaylists *ext) { ext_ = ext; }
+    // A sweeper ráfektethető-e a következő szám elejére: van intrója, és a sweeper belefér (½ mp tűréssel).
+    static bool sweeperFits(const Item &sweeper, const Item &next);
 
     // Napszakok: 0 éjjel, 1 reggel, 2 napközben, 3 délután, 4 este. A kezdő órák az adatbázis beállításában
     // (daypart_starts, alapból „0,6,10,15,19”).

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(eter VERSION 0.39.0 LANGUAGES C CXX)
+project(eter VERSION 0.40.0 LANGUAGES C CXX)
 if(WIN32)
     enable_language(RC)
 endif()
@@ -97,6 +97,7 @@ add_executable(eter
     src/stream/Processor.cpp
     src/ui/StreamPage.cpp
     src/ui/SettingsExternal.cpp
+    src/ui/NotesPanel.cpp
     src/ui/DockPanels.cpp
     src/ui/MainWindowDocks.cpp
     resources/resources.qrc

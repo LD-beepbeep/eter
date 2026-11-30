@@ -167,15 +167,15 @@ private:
 
 } // namespace
 
-InfoWindow::InfoWindow(Database *db, ArtistInfoService *info, QWidget *parent)
-    : QWidget(parent, Qt::Window), db_(db), info_(info)
+InfoWindow::InfoWindow(Database *db, ArtistInfoService *info, QWidget *parent, bool panel)
+    : QWidget(parent, panel ? Qt::Widget : Qt::Window), db_(db), info_(info), panel_(panel)
 {
     setObjectName("infoWindow");
     setWindowTitle(TR("Infó"));
     setAttribute(Qt::WA_StyledBackground);
     setStyleSheet(QStringLiteral("#infoWindow { background: #1b1e24; }"));
-    setMinimumSize(320, 360);
-    resize(420, 720);
+    setMinimumSize(panel ? 240 : 320, panel ? 200 : 360);
+    if (!panel) resize(420, 720);
 
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -237,10 +237,14 @@ InfoWindow::InfoWindow(Database *db, ArtistInfoService *info, QWidget *parent)
     QSettings s;
     source_ = s.value(QStringLiteral("ui/info/source"), 0).toInt() == 1 ? OnAir : Selected;
     (source_ == OnAir ? srcAir_ : srcSel_)->setChecked(true);
-    onTop_->setChecked(s.value(QStringLiteral("ui/info/ontop"), false).toBool());
-    setWindowFlag(Qt::WindowStaysOnTopHint, onTop_->isChecked());
-    const QByteArray geo = s.value(QStringLiteral("ui/info/geometry")).toByteArray();
-    if (!geo.isEmpty()) restoreGeometry(geo);
+    if (panel) {
+        onTop_->hide();                  // panelként a dokk dönt (kiemelve önálló ablak)
+    } else {
+        onTop_->setChecked(s.value(QStringLiteral("ui/info/ontop"), false).toBool());
+        setWindowFlag(Qt::WindowStaysOnTopHint, onTop_->isChecked());
+        const QByteArray geo = s.value(QStringLiteral("ui/info/geometry")).toByteArray();
+        if (!geo.isEmpty()) restoreGeometry(geo);
+    }
 
     connect(onTop_, &QCheckBox::toggled, this, &InfoWindow::setOnTop);
     connect(srcSel_, &QToolButton::clicked, this, [this] { setSource(Selected); });
@@ -297,6 +301,10 @@ void InfoWindow::selectionChanged()
 
 void InfoWindow::openWindow()
 {
+    if (panel_) {
+        show();
+        return;
+    }
     QSettings().setValue(QStringLiteral("ui/info/open"), true);
     if (isMinimized()) showNormal();
     else show();
@@ -314,12 +322,13 @@ void InfoWindow::setOnTop(bool on)
 
 void InfoWindow::saveGeometryNow()
 {
+    if (panel_) return;
     if (isVisible() || !saveGeometry().isEmpty()) QSettings().setValue(QStringLiteral("ui/info/geometry"), saveGeometry());
 }
 
 void InfoWindow::closeEvent(QCloseEvent *e)
 {
-    QSettings().setValue(QStringLiteral("ui/info/open"), false);
+    if (!panel_) QSettings().setValue(QStringLiteral("ui/info/open"), false);
     saveGeometryNow();
     QWidget::closeEvent(e);
 }

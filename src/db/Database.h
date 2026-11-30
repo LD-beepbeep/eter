@@ -7,6 +7,7 @@
 #include <QObject>
 #include <functional>
 #include <QString>
+#include <QStringList>
 #include <algorithm>
 #include <QVector>
 
@@ -58,6 +59,36 @@ struct WebRequest {
     int entryId = 0;                // a playlist sora, amíg benne van
 };
 
+// Az óraséma elemének átmenete (Ütemező → Óraséma → Átmenet), a playlist sorában is: hogyan jön az elem az előző
+// után (in), és hogyan jön utána a következő (out). Tárolva egy szövegként: „in:out:igazítás:halkítás”.
+//   in:  auto (az automatikus mix), after (egymás után, átfedés nélkül), outro (az előző szám végére fekszik, az alatta
+//        kiúszik), cut (a mix pontnál indul, az előzőt ½ mp alatt kiúsztatja)
+//   out: auto, after (a következő a hallható vége után), intro (a következő szám alatta indul: az elem a szám intrójára
+//        fekszik; csak megjelölt intrónál, különben egymás után)
+//   align (intro): 0 = az elem vége az intró végére esik, 1 = a számmal együtt indul; duck: alatta a zene (dB).
+struct ClockTrans {
+    QString in = QStringLiteral("auto"), out = QStringLiteral("auto");
+    int align = 0;
+    double duckDb = -6;
+    bool isAuto() const { return in == QLatin1String("auto") && out == QLatin1String("auto"); }
+    QString toString() const
+    {
+        return isAuto() ? QStringLiteral("") : QStringLiteral("%1:%2:%3:%4").arg(in, out).arg(align).arg(duckDb);
+    }
+    static ClockTrans fromString(const QString &s)
+    {
+        ClockTrans t;
+        const QStringList p = s.split(QLatin1Char(':'));
+        if (p.size() >= 2) {
+            t.in = p[0].isEmpty() ? QStringLiteral("auto") : p[0];
+            t.out = p[1].isEmpty() ? QStringLiteral("auto") : p[1];
+        }
+        if (p.size() >= 3) t.align = p[2].toInt();
+        if (p.size() >= 4) t.duckDb = std::clamp(p[3].toDouble(), -30.0, 0.0);
+        return t;
+    }
+};
+
 struct Entry {
     int id = 0;
     int playlistId = 0;
@@ -68,6 +99,7 @@ struct Entry {
     QString groupName;
     bool overlay = false;           // az előtte és utána szóló elem átmenetére van ráfektetve
     qint64 overlayOffsetMs = 0;     // a kezdése a két elem közti mix ponthoz képest (negatív: előtte)
+    ClockTrans trans;               // az óraséma szerinti átmenet (Ütemező → Óraséma → Átmenet)
     double overlayDuckDb = 0;       // ennyivel halkul alatta a zene
     QString note;                   // felirat a sor előtt (az órasémák „Jegyzet” eleme); üres = nincs
     Item item;
@@ -137,6 +169,7 @@ struct ClockSlot {
     QString note;                   // "note": a playlistben megjelenő felirat (nem szól, nem foglal időt)
     int sweeperCategoryId = 0;      // sweeper az ide vezető átmenetre ebből a kategóriából; 0 = nincs
     double sweeperDuckDb = -6;      // ennyivel halkul alatta a zene
+    ClockTrans trans;               // az elem átmenete (belépés, kilépés)
     QString label;                  // megjelenítéshez: kategória vagy elem neve
     QString kind, color;
 };
@@ -192,7 +225,7 @@ public:
     explicit Database(QObject *parent = nullptr);
     ~Database() override;
 
-    static constexpr int kSchemaVersion = 17;   // a legújabb séma (PRAGMA user_version)
+    static constexpr int kSchemaVersion = 18;   // a legújabb séma (PRAGMA user_version)
     bool open(const QString &path, QString *err = nullptr);
     QString path() const { return path_; }
 
@@ -262,6 +295,7 @@ public:
     int nextGroupId();
     void setEntryGroup(int entryId, int groupId, const QString &groupName);
     void setEntryOverlay(int entryId, bool on, qint64 offsetMs = 0, double duckDb = 0);
+    void setEntryTrans(int entryId, const ClockTrans &t);
     void setEntryNote(int entryId, const QString &note);
 
     // Cartwall
