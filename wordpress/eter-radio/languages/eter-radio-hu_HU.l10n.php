@@ -212,4 +212,8 @@ return ['domain'=>'eter-radio','plural-forms'=>'nplurals=2; plural=(n != 1);','l
  'Clear rejected requests'=>'Elutasított kérések törlése',
  'Delete all requests and reset the counters'=>'Minden kérés törlése és a számlálók nullázása',
  'Delete all requests? This also resets the Most requested counters.'=>'Törlöd az összes kérést? Ezzel a Legtöbbet kért számlálói is nullázódnak.',
+ 'Recently played'=>'Az előbb játszott',
+ 'The tracks that were on air just before the current one, newest first.'=>'A közvetlenül az aktuális szám előtt szóló számok, a legújabb elöl.',
+ 'Nothing has been played yet.'=>'Még nem játszottak le semmit.',
+ 'Add the Now playing, Up next, Recently played, Most played, Most requested and Song request blocks in the block editor (Widgets category). Do you not use the block editor? Use the shortcodes below.'=>'Add hozzá a Most szól, Következő számok, Az előbb játszott, Legtöbbet játszott, Legtöbbet kért és Számkérés blokkokat a blokkszerkesztőben (Widgetek kategória). Nem használod a blokkszerkesztőt? Használd az alábbi shortcode-okat.',
 ]];

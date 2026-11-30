@@ -1,6 +1,6 @@
-# Éter Radio (WordPress plugin) 2.3.0
+# Éter Radio (WordPress plugin) 2.4.0
 
-Now playing, Up next, Most played, Most requested and Song request blocks for your site, fed live by the Éter playout.
+Now playing, Up next, Recently played, Most played, Most requested and Song request blocks for your site, fed live by the Éter playout.
 Requires PHP 7.3 or newer and WordPress 5.8 or newer.
 
 2.0 is a drop-in replacement for 1.x: same folder, same REST routes (`eter/v1`), same options and requests table.
@@ -16,6 +16,7 @@ Replace the plugin files and the key and the connection with Éter keep working.
 |---|---|
 | Now playing | `[eter_now_playing progress="yes"]` |
 | Up next | `[eter_up_next count="5" times="yes"]` |
+| Recently played | `[eter_recently_played count="5" times="yes"]` |
 | Most played | `[eter_most_played period="week" count="10" plays="yes"]` (`period`: day, week, month) |
 | Most requested | `[eter_most_requested period="month" count="10" counts="yes"]` (`period`: day, week, month, all) |
 | Song request | `[eter_request]` |
@@ -36,6 +37,16 @@ your theme's font and colours, with thin grey lines and no pictures. Ready-made 
   can copy or add to your CSS with one click.
 
 You can also put the CSS in your theme or in *Appearance → Customize → Additional CSS*.
+
+### Recently played
+
+The tracks that were on air just before the current one, newest first, with the time each started (default 5, up to 20).
+It looks like Up next (block class `.eter-recent`, the rows are `.eter-item` with `.eter-time` and `.eter-track`).
+
+Éter itself only tells the site what is on air now, so the site builds the history: when the track on air changes, the
+one that was on air is added to the list (the last 20 are kept). That means the list starts empty after installing the
+plugin and fills as tracks play, a track that was skipped early still counts as played, and tracks that were played
+while the connection with Éter was down are not in it.
 
 ### Most requested and the request block
 
@@ -143,10 +154,11 @@ works too. Hide it with the block's "Show progress bar" switch, `progress="no"` 
 ### The markup
 
 ```
-.eter-block.eter-now | .eter-next | .eter-top | .eter-request
+.eter-block.eter-now | .eter-next | .eter-recent | .eter-top | .eter-request
   .eter-header > .eter-header-text
   now:      .eter-body > .eter-track | .eter-muted         .eter-progress > .eter-progress-bar
   next:     ol.eter-list > li.eter-item[.eter-is-request] > .eter-time + .eter-track
+  recent:   like next (block class .eter-recent): the tracks played before the current one
   top:      ol.eter-list.eter-ranked > li.eter-item > .eter-position + .eter-track + .eter-plays
   requested: like top, with .eter-requested on the block; the counter is .eter-plays.eter-request-count
   request:  .eter-closed | .eter-open > .eter-search + ul.eter-results > li.eter-item > .eter-result + .eter-button + .eter-error
@@ -172,6 +184,8 @@ your CSS applies both to the first paint and to live updates.
 
 ## Changelog
 
+- **2.4.0**: new block *Recently played* (`[eter_recently_played]`, default 5): the tracks that were on air before the
+  current one, newest first, built by the site from the changes of the track on air.
 - **2.3.0**: new block *Most requested* (`[eter_most_requested]`) with a counter of how many times each track was requested.
   Song request: the search shows 50 results per page with a *Show more* button (it used to cut off silently at 25),
   and the results are cleared after a request so the request box is easy to see. *Clear finished requests* became

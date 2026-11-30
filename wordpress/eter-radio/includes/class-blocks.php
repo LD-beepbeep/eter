@@ -1,7 +1,7 @@
 <?php
-// The five blocks (Now playing, Up next, Most played, Most requested, Song request) and the same as shortcodes for
-// classic themes and page builders: [eter_now_playing], [eter_up_next count="5"], [eter_most_played period="week"],
-// [eter_most_requested period="month"], [eter_request].
+// The six blocks (Now playing, Up next, Recently played, Most played, Most requested, Song request) and the same as
+// shortcodes for classic themes and page builders: [eter_now_playing], [eter_up_next count="5"], [eter_recently_played
+// count="5"], [eter_most_played period="week"], [eter_most_requested period="month"], [eter_request].
 // The server renders the current state, the script in the page keeps it up to date.
 
 namespace Eter\Radio;
@@ -70,6 +70,8 @@ class Blocks
             'week' => __('Last 7 days', 'eter-radio'),
             'month' => __('Last 30 days', 'eter-radio'),
             'showPlays' => __('Show the number of plays', 'eter-radio'),
+            'recent' => __('Recently played', 'eter-radio'),
+            'recentDesc' => __('The tracks that were on air just before the current one, newest first.', 'eter-radio'),
             'requested' => __('Most requested', 'eter-radio'),
             'requestedDesc' => __('The most requested songs, with how many times each was requested.', 'eter-radio'),
             'allTime' => __('All time', 'eter-radio'),
@@ -88,6 +90,13 @@ class Blocks
                 'showTimes' => ['type' => 'boolean', 'default' => true],
             ],
             'render_callback' => [__CLASS__, 'render_next'],
+        ]);
+        register_block_type('eter/recently-played', $common + [
+            'attributes' => $heading + [
+                'count' => ['type' => 'number', 'default' => 5],
+                'showTimes' => ['type' => 'boolean', 'default' => true],
+            ],
+            'render_callback' => [__CLASS__, 'render_recent'],
         ]);
         register_block_type('eter/most-played', $common + [
             'attributes' => $heading + [
@@ -120,6 +129,11 @@ class Blocks
             $a = shortcode_atts(['heading' => '', 'header' => 'yes', 'count' => 5, 'times' => 'yes'], $a);
             return self::render_next(['heading' => $a['heading'], 'showHeading' => $a['header'] !== 'no',
                                       'count' => (int) $a['count'], 'showTimes' => $a['times'] !== 'no']);
+        });
+        add_shortcode('eter_recently_played', function ($a) {
+            $a = shortcode_atts(['heading' => '', 'header' => 'yes', 'count' => 5, 'times' => 'yes'], $a);
+            return self::render_recent(['heading' => $a['heading'], 'showHeading' => $a['header'] !== 'no',
+                                        'count' => (int) $a['count'], 'showTimes' => $a['times'] !== 'no']);
         });
         add_shortcode('eter_most_played', function ($a) {
             $a = shortcode_atts(['heading' => '', 'header' => 'yes', 'period' => 'week', 'count' => 10, 'plays' => 'yes'], $a);
@@ -176,6 +190,7 @@ class Blocks
                 'error' => __('Something went wrong, please try again.', 'eter-radio'),
                 'yourRequest' => __('Your request: %s', 'eter-radio'),
                 'requestBadge' => __('request', 'eter-radio'),
+                'noRecent' => __('Nothing has been played yet.', 'eter-radio'),
                 'noTop' => __('No plays in this period yet.', 'eter-radio'),
                 'noRequested' => __('No requests in this period yet.', 'eter-radio'),
                 /* translators: %d: number of requests */
@@ -210,6 +225,12 @@ class Blocks
     {
         self::enqueue();
         return Render::next(self::defaults($a));
+    }
+
+    public static function render_recent($a)
+    {
+        self::enqueue();
+        return Render::recent(self::defaults($a));
     }
 
     public static function render_top($a)

@@ -90,6 +90,27 @@ class Render
             . '<ol class="eter-list">' . $items . '</ol></div>';
     }
 
+    // Recently played: the tracks that were on air before the current one, newest first, with the time they started.
+    public static function recent($a)
+    {
+        $count = max(1, min(20, (int) (isset($a['count']) ? $a['count'] : 5)));
+        $times = !empty($a['showTimes']);
+        $s = State::public_state();
+        $items = '';
+        foreach (array_slice($s['recent'], 0, $count) as $t) {
+            $time = !empty($t['start']) ? wp_date('H:i', (int) floor($t['start'] / 1000)) : '';
+            $items .= '<li class="eter-item' . (!empty($t['request']) ? ' eter-is-request' : '') . '">'
+                . ($times ? '<span class="eter-time">' . esc_html($time) . '</span>' : '')
+                . self::track($t) . '</li>';
+        }
+        if ($items === '') {
+            $items = '<li class="eter-item eter-empty eter-muted">' . esc_html__('Nothing has been played yet.', 'eter-radio') . '</li>';
+        }
+        return '<div class="eter-block eter-recent" data-eter="recent" data-count="' . $count . '" data-times="' . ($times ? '1' : '0') . '">'
+            . self::header(isset($a['heading']) ? $a['heading'] : '', __('Recently played', 'eter-radio'), !empty($a['showHeading']))
+            . '<ol class="eter-list">' . $items . '</ol></div>';
+    }
+
     public static function top($a)
     {
         $period = isset($a['period']) && in_array($a['period'], ['day', 'week', 'month'], true) ? $a['period'] : 'week';

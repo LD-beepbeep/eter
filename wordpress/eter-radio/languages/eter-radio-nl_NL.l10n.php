@@ -212,4 +212,8 @@ return ['domain'=>'eter-radio','plural-forms'=>'nplurals=2; plural=(n != 1);','l
  'Clear rejected requests'=>'Afgewezen verzoeken wissen',
  'Delete all requests and reset the counters'=>'Alle verzoeken verwijderen en de tellers resetten',
  'Delete all requests? This also resets the Most requested counters.'=>'Alle verzoeken verwijderen? Hiermee worden ook de tellers van Meest aangevraagd gereset.',
+ 'Recently played'=>'Zojuist gedraaid',
+ 'The tracks that were on air just before the current one, newest first.'=>'De nummers die vlak voor het huidige nummer op de radio waren, het nieuwste eerst.',
+ 'Nothing has been played yet.'=>'Er is nog niets gedraaid.',
+ 'Add the Now playing, Up next, Recently played, Most played, Most requested and Song request blocks in the block editor (Widgets category). Do you not use the block editor? Use the shortcodes below.'=>'Voeg de blokken Nu op de radio, Straks, Zojuist gedraaid, Meest gedraaid, Meest aangevraagd en Verzoeknummer toe in de blokeditor (categorie Widgets). Gebruik je de blokeditor niet? Gebruik dan de shortcodes hieronder.',
 ]];

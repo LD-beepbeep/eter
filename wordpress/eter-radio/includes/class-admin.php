@@ -115,7 +115,7 @@ class Admin
     private static function reference()
     {
         return [
-            [__('Every block', 'eter-radio'), '.eter-block  .eter-now  .eter-next  .eter-top  .eter-request'],
+            [__('Every block', 'eter-radio'), '.eter-block  .eter-now  .eter-next  .eter-recent  .eter-top  .eter-requested  .eter-request'],
             [__('Heading', 'eter-radio'), '.eter-header  .eter-header-text'],
             [__('A track', 'eter-radio'), '.eter-track  .eter-artist  .eter-sep  .eter-title  .eter-badge  .eter-time  .eter-plays'],
             [__('Lists and rows', 'eter-radio'), '.eter-list  .eter-item  .eter-is-request  .eter-empty  .eter-muted'],
@@ -172,7 +172,7 @@ class Admin
                 [__('Plain numbers, no circles', 'eter-radio'), ".eter-position {\n    color: inherit;\n    background: none;\n    border: 0;\n    box-shadow: none;\n}\n.eter-position::after { content: '.'; }"],
             ]],
             [__('Layout and extras', 'eter-radio'), [
-                [__('Up next: artist and title on one line', 'eter-radio'), ".eter-next .eter-track { display: block; }\n.eter-next .eter-sep { display: inline; }\n.eter-next .eter-badge { margin-left: 8px; }"],
+                [__('Up next: artist and title on one line', 'eter-radio'), ".eter-next .eter-track,\n.eter-recent .eter-track { display: block; }\n.eter-next .eter-sep,\n.eter-recent .eter-sep { display: inline; }\n.eter-next .eter-badge,\n.eter-recent .eter-badge { margin-left: 8px; }"],
                 [__('Most played in two columns', 'eter-radio'), ".eter-top .eter-list {\n    display: grid;\n    grid-template-columns: 1fr 1fr;\n}"],
                 [__('Style the request counter', 'eter-radio'), ".eter-request-count {\n    color: #fff;\n    font-weight: bold;\n    background: #e91e63;\n    border-color: #e91e63;\n}\n/* .eter-request-count { display: none; }   or hide it */"],
                 [__('Hide parts you do not need', 'eter-radio'), ".eter-header { display: none; }     /* the heading bar */\n.eter-plays { display: none; }      /* number of plays */\n.eter-time { display: none; }       /* start times in Up next */\n.eter-badge { display: none; }      /* request tag */"],
@@ -203,6 +203,11 @@ class Admin
                 ['count', __('How many tracks, 1 to 20. Default 5.', 'eter-radio')],
                 ['times', __('yes (default) or no: the start time before each track.', 'eter-radio')],
             ], '[eter_up_next count="3" times="no"]'],
+            ['[eter_recently_played]', [
+                $heading, $header,
+                ['count', __('How many tracks, 1 to 20. Default 5.', 'eter-radio')],
+                ['times', __('yes (default) or no: the start time before each track.', 'eter-radio')],
+            ], '[eter_recently_played count="5"]'],
             ['[eter_most_played]', [
                 $heading, $header,
                 ['period', __('day (last 24 hours), week (7 days, default) or month (30 days).', 'eter-radio')],
@@ -358,7 +363,7 @@ class Admin
             </table>
 
             <h2><?php esc_html_e('Blocks', 'eter-radio'); ?></h2>
-            <p><?php esc_html_e('Add the Now playing, Up next, Most played, Most requested and Song request blocks in the block editor (Widgets category). Do you not use the block editor? Use the shortcodes below.', 'eter-radio'); ?></p>
+            <p><?php esc_html_e('Add the Now playing, Up next, Recently played, Most played, Most requested and Song request blocks in the block editor (Widgets category). Do you not use the block editor? Use the shortcodes below.', 'eter-radio'); ?></p>
             <?php self::shortcodes_section(); ?>
 
             <h2><?php esc_html_e('Settings', 'eter-radio'); ?></h2>

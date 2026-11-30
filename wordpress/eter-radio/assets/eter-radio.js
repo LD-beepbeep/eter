@@ -85,6 +85,22 @@
             });
         });
     }
+    function renderRecent() {
+        blocks('recent').forEach(function (b) {
+            var list = b.querySelector('.eter-list');
+            var count = parseInt(b.getAttribute('data-count'), 10) || 5;
+            var times = b.getAttribute('data-times') === '1';
+            list.textContent = '';
+            var items = (state.recent || []).slice(0, count);
+            if (!items.length) { list.appendChild(emptyItem(T.noRecent)); return; }
+            items.forEach(function (t) {
+                var li = el('li', 'eter-item' + (t.request ? ' eter-is-request' : ''));
+                if (times) li.appendChild(el('span', 'eter-time', t.start ? hhmm(t.start) : ''));
+                li.appendChild(track(t));
+                list.appendChild(li);
+            });
+        });
+    }
     function renderTop() {
         blocks('top').forEach(function (b) {
             var list = b.querySelector('.eter-list');
@@ -133,6 +149,7 @@
     function render() {
         renderNow();
         renderNext();
+        renderRecent();
         renderTop();
         renderRequested();
         renderRequestOpen();

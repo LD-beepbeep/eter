@@ -17,10 +17,11 @@
  *
  * The markup (all blocks):
  *
- *   .eter-block.eter-{now|next|top|request}
+ *   .eter-block.eter-{now|next|recent|top|request}
  *     .eter-header > .eter-header-text
  *     .eter-now:     .eter-body > .eter-track | .eter-muted      .eter-progress > .eter-progress-bar
  *     .eter-next:    ol.eter-list > li.eter-item[.eter-is-request] > .eter-time + .eter-track
+ *     .eter-recent:  the same list as Up next, with the tracks that were on air before the current one
  *     .eter-top:     ol.eter-list.eter-ranked > li.eter-item > .eter-position + .eter-track + .eter-plays
  *     .eter-requested (Most requested; also has .eter-top): the same list, its counter is .eter-plays.eter-request-count
  *     .eter-request: .eter-closed | .eter-open > .eter-search + ul.eter-results > li.eter-item > .eter-result + .eter-button + .eter-error
@@ -279,26 +280,26 @@
 /* =========================================================
    UP NEXT - artist and title each on their own line, the request tag at the right
    ========================================================= */
-:where(.eter-next) .eter-track {
+:where(.eter-next, .eter-recent) .eter-track {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: var(--eter-gap);
     row-gap: 2px;
     align-items: center;
 }
-:where(.eter-next) .eter-artist {
+:where(.eter-next, .eter-recent) .eter-artist {
     grid-column: 1;
     grid-row: 1;
 }
-:where(.eter-next) .eter-sep {
+:where(.eter-next, .eter-recent) .eter-sep {
     display: none;
 }
-:where(.eter-next) .eter-title {
+:where(.eter-next, .eter-recent) .eter-title {
     grid-column: 1;
     grid-row: 2;
 }
 /* the request tag: right side, vertically centred against the two lines */
-:where(.eter-next) .eter-badge {
+:where(.eter-next, .eter-recent) .eter-badge {
     grid-column: 2;
     grid-row: 1 / span 2;
     align-self: center;

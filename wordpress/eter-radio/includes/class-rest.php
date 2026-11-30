@@ -186,6 +186,8 @@ class Rest
                 'others' => $others,
             ]));
         }
+        $now = self::track(isset($in['now']) ? $in['now'] : null);
+        State::note_played(isset(State::get()['now']) ? State::get()['now'] : null, $now);
         $next = [];
         $next_in = isset($in['next']) ? (array) $in['next'] : [];
         foreach (array_slice($next_in, 0, 20) as $t) {
@@ -199,7 +201,7 @@ class Rest
             'synced_at' => time(),
             'clock' => (int) (isset($in['time']) ? $in['time'] : 0),
             'version' => $version,
-            'now' => self::track(isset($in['now']) ? $in['now'] : null),
+            'now' => $now,
             'next' => $next,
             'requests' => [
                 'enabled' => !empty($req['enabled']),

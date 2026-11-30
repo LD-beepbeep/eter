@@ -34,6 +34,49 @@ class State
         update_option('eter_radio_top', $top, false);
     }
 
+    // ---- Recently played ---------------------------------------------------------------------------------------------
+    // Éter only says what is on air now, so the site keeps the history itself: when the track on air changes, the one
+    // that was on air is added to this list (newest first, 20 kept).
+
+    const RECENT_KEEP = 20;
+
+    public static function recent()
+    {
+        $r = get_option('eter_radio_recent', []);
+        return is_array($r) ? $r : [];
+    }
+
+    // A track is the same track while artist, title and start time are the same.
+    private static function track_key($t)
+    {
+        return (isset($t['artist']) ? $t['artist'] : '') . '|' . (isset($t['title']) ? $t['title'] : '') . '|'
+            . (isset($t['start']) ? (int) $t['start'] : 0);
+    }
+
+    // Called with the track that was on air at the previous sync and the one that is on air now.
+    public static function note_played($prev, $now)
+    {
+        if (!is_array($prev) || (trim((string) $prev['title']) === '' && trim((string) $prev['artist']) === '')) {
+            return;
+        }
+        $key = self::track_key($prev);
+        if (is_array($now) && self::track_key($now) === $key) {
+            return;                                   // still the same track
+        }
+        $list = self::recent();
+        if ($list && self::track_key($list[0]) === $key) {
+            return;                                   // already noted
+        }
+        array_unshift($list, [
+            'title' => (string) $prev['title'],
+            'artist' => (string) $prev['artist'],
+            'start' => (int) $prev['start'],
+            'duration' => (int) $prev['duration'],
+            'request' => !empty($prev['request']),
+        ]);
+        update_option('eter_radio_recent', array_slice($list, 0, self::RECENT_KEEP), false);
+    }
+
     // Éter has synced recently enough for the site to treat the station as online.
     public static function online(array $state = null)
     {
@@ -64,6 +107,9 @@ class State
             ],
             // The most played songs (24 hours, 7 days, 30 days); the last known list stays while the station is off air.
             'top' => self::top(),
+            // The tracks that were on air before the current one, newest first; the last known list stays while the
+            // station is off air.
+            'recent' => self::recent(),
             // The most requested tracks (24 hours, 7 days, 30 days, all time), counted from the requests on this site.
             'requested' => Requests::top_all(),
         ];
