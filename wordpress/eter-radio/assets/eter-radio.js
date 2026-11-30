@@ -103,6 +103,24 @@
             });
         });
     }
+    function renderRequested() {
+        blocks('requested').forEach(function (b) {
+            var list = b.querySelector('.eter-list');
+            var period = b.getAttribute('data-period') || 'month';
+            var count = parseInt(b.getAttribute('data-count'), 10) || 10;
+            var counts = b.getAttribute('data-counts') === '1';
+            var items = ((state.requested || {})[period] || []).slice(0, count);
+            list.textContent = '';
+            if (!items.length) { list.appendChild(emptyItem(T.noRequested)); return; }
+            items.forEach(function (t, i) {
+                var li = el('li', 'eter-item');
+                li.appendChild(position(i + 1));
+                li.appendChild(track(t));
+                if (counts) li.appendChild(el('span', 'eter-plays eter-request-count', t.count === 1 ? T.request1 : T.requests.replace('%d', t.count)));
+                list.appendChild(li);
+            });
+        });
+    }
     function renderRequestOpen() {
         blocks('request').forEach(function (b) {
             var open = !!(state.requests && state.requests.open);
@@ -116,6 +134,7 @@
         renderNow();
         renderNext();
         renderTop();
+        renderRequested();
         renderRequestOpen();
     }
 
@@ -151,7 +170,7 @@
             .then(function (s) { if (s && s.status && mine && s.id === mine.id) { mine.status = s.status; showMine(); } })
             .catch(function () {});
     }
-    function place(item, button, msgBox) {
+    function place(item, button, msgBox, done) {
         button.disabled = true;
         button.textContent = T.sending;
         fetch(url('request'), {
@@ -168,9 +187,9 @@
                     msgBox.textContent = (res.j && res.j.message) || T.error;
                     return;
                 }
-                button.textContent = T.requested;
                 mine = { id: res.j.id, title: res.j.title, artist: res.j.artist, status: res.j.status };
                 showMine();
+                if (done) done();           // the search results make room for the request box
             })
             .catch(function () {
                 button.disabled = false;
@@ -182,35 +201,59 @@
         var input = b.querySelector('.eter-search');
         var results = b.querySelector('.eter-results');
         var timer = null, seq = 0;
+
+        // Empties the list and cancels a search that is still on its way.
+        function clearResults() {
+            clearTimeout(timer);
+            seq++;
+            results.textContent = '';
+        }
+        function addResult(it) {
+            var li = el('li', 'eter-item');
+            var label = el('span', 'eter-result');
+            label.appendChild(track(it));
+            var btn = el('button', 'eter-button', T.request);
+            btn.type = 'button';
+            var msg = el('div', 'eter-error');
+            btn.addEventListener('click', function () {
+                place(it, btn, msg, function () { clearResults(); input.value = ''; });
+            });
+            li.appendChild(label);
+            li.appendChild(btn);
+            li.appendChild(msg);
+            results.appendChild(li);
+        }
+        // One page of results (50). While there are more, the last row says so and has a "Show more" button.
+        function search(q, page, moreButton) {
+            var my = ++seq;
+            fetch(url('search', 'q=' + encodeURIComponent(q) + '&page=' + page), { cache: 'no-store', credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (my !== seq) return;
+                    var old = results.querySelector('.eter-more-row');
+                    if (old) old.parentNode.removeChild(old);
+                    if (page === 1) results.textContent = '';
+                    if (!res.open) { state.requests = { open: false, enabled: true }; renderRequestOpen(); return; }
+                    if (!res.items.length && page === 1) { results.appendChild(emptyItem(T.noResults)); return; }
+                    res.items.forEach(addResult);
+                    var shown = results.querySelectorAll('.eter-item:not(.eter-more-row)').length;
+                    if (res.total > shown) {
+                        var row = el('li', 'eter-item eter-more-row');
+                        row.appendChild(el('span', 'eter-results-info eter-muted', T.resultsInfo.replace('%1$d', shown).replace('%2$d', res.total)));
+                        var more = el('button', 'eter-button eter-more', T.showMore);
+                        more.type = 'button';
+                        more.addEventListener('click', function () { more.disabled = true; search(q, page + 1, more); });
+                        row.appendChild(more);
+                        results.appendChild(row);
+                    }
+                })
+                .catch(function () { if (moreButton) moreButton.disabled = false; });
+        }
         input.addEventListener('input', function () {
             clearTimeout(timer);
             var q = input.value.trim();
-            if (q.length < 2) { results.textContent = ''; return; }
-            timer = setTimeout(function () {
-                var my = ++seq;
-                fetch(url('search', 'q=' + encodeURIComponent(q)), { cache: 'no-store', credentials: 'same-origin' })
-                    .then(function (r) { return r.json(); })
-                    .then(function (res) {
-                        if (my !== seq) return;
-                        results.textContent = '';
-                        if (!res.open) { state.requests = { open: false, enabled: true }; renderRequestOpen(); return; }
-                        if (!res.items.length) { results.appendChild(emptyItem(T.noResults)); return; }
-                        res.items.forEach(function (it) {
-                            var li = el('li', 'eter-item');
-                            var label = el('span', 'eter-result');
-                            label.appendChild(track(it));
-                            var btn = el('button', 'eter-button', T.request);
-                            btn.type = 'button';
-                            var msg = el('div', 'eter-error');
-                            btn.addEventListener('click', function () { place(it, btn, msg); });
-                            li.appendChild(label);
-                            li.appendChild(btn);
-                            li.appendChild(msg);
-                            results.appendChild(li);
-                        });
-                    })
-                    .catch(function () {});
-            }, 300);
+            if (q.length < 2) { clearResults(); return; }
+            timer = setTimeout(function () { search(q, 1); }, 300);
         });
     }
 

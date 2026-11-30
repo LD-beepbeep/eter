@@ -1,6 +1,7 @@
 <?php
-// The four blocks (Now playing, Up next, Most played, Song request) and the same as shortcodes for classic themes and
-// page builders: [eter_now_playing], [eter_up_next count="5"], [eter_most_played period="week"], [eter_request].
+// The five blocks (Now playing, Up next, Most played, Most requested, Song request) and the same as shortcodes for
+// classic themes and page builders: [eter_now_playing], [eter_up_next count="5"], [eter_most_played period="week"],
+// [eter_most_requested period="month"], [eter_request].
 // The server renders the current state, the script in the page keeps it up to date.
 
 namespace Eter\Radio;
@@ -69,6 +70,10 @@ class Blocks
             'week' => __('Last 7 days', 'eter-radio'),
             'month' => __('Last 30 days', 'eter-radio'),
             'showPlays' => __('Show the number of plays', 'eter-radio'),
+            'requested' => __('Most requested', 'eter-radio'),
+            'requestedDesc' => __('The most requested songs, with how many times each was requested.', 'eter-radio'),
+            'allTime' => __('All time', 'eter-radio'),
+            'showCounts' => __('Show how many times it was requested', 'eter-radio'),
         ]);
 
         $heading = ['heading' => ['type' => 'string', 'default' => ''], 'showHeading' => ['type' => 'boolean', 'default' => true]];
@@ -92,6 +97,14 @@ class Blocks
             ],
             'render_callback' => [__CLASS__, 'render_top'],
         ]);
+        register_block_type('eter/most-requested', $common + [
+            'attributes' => $heading + [
+                'period' => ['type' => 'string', 'default' => 'month'],
+                'count' => ['type' => 'number', 'default' => 10],
+                'showCounts' => ['type' => 'boolean', 'default' => true],
+            ],
+            'render_callback' => [__CLASS__, 'render_requested'],
+        ]);
         register_block_type('eter/request', $common + [
             'attributes' => $heading,
             'render_callback' => [__CLASS__, 'render_request'],
@@ -112,6 +125,11 @@ class Blocks
             $a = shortcode_atts(['heading' => '', 'header' => 'yes', 'period' => 'week', 'count' => 10, 'plays' => 'yes'], $a);
             return self::render_top(['heading' => $a['heading'], 'showHeading' => $a['header'] !== 'no',
                                      'period' => $a['period'], 'count' => (int) $a['count'], 'showPlays' => $a['plays'] !== 'no']);
+        });
+        add_shortcode('eter_most_requested', function ($a) {
+            $a = shortcode_atts(['heading' => '', 'header' => 'yes', 'period' => 'month', 'count' => 10, 'counts' => 'yes'], $a);
+            return self::render_requested(['heading' => $a['heading'], 'showHeading' => $a['header'] !== 'no',
+                                           'period' => $a['period'], 'count' => (int) $a['count'], 'showCounts' => $a['counts'] !== 'no']);
         });
         add_shortcode('eter_request', function ($a) {
             $a = shortcode_atts(['heading' => '', 'header' => 'yes'], $a);
@@ -159,6 +177,13 @@ class Blocks
                 'yourRequest' => __('Your request: %s', 'eter-radio'),
                 'requestBadge' => __('request', 'eter-radio'),
                 'noTop' => __('No plays in this period yet.', 'eter-radio'),
+                'noRequested' => __('No requests in this period yet.', 'eter-radio'),
+                /* translators: %d: number of requests */
+                'requests' => __('%d requests', 'eter-radio'),
+                'request1' => __('1 request', 'eter-radio'),
+                'showMore' => __('Show more', 'eter-radio'),
+                /* translators: 1: number of tracks shown, 2: number of tracks found */
+                'resultsInfo' => __('Showing %1$d of %2$d tracks. Refine your search or show more.', 'eter-radio'),
                 /* translators: %d: number of plays */
                 'plays' => __('%d plays', 'eter-radio'),
                 'play1' => __('1 play', 'eter-radio'),
@@ -191,6 +216,12 @@ class Blocks
     {
         self::enqueue();
         return Render::top(self::defaults($a));
+    }
+
+    public static function render_requested($a)
+    {
+        self::enqueue();
+        return Render::requested(self::defaults($a));
     }
 
     public static function render_request($a)

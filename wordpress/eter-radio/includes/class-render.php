@@ -116,6 +116,33 @@ class Render
             . '<ol class="eter-list eter-ranked">' . $items . '</ol></div>';
     }
 
+    // Most requested: the same list as Most played (so it looks the same), counted from the requests made on the site.
+    public static function requested($a)
+    {
+        $period = isset($a['period']) && in_array($a['period'], ['day', 'week', 'month', 'all'], true) ? $a['period'] : 'month';
+        $count = max(1, min(20, (int) (isset($a['count']) ? $a['count'] : 10)));
+        $counts = !empty($a['showCounts']);
+        $s = State::public_state();
+        $list = isset($s['requested'][$period]) ? (array) $s['requested'][$period] : [];
+        $items = '';
+        $n = 0;
+        foreach (array_slice($list, 0, $count) as $t) {
+            $n++;
+            $c = (int) $t['count'];
+            $items .= '<li class="eter-item">' . self::position($n) . self::track($t)
+                . ($counts ? '<span class="eter-plays eter-request-count">' . esc_html($c === 1 ? __('1 request', 'eter-radio')
+                                                                                                : sprintf(__('%d requests', 'eter-radio'), $c)) . '</span>' : '')
+                . '</li>';
+        }
+        if ($items === '') {
+            $items = '<li class="eter-item eter-empty eter-muted">' . esc_html__('No requests in this period yet.', 'eter-radio') . '</li>';
+        }
+        return '<div class="eter-block eter-top eter-requested" data-eter="requested" data-period="' . esc_attr($period) . '" data-count="' . $count
+            . '" data-counts="' . ($counts ? '1' : '0') . '">'
+            . self::header(isset($a['heading']) ? $a['heading'] : '', __('Most requested', 'eter-radio'), !empty($a['showHeading']))
+            . '<ol class="eter-list eter-ranked">' . $items . '</ol></div>';
+    }
+
     public static function request($a)
     {
         $s = State::public_state();

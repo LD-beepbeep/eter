@@ -51,31 +51,33 @@ class Catalog
         return null;
     }
 
-    // Case- and accent-insensitive search in title and artist; every word must match.
-    public static function search($q, $limit = 25)
+    // How many search results the request block shows at a time ("Show more" fetches the next page).
+    const PAGE_SIZE = 50;
+
+    // Case- and accent-insensitive search in title and artist; every word must match. Returns one page of results and
+    // the total number of matches: ['items' => [['id', 'title', 'artist'], …], 'total' => n].
+    public static function search($q, $page = 1, $per_page = self::PAGE_SIZE)
     {
         $words = preg_split('/\s+/u', self::fold($q), -1, PREG_SPLIT_NO_EMPTY);
+        $items = [];
+        $total = 0;
         if (!$words) {
-            return [];
+            return ['items' => $items, 'total' => $total];
         }
-        $out = [];
+        $offset = (max(1, (int) $page) - 1) * $per_page;
         foreach (self::items() as $it) {
             $hay = isset($it[3]) ? $it[3] : self::fold($it[2] . ' ' . $it[1]);
-            $ok = true;
             foreach ($words as $w) {
                 if (strpos($hay, $w) === false) {
-                    $ok = false;
-                    break;
+                    continue 2;
                 }
             }
-            if ($ok) {
-                $out[] = self::row($it);
-                if (count($out) >= $limit) {
-                    break;
-                }
+            if ($total >= $offset && count($items) < $per_page) {
+                $items[] = self::row($it);
             }
+            $total++;
         }
-        return $out;
+        return ['items' => $items, 'total' => $total];
     }
 
     public static function fold($s)

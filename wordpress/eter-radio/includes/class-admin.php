@@ -67,7 +67,7 @@ class Admin
             . '.eter-example-wrap{margin:0 0 12px}.eter-example-title{font-weight:600;margin-bottom:3px}'
             . '.eter-example{position:relative}.eter-code{margin:0 0 4px;padding:8px 10px;overflow:auto;background:#f6f7f7;border:1px solid #dcdcde;border-radius:3px;font-size:12px;line-height:1.5}'
             . '.eter-code code{background:none;padding:0;white-space:pre}'
-            . '.eter-admin-table{max-width:900px;margin-top:8px}.eter-admin-table td,.eter-admin-table th{vertical-align:top}'
+            . '.eter-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.eter-actions form{margin:0}.eter-admin-table{max-width:900px;margin-top:8px}.eter-admin-table td,.eter-admin-table th{vertical-align:top}'
             . '.eter-admin-table .eter-code{margin:0 0 4px}'
             . '.eter-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;max-width:900px}'
             . '.eter-preset{display:block;cursor:pointer}.eter-preset input{position:absolute;opacity:0;pointer-events:none}'
@@ -91,8 +91,11 @@ class Admin
             Settings::reset_key();
             $msg = 'newkey';
         } elseif ($what === 'clear') {
-            Requests::clear_finished();
+            Requests::clear_rejected();
             $msg = 'cleared';
+        } elseif ($what === 'wipe') {
+            Requests::delete_all();
+            $msg = 'wiped';
         } else {
             Settings::save($_POST);
         }
@@ -116,10 +119,11 @@ class Admin
             [__('Heading', 'eter-radio'), '.eter-header  .eter-header-text'],
             [__('A track', 'eter-radio'), '.eter-track  .eter-artist  .eter-sep  .eter-title  .eter-badge  .eter-time  .eter-plays'],
             [__('Lists and rows', 'eter-radio'), '.eter-list  .eter-item  .eter-is-request  .eter-empty  .eter-muted'],
+            [__('Most requested', 'eter-radio'), '.eter-requested  .eter-request-count  (a Most played list too: also .eter-top, .eter-position, .eter-plays)'],
             [__('Rank numbers', 'eter-radio'), '.eter-position  .eter-rank-top (1-3)  .eter-rank-high (4-10)  .eter-rank-1 … .eter-rank-20'],
             [__('Now playing', 'eter-radio'), '.eter-body  .eter-progress  .eter-progress-bar'],
             [__('Progress bar', 'eter-radio'), '.eter-progress  .eter-progress-bar  --eter-progress-height (4px)  --eter-progress-fill  --eter-progress-track'],
-            [__('Song request', 'eter-radio'), '.eter-open  .eter-closed  .eter-search  .eter-results  .eter-result  .eter-button  .eter-error  .eter-mine  .eter-mine-title  .eter-mine-status'],
+            [__('Song request', 'eter-radio'), '.eter-open  .eter-closed  .eter-search  .eter-results  .eter-result  .eter-button  .eter-error  .eter-more-row  .eter-results-info  .eter-more  .eter-mine  .eter-mine-title  .eter-mine-status'],
             [__('Variables', 'eter-radio'), '--eter-bg  --eter-bg-image  --eter-text  --eter-text-muted  --eter-primary  --eter-accent  --eter-rank-top  --eter-rank-high  --eter-font  --eter-font-size  --eter-radius  --eter-header-bg  --eter-header-text  --eter-rank-size  --eter-border  --eter-badge-*  --eter-pill-*  --eter-input-*  --eter-note-*  … (see assets/eter-radio.css)'],
         ];
     }
@@ -170,6 +174,7 @@ class Admin
             [__('Layout and extras', 'eter-radio'), [
                 [__('Up next: artist and title on one line', 'eter-radio'), ".eter-next .eter-track { display: block; }\n.eter-next .eter-sep { display: inline; }\n.eter-next .eter-badge { margin-left: 8px; }"],
                 [__('Most played in two columns', 'eter-radio'), ".eter-top .eter-list {\n    display: grid;\n    grid-template-columns: 1fr 1fr;\n}"],
+                [__('Style the request counter', 'eter-radio'), ".eter-request-count {\n    color: #fff;\n    font-weight: bold;\n    background: #e91e63;\n    border-color: #e91e63;\n}\n/* .eter-request-count { display: none; }   or hide it */"],
                 [__('Hide parts you do not need', 'eter-radio'), ".eter-header { display: none; }     /* the heading bar */\n.eter-plays { display: none; }      /* number of plays */\n.eter-time { display: none; }       /* start times in Up next */\n.eter-badge { display: none; }      /* request tag */"],
                 [__('Compact lists', 'eter-radio'), ".eter-block {\n    --eter-font-size: 12px;\n    --eter-header-pad: 8px 12px;\n    --eter-rank-size: 26px;\n    --eter-rank-font-size: 12px;\n}\n.eter-item { padding: 4px 8px; }"],
                 [__('Fixed width, centred', 'eter-radio'), ".eter-block {\n    max-width: 420px;\n    margin-left: auto;\n    margin-right: auto;\n}"],
@@ -204,6 +209,12 @@ class Admin
                 ['count', __('How many tracks, 1 to 20. Default 10.', 'eter-radio')],
                 ['plays', __('yes (default) or no: the number of plays behind each track.', 'eter-radio')],
             ], '[eter_most_played period="month" count="5" heading="Hits of the month"]'],
+            ['[eter_most_requested]', [
+                $heading, $header,
+                ['period', __('day (last 24 hours), week (7 days), month (30 days, default) or all (all time).', 'eter-radio')],
+                ['count', __('How many tracks, 1 to 20. Default 10.', 'eter-radio')],
+                ['counts', __('yes (default) or no: how many times each track was requested.', 'eter-radio')],
+            ], '[eter_most_requested period="all" count="5" counts="yes"]'],
             ['[eter_request]', [
                 $heading, $header,
             ], '[eter_request heading="Request a song"]'],
@@ -316,7 +327,9 @@ class Admin
             <?php if ($msg === 'newkey') : ?>
                 <div class="notice notice-warning"><p><?php esc_html_e('A new key was created. Paste it into Éter, otherwise Éter can no longer update the site.', 'eter-radio'); ?></p></div>
             <?php elseif ($msg === 'cleared') : ?>
-                <div class="notice notice-success"><p><?php esc_html_e('Finished requests were cleared.', 'eter-radio'); ?></p></div>
+                <div class="notice notice-success"><p><?php esc_html_e('Rejected and unavailable requests were cleared.', 'eter-radio'); ?></p></div>
+            <?php elseif ($msg === 'wiped') : ?>
+                <div class="notice notice-success"><p><?php esc_html_e('All requests were deleted and the counters are reset.', 'eter-radio'); ?></p></div>
             <?php elseif ($msg === 'saved') : ?>
                 <div class="notice notice-success"><p><?php esc_html_e('Settings saved.', 'eter-radio'); ?></p></div>
             <?php endif; ?>
@@ -345,7 +358,7 @@ class Admin
             </table>
 
             <h2><?php esc_html_e('Blocks', 'eter-radio'); ?></h2>
-            <p><?php esc_html_e('Add the Now playing, Up next, Most played and Song request blocks in the block editor (Widgets category). Do you not use the block editor? Use the shortcodes below.', 'eter-radio'); ?></p>
+            <p><?php esc_html_e('Add the Now playing, Up next, Most played, Most requested and Song request blocks in the block editor (Widgets category). Do you not use the block editor? Use the shortcodes below.', 'eter-radio'); ?></p>
             <?php self::shortcodes_section(); ?>
 
             <h2><?php esc_html_e('Settings', 'eter-radio'); ?></h2>
@@ -421,9 +434,16 @@ class Admin
                     <?php endforeach; ?>
                     </tbody>
                 </table>
-                <?php self::form_start('clear'); ?>
-                    <p><?php submit_button(__('Clear finished requests', 'eter-radio'), 'secondary', 'submit', false); ?></p>
-                </form>
+                <p class="description"><?php esc_html_e('Requests that are not rejected stay in the list: the Most requested counters are made of them.', 'eter-radio'); ?></p>
+                <div class="eter-actions">
+                    <?php self::form_start('clear'); ?>
+                        <?php submit_button(__('Clear rejected requests', 'eter-radio'), 'secondary', 'submit', false); ?>
+                    </form>
+                    <?php self::form_start('wipe'); ?>
+                        <?php submit_button(__('Delete all requests and reset the counters', 'eter-radio'), 'secondary', 'submit', false,
+                            ['onclick' => "return confirm('" . esc_js(__('Delete all requests? This also resets the Most requested counters.', 'eter-radio')) . "');"]); ?>
+                    </form>
+                </div>
             <?php endif; ?>
         </div>
         <?php

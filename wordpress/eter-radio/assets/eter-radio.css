@@ -22,7 +22,9 @@
  *     .eter-now:     .eter-body > .eter-track | .eter-muted      .eter-progress > .eter-progress-bar
  *     .eter-next:    ol.eter-list > li.eter-item[.eter-is-request] > .eter-time + .eter-track
  *     .eter-top:     ol.eter-list.eter-ranked > li.eter-item > .eter-position + .eter-track + .eter-plays
+ *     .eter-requested (Most requested; also has .eter-top): the same list, its counter is .eter-plays.eter-request-count
  *     .eter-request: .eter-closed | .eter-open > .eter-search + ul.eter-results > li.eter-item > .eter-result + .eter-button + .eter-error
+ *                                       (last row of a long list: li.eter-item.eter-more-row > .eter-results-info + button.eter-more)
  *                    .eter-mine > .eter-mine-title + .eter-mine-status
  *   .eter-track > .eter-artist + .eter-sep + .eter-title [+ .eter-badge]
  *   .eter-position.eter-rank-N[.eter-rank-top (1-3) | .eter-rank-high (4-10)]
@@ -340,6 +342,12 @@
     flex-wrap: wrap;
     padding-left: 0;
     padding-right: 0;
+}
+
+/* the last row of a long result list: "Showing 50 of 183 tracks" and a "Show more" button */
+:where(.eter-request .eter-results-info) {
+    flex: 1 1 10em;
+    font-size: 0.9em;
 }
 :where(.eter-request) .eter-result {
     flex: 1 1 8em;

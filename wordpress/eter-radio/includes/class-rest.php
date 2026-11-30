@@ -5,8 +5,8 @@
 //   POST eter/v1/sync      Éter → site: on air, up next, whether requests are open, request status updates.
 //                          Answer: the new requests, and whether the catalogue should be sent again.
 //   POST eter/v1/catalog   Éter → site: the requestable tracks [[id, title, artist], …] and their revision.
-//   GET  eter/v1/status    the blocks: on air, up next, requests open, most played (24 h, 7 days, 30 days).
-//   GET  eter/v1/search    the request block: tracks matching ?q= (only while requests are open).
+//   GET  eter/v1/status    the blocks: on air, up next, requests open, most played and most requested lists.
+//   GET  eter/v1/search    the request block: tracks matching ?q=, 50 per page (?page=N), only while requests are open.
 //   POST eter/v1/request   the request block: {item: id}.
 //   GET  eter/v1/request/N the request block: the status of a request it placed.
 
@@ -259,10 +259,18 @@ class Rest
     public static function search(\WP_REST_Request $r)
     {
         if (!State::requests_open()) {
-            return self::no_cache(new \WP_REST_Response(['open' => false, 'items' => []]));
+            return self::no_cache(new \WP_REST_Response(['open' => false, 'items' => [], 'total' => 0, 'page' => 1]));
         }
         $q = mb_substr((string) $r->get_param('q'), 0, 100);
-        return self::no_cache(new \WP_REST_Response(['open' => true, 'items' => Catalog::search($q)]));
+        $page = max(1, min(1000, (int) $r->get_param('page')));
+        $found = Catalog::search($q, $page);
+        return self::no_cache(new \WP_REST_Response([
+            'open' => true,
+            'items' => $found['items'],
+            'total' => $found['total'],
+            'page' => $page,
+            'per_page' => Catalog::PAGE_SIZE,
+        ]));
     }
 
     public static function request(\WP_REST_Request $r)

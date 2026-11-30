@@ -64,6 +64,8 @@ class State
             ],
             // The most played songs (24 hours, 7 days, 30 days); the last known list stays while the station is off air.
             'top' => self::top(),
+            // The most requested tracks (24 hours, 7 days, 30 days, all time), counted from the requests on this site.
+            'requested' => Requests::top_all(),
         ];
     }
 

@@ -578,3 +578,60 @@ msgstr "Geen"
 
 msgid "No styling at all: your theme and your own CSS do everything."
 msgstr "Helemaal geen opmaak: je thema en je eigen CSS doen alles."
+
+msgid "Most requested"
+msgstr "Meest aangevraagd"
+
+msgid "The most requested songs, with how many times each was requested."
+msgstr "De meest aangevraagde nummers, met hoe vaak elk nummer is aangevraagd."
+
+msgid "All time"
+msgstr "Altijd"
+
+msgid "Show how many times it was requested"
+msgstr "Toon hoe vaak het is aangevraagd"
+
+msgid "No requests in this period yet."
+msgstr "Nog geen verzoeken in deze periode."
+
+msgid "%d requests"
+msgstr "%d verzoeken"
+
+msgid "1 request"
+msgstr "1 verzoek"
+
+msgid "Show more"
+msgstr "Toon meer"
+
+msgid "Showing %1$d of %2$d tracks. Refine your search or show more."
+msgstr "%1$d van %2$d nummers getoond. Verfijn je zoekopdracht of toon meer."
+
+msgid "Style the request counter"
+msgstr "De verzoekteller opmaken"
+
+msgid "day (last 24 hours), week (7 days), month (30 days, default) or all (all time)."
+msgstr "day (afgelopen 24 uur), week (7 dagen), month (30 dagen, standaard) of all (altijd)."
+
+msgid "yes (default) or no: how many times each track was requested."
+msgstr "yes (standaard) of no: hoe vaak elk nummer is aangevraagd."
+
+msgid "Rejected and unavailable requests were cleared."
+msgstr "Afgewezen en niet-beschikbare verzoeken zijn gewist."
+
+msgid "All requests were deleted and the counters are reset."
+msgstr "Alle verzoeken zijn verwijderd en de tellers zijn op nul gezet."
+
+msgid "Add the Now playing, Up next, Most played, Most requested and Song request blocks in the block editor (Widgets category). Do you not use the block editor? Use the shortcodes below."
+msgstr "Voeg de blokken Nu op de radio, Straks, Meest gedraaid, Meest aangevraagd en Verzoeknummer toe in de blokeditor (categorie Widgets). Gebruik je de blokeditor niet? Gebruik dan de shortcodes hieronder."
+
+msgid "Requests that are not rejected stay in the list: the Most requested counters are made of them."
+msgstr "Niet-afgewezen verzoeken blijven in de lijst staan: de tellers van Meest aangevraagd worden daaruit opgebouwd."
+
+msgid "Clear rejected requests"
+msgstr "Afgewezen verzoeken wissen"
+
+msgid "Delete all requests and reset the counters"
+msgstr "Alle verzoeken verwijderen en de tellers resetten"
+
+msgid "Delete all requests? This also resets the Most requested counters."
+msgstr "Alle verzoeken verwijderen? Hiermee worden ook de tellers van Meest aangevraagd gereset."

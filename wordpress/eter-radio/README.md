@@ -1,6 +1,6 @@
-# Éter Radio (WordPress plugin) 2.2.0
+# Éter Radio (WordPress plugin) 2.3.0
 
-Now playing, Up next, Most played and Song request blocks for your site, fed live by the Éter playout.
+Now playing, Up next, Most played, Most requested and Song request blocks for your site, fed live by the Éter playout.
 Requires PHP 7.3 or newer and WordPress 5.8 or newer.
 
 2.0 is a drop-in replacement for 1.x: same folder, same REST routes (`eter/v1`), same options and requests table.
@@ -17,6 +17,7 @@ Replace the plugin files and the key and the connection with Éter keep working.
 | Now playing | `[eter_now_playing progress="yes"]` |
 | Up next | `[eter_up_next count="5" times="yes"]` |
 | Most played | `[eter_most_played period="week" count="10" plays="yes"]` (`period`: day, week, month) |
+| Most requested | `[eter_most_requested period="month" count="10" counts="yes"]` (`period`: day, week, month, all) |
 | Song request | `[eter_request]` |
 
 All shortcodes also take `heading="…"` (the heading text) and `header="no"` (no heading at all).
@@ -35,6 +36,21 @@ your theme's font and colours, with thin grey lines and no pictures. Ready-made 
   can copy or add to your CSS with one click.
 
 You can also put the CSS in your theme or in *Appearance → Customize → Additional CSS*.
+
+### Most requested and the request block
+
+- **Most requested** is a top list of the tracks visitors requested most, with a counter ("12 requests"). It looks like Most
+  played (it has the classes `.eter-top` and `.eter-requested`; the counter is `.eter-plays.eter-request-count`). Periods:
+  `day` (24 hours), `week` (7 days), `month` (30 days, the default) and `all` (all time).
+- It is counted from the requests made on your site. Requests that are *new*, *awaiting approval*, *in the playlist* or *played*
+  count; *rejected*, *not available* and *removed* ones do not. The lists are kept for 30 seconds, so many visitors do not
+  mean many database queries.
+- The requests table is what the counters are made of, so *Clear rejected requests* on the settings page only removes
+  the ones that do not count. *Delete all requests and reset the counters* removes everything.
+- **Search results:** 50 tracks per page. When there are more, the last row says "Showing 50 of 183 tracks" and has a
+  *Show more* button that adds the next 50. (Version 2.2 and older showed at most 25 and gave no sign that there were more.)
+- After a request is placed, the search results and the search box are cleared, so the "Your request: …" box with the
+  state of the request is right under the search box.
 
 ### Presets
 
@@ -132,7 +148,9 @@ works too. Hide it with the block's "Show progress bar" switch, `progress="no"` 
   now:      .eter-body > .eter-track | .eter-muted         .eter-progress > .eter-progress-bar
   next:     ol.eter-list > li.eter-item[.eter-is-request] > .eter-time + .eter-track
   top:      ol.eter-list.eter-ranked > li.eter-item > .eter-position + .eter-track + .eter-plays
+  requested: like top, with .eter-requested on the block; the counter is .eter-plays.eter-request-count
   request:  .eter-closed | .eter-open > .eter-search + ul.eter-results > li.eter-item > .eter-result + .eter-button + .eter-error
+            (last row of a long list: li.eter-item.eter-more-row > .eter-results-info + button.eter-more)
             .eter-mine > .eter-mine-title + .eter-mine-status (.eter-status-queued, -played, -rejected …)
 .eter-track > .eter-artist + .eter-sep + .eter-title [+ .eter-badge]
 .eter-position.eter-rank-N  with .eter-rank-top (places 1–3) or .eter-rank-high (places 4–10)
@@ -154,6 +172,10 @@ your CSS applies both to the first paint and to live updates.
 
 ## Changelog
 
+- **2.3.0**: new block *Most requested* (`[eter_most_requested]`) with a counter of how many times each track was requested.
+  Song request: the search shows 50 results per page with a *Show more* button (it used to cut off silently at 25),
+  and the results are cleared after a request so the request box is easy to see. *Clear finished requests* became
+  *Clear rejected requests* (it would have wiped the counters), plus *Delete all requests and reset the counters*.
 - **2.2.0**: presets. *Éter default* is now plain and neutral (follows your theme); the old dark look is the preset
   *Editor's Pick*. New presets: Pink radio, Light, Follow device (light/dark), Dark, Neon night, Sunset, Ocean and Retro
   vinyl, with pictures in the new `images/` folder. More colours became variables (request tag, play counts, search box,
