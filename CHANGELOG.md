@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.41.0
+- **Webhooks** (requested by a user; *Settings → Webhooks*): Éter can call any number of URLs when something happens:
+  - **events:** a new item goes on air (optionally only for music, other items or voice tracks), a cartwall button
+    starts, the Mic button is switched on or off, playback stops (nothing has played for 3 s);
+  - **request:** GET, POST, PUT, PATCH or DELETE, custom headers (e.g. `Authorization: Bearer …`), a JSON, form or
+    text body;
+  - **placeholders** in the URL, the headers and the body: `%artist%`, `%title%`, `%category%`, `%kind%`, `%duration%`,
+    `%duration_s%`, `%next_artist%`, `%next_title%`, `%player%`, `%time%`, `%event%`, `%cart_slot%`, `%cart_title%`,
+    `%mic%` – escaped for JSON in a JSON body and URL-encoded in the URL and form bodies;
+  - a live preview with sample data, a *Send test* button, the result of the last call next to each webhook and a log
+    of the recent calls. The calls run in the background with a timeout (default 5 s), so a slow or unreachable
+    server never holds up the broadcast. The webhooks are stored per computer.
+- **Mic (ON AIR) button** (simple talkover; *Settings → Mic*): a new button next to *Stop* on the on-air control.
+  While it is on, the players are ducked (default −12 dB with a 400 ms fade; 0 dB: signal only – the cartwall and voice
+  tracks are not ducked), the clock shows *ON AIR* with the elapsed time, the mic time goes into the play log and the
+  *Mic on* / *Mic off* webhooks fire (e.g. a smart ON AIR light). It is switched by the button, a key (default F8;
+  toggle or push-to-talk) or MIDI (new *Mic (ON AIR): on / off* action), and switches itself off after 10 minutes if
+  left on (adjustable). The microphone audio itself does not go through Éter.
+
+## 0.40.1
+- **Panels can fill a whole side of the window** (reported by a user): a panel dragged to the left or right edge of
+  the main window – for example the playlist – now runs from the top to the bottom, next to the player row, instead
+  of only under it. Layouts saved with earlier versions get this too.
+- **Back to the item on air** (requested by a user): new *⌂ On air* button in the playlist header, and the *Home*
+  key in the playlist, scroll back to the item on air (and the list follows playback again).
+
 ## 0.40.0
 - **Transition style per clock element** (requested by a user; *Scheduler → clock → selected element → Transition*):
   every element of a clock (a jingle, a station ID, a sweeper category, a song) can say how it comes in after the

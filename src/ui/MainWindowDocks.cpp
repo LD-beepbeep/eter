@@ -47,11 +47,31 @@ static QIcon layoutIcon(bool locked)
     return QIcon(pm);
 }
 
+void MainWindow::applyDockCorners()
+{
+    setCorner(Qt::TopRightCorner, Qt::RightDockWidgetArea);
+    setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
+    setCorner(Qt::TopLeftCorner, Qt::LeftDockWidgetArea);
+    setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
+}
+
+// A mentett elrendezés visszatöltése. A mentett állapot a sarkok régi beosztását is visszahozná, ezért utána újra
+// az oldalaké a sarok (a régebbi verziók elrendezéseinél is).
+bool MainWindow::restoreDocks(const QByteArray &state, int version)
+{
+    const bool ok = restoreState(state, version);
+    applyDockCorners();
+    return ok;
+}
+
 void MainWindow::setupDocks()
 {
     setDockNestingEnabled(true);
     setDockOptions(QMainWindow::AnimatedDocks | QMainWindow::AllowNestedDocks | QMainWindow::AllowTabbedDocks);
     setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
+    // A jobb és a bal oldali dokkterület a teljes magasságot kapja (a sarkok az oldalaké): így egy panel – például a
+    // playlist – az ablak szélére húzva fentről lefelé végig kitölti az oldalt. Az alap elrendezés nem használja.
+    applyDockCorners();
     struct Def {
         const char *key;
         QString title;
@@ -99,7 +119,7 @@ void MainWindow::setupDocks()
     applyDefaultLayout();
     const QByteArray saved = QSettings().value(QStringLiteral("ui/dock/state")).toByteArray();
     if (docking_ && !saved.isEmpty()) {
-        if (!restoreState(saved, kDockVersion)) applyDefaultLayout();
+        if (!restoreDocks(saved, kDockVersion)) applyDefaultLayout();
         else if (QSettings().contains(QStringLiteral("ui/dock/visible")))
             applyVisibleDocks(QSettings().value(QStringLiteral("ui/dock/visible")).toStringList());
     }
@@ -191,7 +211,7 @@ void MainWindow::toggleMaximize(QDockWidget *d)
         QDockWidget *was = maxDock_;
         maxDock_ = nullptr;
         if (!maxState_.isEmpty()) {
-            restoreState(maxState_, kDockVersion);
+            restoreDocks(maxState_, kDockVersion);
             applyVisibleDocks(maxVisible_);
         }
         maxState_.clear();
@@ -260,7 +280,7 @@ void MainWindow::setDockingEnabled(bool on)
     } else {
         docking_ = true;
         const QByteArray saved = QSettings().value(QStringLiteral("ui/dock/state")).toByteArray();
-        if (!saved.isEmpty() && restoreState(saved, kDockVersion)) {
+        if (!saved.isEmpty() && restoreDocks(saved, kDockVersion)) {
             if (QSettings().contains(QStringLiteral("ui/dock/visible")))
                 applyVisibleDocks(QSettings().value(QStringLiteral("ui/dock/visible")).toStringList());
         }
@@ -305,7 +325,7 @@ bool MainWindow::loadNamedLayout(const QString &name)
     if (maxDock_) toggleMaximize(maxDock_);
     const int page = stack_ ? stack_->currentIndex() : 0;
     if (page != 0) showPage(0);
-    const bool ok = restoreState(state, kDockVersion);
+    const bool ok = restoreDocks(state, kDockVersion);
     if (ok && o.contains("visible")) {
         QStringList keys;
         for (const QJsonValue &v : o.value("visible").toArray()) keys << v.toString();

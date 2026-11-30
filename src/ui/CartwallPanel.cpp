@@ -669,6 +669,7 @@ void CartwallPanel::trigger(int slot)
     src.play();
     voices_[voice] = {wallId_, slot};
     buttons_[slot]->setPlaying(true, 0);
+    emit started(slot, cart.label);
 }
 
 void CartwallPanel::stopAll(int fadeMs)

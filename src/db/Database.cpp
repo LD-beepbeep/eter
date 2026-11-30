@@ -23,6 +23,7 @@ QString kindLabel(const QString &kind)
     if (kind == "voicetrack") return TR("Voice track");
     if (kind == "playlist") return TR("Playlist");
     if (kind == "note") return TR("Jegyzet");
+    if (kind == "mic") return TR("Mikrofon");
     return TR("Egyéb");
 }
 
@@ -1230,6 +1231,19 @@ int Database::logStart(const Item &item, int entryId, int player, const QString 
     run(q);
     emit itemsChanged();
     return id;
+}
+
+// A Mikrofon (ON AIR) gomb bekapcsolása az adásnaplóban (elem nélkül; a kikapcsolás a logEnd).
+int Database::logMic(const QString &title, const QString &mode)
+{
+    QSqlQuery q;
+    q.prepare("INSERT INTO play_log (started_at, item_id, entry_id, kind, title, artist, player, mode) "
+              "VALUES (?, NULL, NULL, 'mic', ?, '', 1, ?)");
+    q.addBindValue(QDateTime::currentSecsSinceEpoch());
+    q.addBindValue(title);
+    q.addBindValue(mode);
+    if (!run(q)) return 0;
+    return q.lastInsertId().toInt();
 }
 
 void Database::logEnd(int logId, const QString &reason)

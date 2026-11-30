@@ -178,6 +178,7 @@ MainWindow::MainWindow(Database *db, const QString &backendOverride, QWidget *pa
     startAudio();
     setAutoMix(autoMix_);
     setupMidi();
+    setupMic();
     // A „program indulásakor” bekapcsolt stream enkóderek – kicsit később, hogy a hang már menjen.
     updateStreamBadge();
     QTimer::singleShot(1500, this, [this] { streams_->autoStart(); });
@@ -715,7 +716,18 @@ QWidget *MainWindow::buildDeck()
     stopBtn->setToolTip(TR("Mindhárom lejátszót azonnal megállítja"));
     cl->addWidget(ctlCaption);
     cl->addWidget(nextBtn_, 1);
-    cl->addWidget(stopBtn);
+    // Mikrofon (ON AIR) gomb a Stop mellett (Beállítások → Mikrofon): jelez (webhook, napló) és halkítja a zenét.
+    micBtn_ = new QPushButton;
+    micBtn_->setObjectName("micButton");
+    micBtn_->setCheckable(true);
+    micBtn_->setProperty("tall", true);
+    micBtn_->setFocusPolicy(Qt::NoFocus);
+    connect(micBtn_, &QPushButton::clicked, this, [this] { toggleMic(); });
+    auto *ctlRow = new QHBoxLayout;
+    ctlRow->setSpacing(8);
+    ctlRow->addWidget(micBtn_, 1);
+    ctlRow->addWidget(stopBtn, 1);
+    cl->addLayout(ctlRow);
     connect(nextBtn_, &QPushButton::clicked, this, &MainWindow::next);
     connect(stopBtn, &QPushButton::clicked, this, &MainWindow::stopAll);
     ctlPanel_ = ctl;
@@ -758,6 +770,12 @@ QWidget *MainWindow::buildDeck()
     connect(mixer_, &ChannelMixer::changed, this, &MainWindow::applyMixerGains);
     kl->addWidget(clock_);
     kl->addLayout(dateRow);
+    micBadge_ = new QLabel;
+    micBadge_->setObjectName("micBadge");
+    micBadge_->setStyleSheet(QStringLiteral("QLabel { background: #e5484d; color: #ffffff; font-weight: 600; letter-spacing: 1px;"
+                                            " padding: 3px 9px; }"));
+    micBadge_->hide();
+    kl->addWidget(micBadge_, 0, Qt::AlignLeft);
     kl->addStretch(1);
     clockPanel_ = clk;
     // A keverő külön panel (a lejátszók, a voice track, a cartwall és a kimenet szintje).
@@ -906,6 +924,9 @@ QWidget *MainWindow::buildPlaylistPanel()
         toPlayer_[i]->setStyleSheet(QStringLiteral("QPushButton { color: %1; font-weight: 600; padding: 0 8px; }").arg(playerColor(i).name()));
         connect(toPlayer_[i], &QPushButton::clicked, this, [this, i] { loadRowInto(selectedRowId(), i); });
     }
+    auto *home = mk(QStringLiteral("⌂ ") + TR("Adásban"), TR("Vissza az adásban lévő elemhez (Home)"));
+    home->setObjectName("playlistHome");
+    connect(home, &QPushButton::clicked, this, &MainWindow::jumpToPlaying);
     auto *del = mk(TR("Törlés"), TR("A kijelölt sor törlése a playlistből (Delete)"));
     auto *clear = mk(TR("Lista ürítése"), TR("Minden, ami nem szól éppen, kikerül a playlistből"));
     // Mentett playlist beillesztése blokként
@@ -932,6 +953,7 @@ QWidget *MainWindow::buildPlaylistPanel()
     });
     h->addWidget(title);
     h->addStretch(1);
+    h->addWidget(home);
     h->addWidget(plBtn);
     for (QPushButton *b : toPlayer_) h->addWidget(b);
     h->addWidget(del);
@@ -1010,6 +1032,7 @@ QWidget *MainWindow::buildPlaylistPanel()
     connect(del, &QPushButton::clicked, this, &MainWindow::removeSelected);
     connect(clear, &QPushButton::clicked, this, [this] { clearList(); });
     connect(table_, &PlaylistTable::deletePressed, this, &MainWindow::removeSelected);
+    connect(table_, &PlaylistTable::homePressed, this, &MainWindow::jumpToPlaying);
     connect(table_, &PlaylistTable::rowMoved, this, &MainWindow::onViewRowMoved);
     connect(table_, &PlaylistTable::viewGeometryChanged, this, &MainWindow::placeMini);
     connect(table_->verticalHeader(), &QHeaderView::sectionResized, this, &MainWindow::placeMini);
@@ -2377,6 +2400,17 @@ bool MainWindow::followTargetVisible() const
     return r.isValid() && r.bottom() > 0 && r.top() < table_->viewport()->height();
 }
 
+// Vissza az adásban lévő elemhez (⌂ gomb, Home): a lista újra követi a lejátszást.
+void MainWindow::jumpToPlaying()
+{
+    if (!table_) return;
+    follow_ = true;
+    followedRowId_ = -1;
+    followPlaying();
+    const int v = followTargetView();
+    table_->setFocus();
+}
+
 // Ha a követés be van kapcsolva, az adásban lévő elem a lista tetejére kerül (előtte egy sorral),
 // amikor új elem indul, vagy amikor kikerülne a látható részből.
 void MainWindow::followPlaying()
@@ -2397,6 +2431,7 @@ void MainWindow::updateClock()
 {
     const QDateTime now = eter::now();
     clock_->setText(now.toString("HH:mm:ss"));
+    updateMicView();
     date_->setText(i18n::locale().toString(now.date(), TR("yyyy. MMM d., dddd")));
     const int left = 3600 - (now.time().minute() * 60 + now.time().second());
     toHour_->setText(QStringLiteral("%1:%2").arg(left / 60).arg(left % 60, 2, 10, QLatin1Char('0')));
@@ -2730,6 +2765,7 @@ void MainWindow::setAutoMix(bool on)
 // ha 3 mp-ig semmi sem szól, a szünet szövege kerül ki.
 void MainWindow::updateNowPlaying()
 {
+    fireTrackHooks();
     if (!nowPlaying_) return;
     const NowPlaying::Config &c = nowPlaying_->config();
     const bool np = c.fileEnabled || c.icecastEnabled;
@@ -2777,7 +2813,7 @@ void MainWindow::applyMixerGains()
 {
     if (!mixer_) return;
     const float out = mixer_->gain(ChannelMixer::Out);
-    for (int i = 0; i < kPlayers; ++i) engine_.source(playerChannel(i)).setGain(mixer_->gain(i) * out);
+    for (int i = 0; i < kPlayers; ++i) engine_.source(playerChannel(i)).setGain(mixer_->gain(i) * out * micGain_);
     engine_.source(Engine::Vt).setGain(mixer_->gain(ChannelMixer::Vt) * out);
     for (int c = Engine::Cart1; c <= Engine::CartLast; ++c)
         engine_.source(static_cast<Engine::Channel>(c)).setGain(mixer_->gain(ChannelMixer::Cart) * out);
@@ -4235,6 +4271,8 @@ void MainWindow::setupMidi()
         } else if (id.startsWith(QLatin1String("fade_"))) {
             const int i = playerOf(id);
             if (i >= 0 && i < kPlayers && players_[i]->isPlaying()) players_[i]->fadeOut(fadeMs_);
+        } else if (id == QLatin1String("mic")) {
+            toggleMic();
         } else if (id == QLatin1String("cart_stop")) {
             if (cartPanel_) cartPanel_->stopAll();
         } else if (id.startsWith(QLatin1String("cart_"))) {
@@ -4728,6 +4766,14 @@ static bool isRightCtrl(const QKeyEvent *e)
 
 bool MainWindow::eventFilter(QObject *obj, QEvent *ev)
 {
+    // A Mikrofon billentyűje előbbre való a menük gyorsbillentyűinél (ha a felhasználó ugyanazt választotta).
+    if (ev->type() == QEvent::ShortcutOverride && micKeyMatches(static_cast<QKeyEvent *>(ev))) {
+        ev->accept();
+        return true;
+    }
+    if ((ev->type() == QEvent::KeyPress || ev->type() == QEvent::KeyRelease)
+        && micKeyEvent(static_cast<QKeyEvent *>(ev), ev->type() == QEvent::KeyPress))
+        return true;
     if (ev->type() == QEvent::KeyPress) {
         auto *k = static_cast<QKeyEvent *>(ev);
         if (!k->isAutoRepeat() && isRightCtrl(k) && !(k->modifiers() & (Qt::ShiftModifier | Qt::AltModifier | Qt::MetaModifier))) {

@@ -47,6 +47,11 @@ for Icecast and a backup playout in one desktop application.
   encoder (butt, Liquidsoap, Mixxx, OBS…), a website or an on-screen caption. For jingles and other non-music items
   the previous song's title can stay, or their own title or a fixed text can be shown. Optionally Éter updates the
   Icecast server's metadata directly (admin/metadata). Settings → Now playing.
+- **Webhooks**: HTTP calls (GET/POST/PUT, JSON, form or text body, custom headers, `%artist%`/`%title%`… placeholders)
+  when a new item goes on air, a cartwall button starts, the Mic button is switched on or off, or playback stops –
+  for Discord bots, OBS scene switching or overlays, an ON AIR light. Settings → Webhooks.
+- **Mic (ON AIR) button**: a simple talkover switch on the on-air control (button, key F8, MIDI; toggle or
+  push-to-talk): it ducks the players, logs the mic time, shows ON AIR at the clock and fires the mic webhooks.
 - **Website (WordPress)**: with the Éter Radio plugin (`eter-radio.zip`, attached to each release) the site gets
   *Now playing*, *Up next* and *Song request* blocks (and the shortcodes `[eter_now_playing]`, `[eter_up_next]`,
   `[eter_request]`). Éter sends what is on air every few seconds and collects the requests; it always opens the

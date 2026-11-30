@@ -268,6 +268,8 @@ private:
     // Dokkolható panelek
     void setupDocks();
     void applyDefaultLayout();
+    void applyDockCorners();
+    bool restoreDocks(const QByteArray &state, int version);
     void toggleMaximize(QDockWidget *d);
     QByteArray liveLayoutState();         // az Adás elrendezése (akkor is, ha most más oldal látszik)
     QStringList liveVisibleDocks();       // a látható panelek (ugyanígy)
@@ -413,6 +415,7 @@ private:
     int followTargetView() const;          // az adásban lévő (ennek híján a készenlétben álló) elem sora a táblázatban
     bool followTargetVisible() const;
     void followPlaying();
+    void jumpToPlaying();
     // Lenyitható mini mix editor: a sor és a következő elem átmenete.
     int expandedRowId_ = -1;
     QPointer<MiniMix> mini_;
@@ -598,6 +601,12 @@ public:
     // Weboldal: „Most szól”, „Következő számok” és számkérés (Beállítások → Weboldal). MainWindowRequests.cpp
     void configureWeb();
     class WebSync *webSync() const { return web_; }
+    // Webhookok (Beállítások → Webhookok) és a Mikrofon (ON AIR) gomb. MainWindowMic.cpp
+    class Webhooks *webhooks() const { return webhooks_; }
+    bool micOn() const { return micOn_; }
+    void setMic(bool on, const QString &reason = QString());
+    void toggleMic() { setMic(!micOn_); }
+    void reloadMicSettings();
     void openRequestsDialog();
     void approveRequest(int requestId);            // web_requests.id
     void rejectRequest(int requestId);
@@ -606,6 +615,23 @@ public:
     // fejlesztéshez: a weboldalról érkezett kérések feldolgozása hálózat nélkül
     void injectRequestsForTest(const QVector<std::pair<int, int>> &remoteAndItem);
 private:
+    void setupMic();
+    void updateMicView();
+    void fireTrackHooks();
+    bool micKeyEvent(class QKeyEvent *k, bool press);
+    bool micKeyMatches(const class QKeyEvent *k) const;
+    class Webhooks *webhooks_ = nullptr;
+    int hookRowId_ = -1;                           // a webhookoknak legutóbb jelzett adásban lévő sor (0: szünet)
+    qint64 hookIdleSince_ = 0;
+    QPushButton *micBtn_ = nullptr;
+    QLabel *micBadge_ = nullptr;                   // „ON AIR · 0:42” az óra alatt
+    bool micOn_ = false;
+    qint64 micSince_ = 0;
+    int micLogId_ = 0;
+    float micGain_ = 1.f, micTarget_ = 1.f;        // a lejátszók halkítása, amíg a mikrofon be van kapcsolva
+    QTimer *micRamp_ = nullptr, *micAutoOff_ = nullptr;
+    struct MicConfig { bool button = true; QString key = QStringLiteral("F8"); bool ptt = false; double duckDb = -12;
+                       int rampMs = 400; int autoOffMin = 10; bool log = true; } micCfg_;
     class WebSync *web_ = nullptr;
     WebSync::Track webNow_;
     bool webHasNow_ = false;

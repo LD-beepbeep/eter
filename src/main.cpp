@@ -12,6 +12,8 @@
 #include "ui/MixEditorPage.h"
 #include "ui/SchedulerPage.h"
 #include "ui/SettingsDialog.h"
+#include <QListWidget>
+#include "net/Webhooks.h"
 #include "ui/InfoWindow.h"
 #include "core/ErrorLog.h"
 #include <QSqlError>
@@ -2354,6 +2356,102 @@ int main(int argc, char **argv)
                 window.dock("info")->raise();
                 QApplication::processEvents();
                 window.grab().save(qEnvironmentVariable("ETER_PANELS_TEST") + "/info-panel.png");
+                std::fflush(stdout);
+                QApplication::exit(0);
+            });
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_HOOK_TEST")) {
+        // Fejlesztéshez: webhookok és a Mikrofon gomb. ETER_HOOK_TEST = egy helyi HTTP szerver portja (a kéréseket ő
+        // naplózza); ETER_HOOK_SHOT = a képek mappája. Az ETER_TRANS_TEST playlistjével együtt futtatandó.
+        const QString base = QStringLiteral("http://127.0.0.1:%1").arg(qEnvironmentVariable("ETER_HOOK_TEST"));
+        auto hook = [&](Webhooks::Event e, const QString &name, const QString &method, const QString &url, const QString &body) {
+            Webhooks::Hook h = Webhooks::newHook(e);
+            h.name = name;
+            h.method = method;
+            h.url = url;
+            if (!body.isNull()) h.body = body;
+            h.other = true;
+            return h;
+        };
+        window.webhooks()->setHooks({
+            hook(Webhooks::Track, QStringLiteral("Discord bot"), "POST", base + "/discord",
+                 QStringLiteral("{\"content\": \"Most szól: %artist% – %title%\", \"next\": \"%next_title%\", \"kind\": \"%kind%\"}")),
+            hook(Webhooks::Track, QStringLiteral("OBS felirat"), "GET", base + "/obs?t=%title%&a=%artist%&d=%duration_s%", QString()),
+            hook(Webhooks::MicOn, QStringLiteral("ON AIR lámpa be"), "GET", base + "/relay/0?turn=on", QString()),
+            hook(Webhooks::MicOff, QStringLiteral("ON AIR lámpa ki"), "GET", base + "/relay/0?turn=off", QString()),
+            hook(Webhooks::Stop, QStringLiteral("Adás leállt"), "POST", base + "/stop", QString()),
+            hook(Webhooks::Track, QStringLiteral("Elérhetetlen"), "GET", QStringLiteral("http://127.0.0.1:9/x"), QString()),
+        });
+        QTimer::singleShot(4000, &window, [&window] {
+            window.activateWindow();
+            QApplication::setActiveWindow(&window);
+            QKeyEvent k(QEvent::KeyPress, Qt::Key_F8, Qt::NoModifier);
+            QApplication::sendEvent(&window, &k);
+            std::printf("F8 után: mikrofon %s\n", window.micOn() ? "be" : "ki");
+            std::fflush(stdout);
+        });
+        QTimer::singleShot(5000, &window, [&window] {
+            if (const QString dir = qEnvironmentVariable("ETER_HOOK_SHOT"); !dir.isEmpty()) window.grab().save(dir + "/mic-on.png");
+        });
+        QTimer::singleShot(7000, &window, [&window] {
+            QKeyEvent k(QEvent::KeyPress, Qt::Key_F8, Qt::NoModifier);
+            QApplication::sendEvent(&window, &k);
+            std::printf("újra F8: mikrofon %s\n", window.micOn() ? "be" : "ki");
+            for (QPushButton *b : window.findChildren<QPushButton *>())
+                if (b->text() == TR("Stop") && b->property("danger").toBool()) b->click();
+            std::fflush(stdout);
+        });
+        QTimer::singleShot(12500, &window, [&window, &db] {
+            for (const Webhooks::LogEntry &e : window.webhooks()->log())
+                std::printf("napló: %s · %s · %s · %s\n", qPrintable(e.name), qPrintable(e.what), qPrintable(e.result), e.ok ? "ok" : "HIBA");
+            for (const LogRow &r : db.log(5)) std::printf("adásnapló: %s %s\n", qPrintable(r.kind), qPrintable(r.title));
+            const QString dir = qEnvironmentVariable("ETER_HOOK_SHOT");
+            if (!dir.isEmpty()) {
+                auto *dlg = new SettingsDialog(&window);
+                dlg->resize(1180, 820);
+                dlg->show();
+                auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs");
+                for (int i = 0; tabs && i < tabs->count(); ++i)
+                    if (tabs->tabText(i) == TR("Webhookok")) tabs->setCurrentIndex(i);
+                QApplication::processEvents();
+                if (auto *l = dlg->findChild<QListWidget *>("webhookList")) l->setCurrentRow(0);
+                QApplication::processEvents();
+                dlg->grab().save(dir + "/webhooks.png");
+                for (int i = 0; tabs && i < tabs->count(); ++i)
+                    if (tabs->tabText(i) == TR("Mikrofon")) tabs->setCurrentIndex(i);
+                QApplication::processEvents();
+                dlg->grab().save(dir + "/mic-settings.png");
+                dlg->close();
+            }
+            std::fflush(stdout);
+            QApplication::exit(0);
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_DOCKRIGHT_TEST")) {
+        // Fejlesztéshez: a playlist panel a jobb szélre dokkolva (teljes magasság), a ⌂ gomb és a Home billentyű.
+        QTimer::singleShot(1500, &window, [&window] {
+            window.resize(1600, 1000);
+            QDockWidget *pl = window.dock("playlist");
+            window.addDockWidget(Qt::RightDockWidgetArea, pl);
+            window.resizeDocks({pl}, {560}, Qt::Horizontal);
+            QApplication::processEvents();
+            QTimer::singleShot(600, &window, [&window, pl] {
+                std::printf("playlist: terület=%d y=%d magasság=%d szélesség=%d · sarok: %d · központi: %s\n", int(window.dockWidgetArea(pl)), pl->geometry().y(), pl->height(), pl->width(),
+                            int(window.corner(Qt::TopRightCorner)), window.centralWidget()->isVisible() ? "látszik" : "rejtve");
+                auto *table = pl->findChild<QTableWidget *>();
+                table->verticalScrollBar()->setValue(table->verticalScrollBar()->maximum());
+                QApplication::processEvents();
+                std::printf("legörgetve: %d\n", table->verticalScrollBar()->value());
+                if (auto *home = pl->findChild<QAbstractButton *>("playlistHome")) home->click();
+                QApplication::processEvents();
+                std::printf("⌂ után: %d\n", table->verticalScrollBar()->value());
+                table->verticalScrollBar()->setValue(table->verticalScrollBar()->maximum());
+                QKeyEvent k(QEvent::KeyPress, Qt::Key_Home, Qt::NoModifier);
+                QApplication::sendEvent(table, &k);
+                QApplication::processEvents();
+                std::printf("Home után: %d\n", table->verticalScrollBar()->value());
+                window.grab().save(qEnvironmentVariable("ETER_DOCKRIGHT_TEST") + "/playlist-jobbra.png");
                 std::fflush(stdout);
                 QApplication::exit(0);
             });

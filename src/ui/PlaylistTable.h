@@ -12,6 +12,7 @@ signals:
     void itemsDropped(const QVector<int> &itemIds, int at);
     void pathsDropped(const QStringList &paths, int at);
     void deletePressed();
+    void homePressed();                                    // Home: vissza az adásban lévő elemhez (ha van, aki kezeli)
     void spacePressed();
     void viewGeometryChanged();                            // görgetés, átméretezés: a ráhelyezett elemek igazítása
 

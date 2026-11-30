@@ -1,4 +1,6 @@
 #include "PlaylistTable.h"
+
+#include <QMetaMethod>
 #include "Library.h"
 #include "Theme.h"
 
@@ -103,6 +105,8 @@ void PlaylistTable::paintEvent(QPaintEvent *e)
 void PlaylistTable::keyPressEvent(QKeyEvent *e)
 {
     if (e->key() == Qt::Key_Delete) emit deletePressed();
+    else if (e->key() == Qt::Key_Home && e->modifiers() == Qt::NoModifier && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::homePressed)))
+        emit homePressed();
     else QTableWidget::keyPressEvent(e);
 }
 

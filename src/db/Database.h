@@ -392,6 +392,7 @@ public:
     // Adásnapló
     int logStart(const Item &item, int entryId, int player, const QString &mode);
     void logEnd(int logId, const QString &reason);
+    int logMic(const QString &title, const QString &mode);
     QVector<LogRow> log(int limit);
     struct TopRow { int itemId = 0; QString title, artist; int plays = 0; };
     // A legtöbbet játszott zenék a megadott időpont (unix mp) óta, a játszások száma szerint csökkenően.

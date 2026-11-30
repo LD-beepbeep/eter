@@ -1593,6 +1593,8 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
     }
 
     addExternalPage(newPage(TR("Külső playlistek")));
+    addWebhooksPage(newPage(TR("Webhookok")));
+    addMicPage(newPage(TR("Mikrofon")));
 
     root = newPage(TR("Elemzés"));
     if (LibraryAnalyzer *an = main_->analyzer()) {

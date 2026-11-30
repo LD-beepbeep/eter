@@ -71,6 +71,7 @@ public:
 
 signals:
     void message(const QString &text);
+    void started(int slot, const QString &label);          // egy gomb elindult (webhook)
 
 private:
     struct Voice { int wallId = -1; int slot = -1; };

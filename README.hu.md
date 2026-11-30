@@ -45,6 +45,12 @@ tartalék playout egyetlen asztali alkalmazásban.
   (butt, Liquidsoap, Mixxx, OBS…), egy weboldal vagy egy képernyőfelirat. Jingle és más nem zenei elem alatt
   maradhat az előző zene címe, de kiírható a saját címe vagy egy állandó szöveg is. Ha kell, az Éter közvetlenül az
   Icecast szerver metaadatát is frissíti (admin/metadata). Beállítások → Most szól.
+- **Webhookok**: HTTP-hívás (GET/POST/PUT, JSON, űrlap vagy szöveg törzs, saját fejlécek, `%artist%`/`%title%`…
+  helyettesítők), amikor új elem megy adásba, elindul egy cartwall gomb, be- vagy kikapcsolják a Mikrofon gombot, vagy
+  leáll az adás – Discord bothoz, OBS jelenetváltáshoz vagy felirathoz, ON AIR lámpához. Beállítások → Webhookok.
+- **Mikrofon (ON AIR) gomb**: egyszerű talkover kapcsoló az adásvezérlésben (gomb, F8 billentyű, MIDI; kapcsoló vagy
+  nyomva tartva): halkítja a lejátszókat, naplózza a mikrofon idejét, ON AIR feliratot mutat az óránál, és meghívja a
+  mikrofon webhookjait.
 - **Weboldal (WordPress)**: az Éter Radio bővítménnyel (`eter-radio.zip`, minden kiadás mellett) az oldalon
   *Most szól*, *Következő számok* és *Számkérés* blokk használható (és a `[eter_now_playing]`, `[eter_up_next]`,
   `[eter_request]` rövidkód). Az Éter néhány másodpercenként elküldi, mi szól, és begyűjti a kéréseket; a kapcsolatot
