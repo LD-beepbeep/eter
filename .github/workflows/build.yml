@@ -87,6 +87,7 @@ jobs:
             mingw-w64-ucrt-x86_64-nasm
             mingw-w64-ucrt-x86_64-qt6-base
             mingw-w64-ucrt-x86_64-lame
+            mingw-w64-ucrt-x86_64-mpg123
             mingw-w64-ucrt-x86_64-libvorbis
             mingw-w64-ucrt-x86_64-libogg
             mingw-w64-ucrt-x86_64-libmariadbclient

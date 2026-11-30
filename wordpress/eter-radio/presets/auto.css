@@ -1,0 +1,83 @@
+/**
+ * Éter preset: Follow device - the Light look, and the Dark look when the visitor's phone or computer is set to
+ * dark mode (prefers-color-scheme).
+ */
+.eter-block {
+    --eter-bg: #ffffff;
+    --eter-text: #1d2327;
+    --eter-text-light: #3c434a;
+    --eter-text-muted: #6c7781;
+    --eter-primary: #2271b1;
+    --eter-primary-dark: #135e96;
+    --eter-primary-hover: #135e96;
+    --eter-on-primary: #ffffff;
+    --eter-accent: #2271b1;
+    --eter-border: 1px solid #dcdcde;
+    --eter-row-alt: #f6f7f7;
+    --eter-row-current: #eaf3fa;
+    --eter-pill-bg: #f6f7f7;
+    --eter-pill-border: #dcdcde;
+    --eter-input-bg: #ffffff;
+    --eter-input-border: #8c8f94;
+    --eter-input-text: #1d2327;
+    --eter-badge-text: #135e96;
+    --eter-badge-bg: #eaf3fa;
+    --eter-badge-border: #b6d4ea;
+    --eter-note-text: #135e96;
+    --eter-note-bg: #eaf3fa;
+    --eter-note-border: #b6d4ea;
+    --eter-header-bg: #f0f0f1;
+    --eter-header-text: #1d2327;
+    --eter-header-border: 1px solid #dcdcde;
+    --eter-radius: 6px;
+    --eter-rank-size: 30px;
+    --eter-rank-bg: #ffffff;
+    --eter-rank-text: #1d2327;
+    --eter-rank-radius: 50%;
+    --eter-rank-border: 1px solid #c3c4c7;
+    --eter-rank-top: #dba617;
+    --eter-rank-high: #2271b1;
+    --eter-progress-track: #dcdcde;
+}
+
+@media (prefers-color-scheme: dark) {
+    .eter-block {
+        --eter-bg: #1d2125;
+        --eter-text: #e4e6ea;
+        --eter-text-light: #c7cbd1;
+        --eter-text-muted: #9aa1ab;
+        --eter-primary: #3b82f6;
+        --eter-primary-dark: #1e3a8a;
+        --eter-primary-hover: #60a5fa;
+        --eter-on-primary: #ffffff;
+        --eter-accent: #60a5fa;
+        --eter-warn: #f59e0b;
+        --eter-danger: #ff8a8a;
+        --eter-border: 1px solid #2f353b;
+        --eter-row-alt: rgba(255, 255, 255, 0.04);
+        --eter-row-current: rgba(59, 130, 246, 0.16);
+        --eter-pill-bg: rgba(255, 255, 255, 0.05);
+        --eter-pill-border: rgba(255, 255, 255, 0.14);
+        --eter-input-bg: #14171a;
+        --eter-input-border: #3a4148;
+        --eter-input-text: #e4e6ea;
+        --eter-badge-text: #93c5fd;
+        --eter-badge-bg: rgba(59, 130, 246, 0.16);
+        --eter-badge-border: rgba(59, 130, 246, 0.4);
+        --eter-note-text: #93c5fd;
+        --eter-note-bg: rgba(59, 130, 246, 0.16);
+        --eter-note-border: rgba(59, 130, 246, 0.4);
+        --eter-header-bg: #272c31;
+        --eter-header-text: #ffffff;
+        --eter-header-border: 1px solid #2f353b;
+        --eter-radius: 6px;
+        --eter-rank-size: 30px;
+        --eter-rank-bg: #14171a;
+        --eter-rank-text: #e4e6ea;
+        --eter-rank-radius: 50%;
+        --eter-rank-border: 1px solid #3a4148;
+        --eter-rank-top: #fbbf24;
+        --eter-rank-high: #60a5fa;
+        --eter-progress-track: rgba(255, 255, 255, 0.14);
+    }
+}

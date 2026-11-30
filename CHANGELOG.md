@@ -18,6 +18,11 @@
   *Mic on* / *Mic off* webhooks fire (e.g. a smart ON AIR light). It is switched by the button, a key (default F8;
   toggle or push-to-talk) or MIDI (new *Mic (ON AIR): on / off* action), and switches itself off after 10 minutes if
   left on (adjustable). The microphone audio itself does not go through Éter.
+- **WordPress plugin 2.4.0** (by dterweij, pull request #17): every part of the output can be restyled with CSS (40
+  examples on the admin page), 10 ready-made styles, a fixed progress bar, new *Top requests* and *Recently played*
+  blocks, updated Hungarian and Dutch translations, and a clean uninstall. The routes Éter uses are unchanged.
+- **Windows build:** links `libmpg123` too – the newer MSYS2 LAME package needs it, and without it the build stopped
+  with *undefined reference to `mpg123_init`* (the GitHub Actions build and `scripts/build_windows.sh` install it).
 
 ## 0.40.1
 - **Panels can fill a whole side of the window** (reported by a user): a panel dragged to the left or right edge of

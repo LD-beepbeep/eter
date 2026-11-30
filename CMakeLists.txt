@@ -130,6 +130,12 @@ if(WIN32)
     configure_file(packaging/eter.rc.in "${CMAKE_BINARY_DIR}/eter.rc" @ONLY)
     target_sources(eter PRIVATE "${CMAKE_BINARY_DIR}/eter.rc")
     target_link_libraries(eter PRIVATE bcrypt ole32 winmm)   # a statikus FFmpeg és a miniaudio rendszerkönyvtárai
+    # Az MSYS2 újabb LAME csomagja a beépített MP3 dekódolója helyett az mpg123-at használja: a statikus libmp3lame.a
+    # mellé ez is kell (különben „undefined reference to mpg123_init”). Statikusan, ha van; különben a DLL-je.
+    find_library(MPG123_LIBRARY NAMES libmpg123.a mpg123)
+    if(MPG123_LIBRARY)
+        target_link_libraries(eter PRIVATE "${MPG123_LIBRARY}" shlwapi)
+    endif()
 else()
     # -rdynamic: összeomláskor a hívási láncban a függvények neve is látszik (core/CrashReport).
     target_link_options(eter PRIVATE -Wl,-Bsymbolic -rdynamic)
