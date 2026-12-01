@@ -4427,6 +4427,30 @@ bool MainWindow::separatePageWindows() const
     return px.width() < 1920 || px.height() < 1080;
 }
 
+bool MainWindow::hidePlayersOnPages()
+{
+    return QSettings().value(QStringLiteral("ui/pages/hidePlayers"), false).toBool();
+}
+
+void MainWindow::setHidePlayersOnPages(bool on)
+{
+    QSettings().setValue(QStringLiteral("ui/pages/hidePlayers"), on);
+    if (!docksReady_ || stack_->currentIndex() == 0) return;
+    // Másik oldalon állva azonnal: a lejátszó panelek elrejtése, vagy (kikapcsoláskor) visszahozása.
+    const QStringList keys{QStringLiteral("player"), QStringLiteral("strip"), QStringLiteral("control"), QStringLiteral("clock"),
+                           QStringLiteral("mixer")};
+    for (const QString &k : keys) {
+        QDockWidget *d = docks_.value(k);
+        if (!d) continue;
+        if (on && d->isVisible() && !d->isFloating()) {
+            liveHidden_ << d;
+            d->hide();
+        } else if (!on && liveHidden_.removeAll(d)) {
+            d->show();
+        }
+    }
+}
+
 void MainWindow::showPage(int page)
 {
     if (page == 1 || page == 2) {
@@ -4455,11 +4479,18 @@ void MainWindow::showPage(int page)
             if (central_) central_->hide();
             for (QDockWidget *d : std::as_const(liveHidden_)) d->show();
             liveHidden_.clear();
+            // A panelek méretei pontosan úgy, ahogy az Adás oldalról kilépéskor voltak: a középső terület rejtésekor
+            // a Qt a felső sor (lejátszó) magasságát a szabad helyhez igazítaná, és a lejátszó megnőne.
+            if (!liveState_.isEmpty()) restoreDocks(liveState_, 1);
             liveState_.clear();
         } else {
             if (wasLive || liveState_.isEmpty()) liveState_ = saveState(1);
-            for (const QString &k : {QStringLiteral("playlist"), QStringLiteral("library"), QStringLiteral("cart"), QStringLiteral("requests"),
-                                     QStringLiteral("info"), QStringLiteral("notes")})
+            QStringList keys{QStringLiteral("playlist"), QStringLiteral("library"), QStringLiteral("cart"), QStringLiteral("requests"),
+                             QStringLiteral("info"), QStringLiteral("notes")};
+            if (hidePlayersOnPages())
+                keys << QStringLiteral("player") << QStringLiteral("strip") << QStringLiteral("control") << QStringLiteral("clock")
+                     << QStringLiteral("mixer");
+            for (const QString &k : std::as_const(keys))
                 if (QDockWidget *d = docks_.value(k); d && d->isVisible() && !d->isFloating()) {
                     liveHidden_ << d;
                     d->hide();

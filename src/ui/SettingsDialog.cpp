@@ -828,6 +828,16 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
                  "és visszakapcsoláskor visszajön. Az Ablakok menüből is ki- és bekapcsolható."));
         connect(docking, &QCheckBox::toggled, this, [this](bool on) { main_->setDockingEnabled(on); });
 
+        auto *hidePlayers = new QCheckBox(TR("A többi fülön a lejátszó panelek is elrejtődnek"));
+        hidePlayers->setObjectName("hidePlayersOnPages");
+        hidePlayers->setChecked(MainWindow::hidePlayersOnPages());
+        root->addWidget(hidePlayers);
+        small(TR("Alapból a többi fülön (Ütemező, Mix editor, Playlist szerkesztő, Keverés, Stream, Időzített események) a "
+                 "lejátszó, a lejátszósáv, az adásvezérlés, az óra és a keverő a helyén marad, hogy szerkesztés közben is "
+                 "látszódjon az adás. Bekapcsolva ezek is félrelépnek, és az oldal kitölti az ablakot; az Adás fülre "
+                 "visszatérve minden visszajön. A külön ablakba kiemelt panelek maradnak."));
+        connect(hidePlayers, &QCheckBox::toggled, this, [this](bool on) { main_->setHidePlayersOnPages(on); });
+
         cap(TR("A FELÜLET MÉRETE"));
         small(TR("Minden felirat, gomb és ablak ennyivel nagyobb. A program következő indításakor lép életbe."));
         auto *scale = new QComboBox;

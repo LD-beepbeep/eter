@@ -2428,6 +2428,35 @@ int main(int argc, char **argv)
             QApplication::exit(0);
         });
     }
+    if (qEnvironmentVariableIsSet("ETER_PAGESIZE_TEST")) {
+        // Fejlesztéshez: a lejátszó panel magassága az Ütemező fülre és vissza váltás után sem változik (a váltások között
+        // az eseményhurok fut, mint kattintásnál).
+        QTimer::singleShot(1500, &window, [&window] {
+            const QStringList wh = qEnvironmentVariable("ETER_PAGESIZE_TEST").split('x');
+            if (wh.size() == 2) window.resize(wh[0].toInt(), wh[1].toInt());
+        });
+        QTimer::singleShot(2000, &window, [&window] {
+            // Mintha a felső és az alsó panelsor közti elválasztót felhúznák: a playlist magasabb, a lejátszó a legkisebb.
+            QDockWidget *pl = window.dock("playlist");
+            window.resizeDocks({pl}, {2000}, Qt::Vertical);
+        });
+        auto report = [&window](const char *what) {
+            QString s;
+            for (const char *k : {"player", "strip", "control", "clock", "playlist", "library", "cart"})
+                if (QDockWidget *d = window.dock(k); d && d->isVisible()) s += QStringLiteral(" %1=%2").arg(k).arg(d->height());
+            std::printf("%s:%s\n", what, qPrintable(s));
+            std::fflush(stdout);
+        };
+        QTimer::singleShot(2500, &window, [report] { report("előtte"); });
+        for (int i = 0; i < 3; ++i) {
+            QTimer::singleShot(3000 + i * 1200, &window, [&window] { window.showPage(1); });
+            QTimer::singleShot(3600 + i * 1200, &window, [&window, report, i] {
+                window.showPage(0);
+                QTimer::singleShot(300, &window, [report, i] { report(qPrintable(QStringLiteral("%1. oda-vissza után").arg(i + 1))); });
+            });
+        }
+        QTimer::singleShot(7500, &window, [] { QApplication::exit(0); });
+    }
     if (qEnvironmentVariableIsSet("ETER_DOCKRIGHT_TEST")) {
         // Fejlesztéshez: a playlist panel a jobb szélre dokkolva (teljes magasság), a ⌂ gomb és a Home billentyű.
         QTimer::singleShot(1500, &window, [&window] {
@@ -2620,6 +2649,7 @@ int main(int argc, char **argv)
         if (qEnvironmentVariableIsSet("ETER_TRANS_SHOT")) {
             QTimer::singleShot(2500, &window, [&window] {
                 window.grab().save(qEnvironmentVariable("ETER_TRANS_SHOT") + "/trans-playlist.png");
+                if (qEnvironmentVariableIsSet("ETER_HIDEPLAYERS")) window.setHidePlayersOnPages(qEnvironmentVariable("ETER_HIDEPLAYERS") == "1");
                 for (QToolButton *b : window.findChildren<QToolButton *>())
                     if (b->text() == TR("Ütemező")) b->click();
                 window.schedulerPage()->refreshAll();

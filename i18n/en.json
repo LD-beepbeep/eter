@@ -2354,5 +2354,7 @@
  "OK · %1": "OK · %1",
  "időtúllépés": "timed out",
  "Webhookok": "Webhooks",
- "Mikrofon (ON AIR): be / ki": "Mic (ON AIR): on / off"
+ "Mikrofon (ON AIR): be / ki": "Mic (ON AIR): on / off",
+ "A többi fülön a lejátszó panelek is elrejtődnek": "Hide the player panels on the other tabs too",
+ "Alapból a többi fülön (Ütemező, Mix editor, Playlist szerkesztő, Keverés, Stream, Időzített események) a lejátszó, a lejátszósáv, az adásvezérlés, az óra és a keverő a helyén marad, hogy szerkesztés közben is látszódjon az adás. Bekapcsolva ezek is félrelépnek, és az oldal kitölti az ablakot; az Adás fülre visszatérve minden visszajön. A külön ablakba kiemelt panelek maradnak.": "By default, on the other tabs (Scheduler, Mix editor, Playlist editor, Mixdown, Stream, Timed events) the player, the player strip, the on-air control, the clock and the mixer stay in place, so the broadcast stays in view while you edit. Turned on, these step aside too and the page fills the window; everything comes back when you return to the On air tab. Panels popped out into their own windows stay."
 }

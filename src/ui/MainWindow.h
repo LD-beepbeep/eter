@@ -112,6 +112,9 @@ public:
     void setLayoutLocked(bool on);
     // Önálló (dokkolható) panelek ki- és bekapcsolása; kikapcsolva minden panel fixen az eredeti elrendezésben.
     void setDockingEnabled(bool on);
+    // A többi fülön a lejátszó panelek (lejátszó, sáv, adásvezérlés, óra, keverő) is elrejtődnek (Beállítások → Megjelenés).
+    static bool hidePlayersOnPages();
+    void setHidePlayersOnPages(bool on);
     bool dockingEnabled() const { return docking_; }
     static bool dockingSetting();
     bool layoutLocked() const { return layoutLocked_; }

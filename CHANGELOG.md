@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.41.1
+- **The other tabs can use the whole window** (requested by a user; *Settings → Appearance → Hide the player panels on
+  the other tabs too*): by default the player, the player strip, the on-air control, the clock and the mixer stay in
+  place on the Scheduler, Mix editor, Playlist editor, Mixdown, Stream and Timed events tabs, so the broadcast stays in
+  view while you edit. With the new option they step aside as well and the page fills the window; everything comes
+  back on the On air tab. Panels popped out into their own windows stay open. The option takes effect at once.
+- **Panel sizes after switching tabs** (reported by a user): coming back to the On air tab from the Scheduler or another
+  tab, the player could grow taller vertically, even when it had been dragged to its smallest and the layout was
+  locked. The On air panels now come back with exactly the sizes they had when you left the tab.
+
 ## 0.41.0
 - **Webhooks** (requested by a user; *Settings → Webhooks*): Éter can call any number of URLs when something happens:
   - **events:** a new item goes on air (optionally only for music, other items or voice tracks), a cartwall button
