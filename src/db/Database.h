@@ -242,6 +242,7 @@ public:
 
     // Hangtár
     int itemIdByPath(const QString &path);              // 0 = nincs
+    QHash<QString, int> itemPathIds();                  // minden elem fájlútja → azonosító (az importáláshoz)
     int addItem(const Item &item, QString *err = nullptr);
     QVector<Item> items();
     Item item(int id);

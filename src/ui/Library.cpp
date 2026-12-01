@@ -50,6 +50,10 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QElapsedTimer>
+#include <QCoreApplication>
+#include <mutex>
+#include <atomic>
+#include <QThread>
 
 // ------------------------------------------------------------ segédek
 
@@ -112,20 +116,46 @@ static QIcon swatch(const QColor &c)
 
 QIcon swatchIcon(const QColor &color) { return swatch(color); }
 
-static QStringList collectFiles(const QStringList &paths, bool recursive)
+// Az importálás háttérszálainak közös állapota (a párbeszédablak bezárása után is érvényes marad, amíg a szál fut).
+struct ImportScanJob {
+    std::atomic<bool> cancel{false};
+    std::atomic<int> seen{0}, found{0};          // átnézett fájlok, ebből hangfájl
+};
+
+struct ImportReadJob {
+    struct Result {
+        QString path;
+        int existingId = 0;                      // már a hangtárban
+        bool ok = false;                         // olvasható hangfájl (különben: nem olvasható)
+        Item item;
+    };
+    std::atomic<bool> cancel{false}, done{false};
+    std::mutex mutex;
+    QVector<Result> ready;                       // a fő szál ezt üríti, és írja be az adatbázisba
+};
+
+static QStringList collectFiles(const QStringList &paths, bool recursive, ImportScanJob *job = nullptr)
 {
     const QStringList exts = audioExtensions();
     QStringList out;
+    // Fejlesztéshez: lassú (hálózati) meghajtó utánzása, fájlonként ennyi mikroszekundum várakozással.
+    static const int slowUs = qEnvironmentVariableIntValue("ETER_SLOW_SCAN_US");
     auto consider = [&](const QString &f) {
-        if (exts.contains(QFileInfo(f).suffix().toLower())) out << f;
+        if (slowUs > 0) QThread::usleep(slowUs);
+        if (job) ++job->seen;
+        if (exts.contains(QFileInfo(f).suffix().toLower())) {
+            out << f;
+            if (job) ++job->found;
+        }
     };
     for (const QString &p : paths) {
+        if (job && job->cancel) break;
         const QFileInfo fi(p);
         if (fi.isDir()) {
             QDirIterator it(p, QDir::Files | QDir::Readable,
                             recursive ? QDirIterator::Subdirectories | QDirIterator::FollowSymlinks
                                       : QDirIterator::NoIteratorFlags);
-            while (it.hasNext()) consider(it.next());
+            while (it.hasNext() && !(job && job->cancel)) consider(it.next());
         } else if (fi.isFile()) {
             consider(fi.absoluteFilePath());
         }
@@ -749,38 +779,82 @@ ImportDialog::ImportDialog(Database *db, const QStringList &paths, QWidget *pare
     root->addLayout(buttons);
 
     timer_ = new QTimer(this);
-    timer_->setInterval(0);
+    timer_->setInterval(50);
     connect(timer_, &QTimer::timeout, this, &ImportDialog::step);
+    scanTimer_ = new QTimer(this);
+    scanTimer_->setInterval(200);
+    connect(scanTimer_, &QTimer::timeout, this, [this] {
+        if (!scan_) return;
+        summary_->setText(TR("Hangfájlok keresése… %1 találat (%2 fájl átnézve)")
+                              .arg(i18n::locale().toString(scan_->found.load()), i18n::locale().toString(scan_->seen.load())));
+    });
     connect(recursive_, &QCheckBox::toggled, this, &ImportDialog::rescan);
     connect(manage_, &QPushButton::clicked, this, &ImportDialog::categoriesRequested);
     connect(cancel_, &QPushButton::clicked, this, &QDialog::reject);
     connect(go_, &QPushButton::clicked, this, &ImportDialog::start);
     connect(category_, &QComboBox::currentIndexChanged, this, [this] {
-        go_->setEnabled(!running_ && !files_.isEmpty() && category_->currentData().toInt() > 0);
+        go_->setEnabled(!running_ && !scanning_ && !files_.isEmpty() && category_->currentData().toInt() > 0);
     });
     connect(db_, &Database::categoriesChanged, this, [this] {
         if (!running_) reloadCategories(category_->currentData().toInt());
     });
     connect(this, &QDialog::finished, this, [this] {
+        if (scan_) scan_->cancel = true;
         if (!running_) return;
-        // Megszakítás: ami eddig bekerült, megmarad.
-        timer_->stop();
-        running_ = false;
-        db_->endBatch();
-        db_->notifyItemsChanged();
-        emit db_->categoriesChanged();
-        emit imported(ids_, added_, existing_, failed_);
+        // Megszakítás: ami eddig bekerült (és ami már beolvasva várakozik), megmarad.
+        if (read_) read_->cancel = true;
+        step();
+        finish();
     });
 
     reloadCategories();
     rescan();
 }
 
+ImportDialog::~ImportDialog()
+{
+    if (scan_) scan_->cancel = true;
+    if (read_) read_->cancel = true;
+}
+
 void ImportDialog::rescan()
 {
-    files_ = collectFiles(paths_, recursive_->isChecked());
+    // A keresés háttérszálon: hálózati meghajtón egy nagy mappa átnézése percekig tarthat, ezalatt a program (és az adás)
+    // nem állhat meg. A kategória közben is kiválasztható.
+    if (scan_) scan_->cancel = true;
+    auto job = std::make_shared<ImportScanJob>();
+    scan_ = job;
+    const int gen = ++scanGen_;
+    scanning_ = true;
+    files_.clear();
+    go_->setEnabled(false);
+    summary_->setText(TR("Hangfájlok keresése…"));
+    progress_->setRange(0, 0);
+    progress_->setVisible(true);
+    scanTimer_->start();
+    QPointer<ImportDialog> self(this);
+    QThread *t = QThread::create([job, paths = paths_, recursive = recursive_->isChecked(), self, gen] {
+        const QStringList files = collectFiles(paths, recursive, job.get());
+        if (QCoreApplication::closingDown() || job->cancel) return;
+        QMetaObject::invokeMethod(qApp, [self, gen, files, job] {
+            if (self) self->scanDone(gen, files, job->cancel);
+        }, Qt::QueuedConnection);
+    });
+    connect(t, &QThread::finished, t, &QObject::deleteLater);
+    t->start(QThread::LowPriority);
+}
+
+void ImportDialog::scanDone(int gen, const QStringList &files, bool cancelled)
+{
+    if (gen != scanGen_ || cancelled) return;
+    scanning_ = false;
+    scanTimer_->stop();
+    scan_.reset();
+    files_ = files;
+    progress_->setVisible(false);
+    progress_->setRange(0, 1);
     summary_->setText(files_.isEmpty() ? TR("Nem található hangfájl a kijelölésben.")
-                                       : TR("%1 hangfájl beolvasása").arg(files_.size()));
+                                       : TR("%1 hangfájl beolvasása").arg(i18n::locale().toString(int(files_.size()))));
     go_->setEnabled(!files_.isEmpty() && category_->currentData().toInt() > 0);
 }
 
@@ -802,7 +876,7 @@ void ImportDialog::reloadCategories(int selectId)
     const int want = fresh ? fresh : selectId;
     category_->setCurrentIndex(std::max(0, category_->findData(want)));
     category_->blockSignals(false);
-    go_->setEnabled(!running_ && !files_.isEmpty() && category_->currentData().toInt() > 0);
+    go_->setEnabled(!running_ && !scanning_ && !files_.isEmpty() && category_->currentData().toInt() > 0);
 }
 
 void ImportDialog::start()
@@ -816,65 +890,119 @@ void ImportDialog::start()
     manage_->setEnabled(false);
     cancel_->setText(TR("Megszakítás"));
     progress_->setRange(0, files_.size());
+    progress_->setValue(0);
     progress_->setVisible(true);
     db_->beginBatch();
+    // A címkék olvasása (fájlok megnyitása, hálózaton lassú) háttérszálon; az adatbázisba a fő szál ír, rövid
+    // szeletekben (step), így a felület és az adás kezelhető marad.
+    auto job = std::make_shared<ImportReadJob>();
+    read_ = job;
+    QThread *t = QThread::create([job, files = files_, known = db_->itemPathIds(), cat = categoryId_] {
+        QVector<ImportReadJob::Result> batch;
+        auto flush = [&] {
+            std::lock_guard<std::mutex> lock(job->mutex);
+            job->ready += batch;
+            batch.clear();
+        };
+        QElapsedTimer since;
+        since.start();
+        for (const QString &path : files) {
+            if (job->cancel) break;
+            ImportReadJob::Result r;
+            r.path = path;
+            r.existingId = known.value(path);
+            if (!r.existingId) {
+                eter::Decoder dec;
+                if (dec.open(path.toStdString())) {
+                    r.ok = true;
+                    Item &it = r.item;
+                    it.categoryId = cat;
+                    it.path = path;
+                    it.title = QString::fromStdString(dec.title()).trimmed();
+                    it.artist = QString::fromStdString(dec.artist()).trimmed();
+                    if (it.title.isEmpty()) {
+                        // Címke nélkül a fájlnévből: „Előadó - Cím"
+                        const QString base = QFileInfo(path).completeBaseName();
+                        const int dash = base.indexOf(QStringLiteral(" - "));
+                        if (dash > 0 && it.artist.isEmpty()) {
+                            it.artist = base.left(dash).trimmed();
+                            it.title = base.mid(dash + 3).trimmed();
+                        } else {
+                            it.title = base;
+                        }
+                    }
+                    it.durationMs = dec.durationFrames() * 1000 / eter::kRate;
+                    it.musicKey = mkey::parse(QString::fromStdString(dec.keyTag()));
+                    it.bpm = mkey::parseBpm(QString::fromStdString(dec.bpmTag()));
+                }
+            }
+            batch << r;
+            if (batch.size() >= 200 || since.elapsed() > 100) {
+                flush();
+                since.restart();
+            }
+        }
+        flush();
+        job->done = true;
+    });
+    connect(t, &QThread::finished, t, &QObject::deleteLater);
+    t->start(QThread::LowPriority);
     timer_->start();
 }
 
 void ImportDialog::step()
 {
-    // Rövid szeletekben dolgozik, hogy a felület és az adás kezelhető maradjon.
+    if (!read_ || !running_) return;
+    QVector<ImportReadJob::Result> got;
+    {
+        std::lock_guard<std::mutex> lock(read_->mutex);
+        got.swap(read_->ready);
+    }
+    // Az adatbázisba írás rövid szeletekben (ami nem fér bele, visszakerül a sor elejére).
     QElapsedTimer clock;
     clock.start();
-    while (index_ < files_.size() && clock.elapsed() < 25) {
-        const QString path = files_[index_++];
-        if (const int id = db_->itemIdByPath(path)) {
+    int i = 0;
+    for (; i < got.size() && clock.elapsed() < 25; ++i) {
+        const ImportReadJob::Result &r = got[i];
+        ++index_;
+        if (const int id = r.existingId ? r.existingId : db_->itemIdByPath(r.path)) {
             ids_ << id;
             ++existing_;
-            continue;
-        }
-        eter::Decoder dec;
-        if (!dec.open(path.toStdString())) {
+        } else if (!r.ok) {
             ++failed_;
-            continue;
-        }
-        Item it;
-        it.categoryId = categoryId_;
-        it.path = path;
-        it.title = QString::fromStdString(dec.title()).trimmed();
-        it.artist = QString::fromStdString(dec.artist()).trimmed();
-        if (it.title.isEmpty()) {
-            // Címke nélkül a fájlnévből: „Előadó - Cím"
-            const QString base = QFileInfo(path).completeBaseName();
-            const int dash = base.indexOf(QStringLiteral(" - "));
-            if (dash > 0 && it.artist.isEmpty()) {
-                it.artist = base.left(dash).trimmed();
-                it.title = base.mid(dash + 3).trimmed();
-            } else {
-                it.title = base;
-            }
-        }
-        it.durationMs = dec.durationFrames() * 1000 / eter::kRate;
-        it.musicKey = mkey::parse(QString::fromStdString(dec.keyTag()));
-        it.bpm = mkey::parseBpm(QString::fromStdString(dec.bpmTag()));
-        if (const int id = db_->addItem(it)) {
-            ids_ << id;
+        } else if (const int nid = db_->addItem(r.item)) {
+            ids_ << nid;
             ++added_;
         } else {
             ++failed_;
         }
     }
+    if (i < got.size()) {
+        std::lock_guard<std::mutex> lock(read_->mutex);
+        read_->ready = got.mid(i) + read_->ready;
+    }
     progress_->setValue(index_);
-    summary_->setText(TR("Importálás: %1 / %2").arg(index_).arg(files_.size()));
-    if (index_ >= files_.size()) {
-        timer_->stop();
-        running_ = false;
-        db_->endBatch();
-        db_->notifyItemsChanged();
-        emit db_->categoriesChanged();
-        emit imported(ids_, added_, existing_, failed_);
+    summary_->setText(TR("Importálás: %1 / %2").arg(i18n::locale().toString(index_), i18n::locale().toString(int(files_.size()))));
+    bool empty;
+    {
+        std::lock_guard<std::mutex> lock(read_->mutex);
+        empty = read_->ready.isEmpty();
+    }
+    if (read_->done && empty && running_) {
+        finish();
         accept();
     }
+}
+
+void ImportDialog::finish()
+{
+    if (!running_) return;
+    timer_->stop();
+    running_ = false;
+    db_->endBatch();
+    db_->notifyItemsChanged();
+    emit db_->categoriesChanged();
+    emit imported(ids_, added_, existing_, failed_);
 }
 
 // ----------------------------------------------------------- kategóriák

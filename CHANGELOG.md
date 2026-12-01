@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.41.2
+- **Importing a big folder no longer freezes Éter** (reported by a user: 96 000 files on a network drive took 7 minutes
+  to count, and meanwhile Windows showed Éter as *not responding* and the music stopped): looking for the audio files
+  and reading their tags now run in the background. The import window opens at once and shows how many files it has
+  found and checked so far; the category can be chosen meanwhile, and the import can be cancelled at any time. Only
+  writing the items into the database stays on the main thread, in short slices, so playback and the rest of the
+  program keep running.
+
 ## 0.41.1
 - **The other tabs can use the whole window** (requested by a user; *Settings → Appearance → Hide the player panels on
   the other tabs too*): by default the player, the player strip, the on-air control, the clock and the mixer stay in

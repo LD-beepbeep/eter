@@ -128,10 +128,13 @@ private:
     bool logMode() const;
 };
 
+// Importálás a hangtárba. A fájlok keresése és a címkék olvasása háttérszálon megy (hálózati meghajtón egy nagy mappa
+// átnézése percekig is tarthat): közben a program, az adás és ez az ablak is kezelhető. Az adatbázisba a fő szál ír.
 class ImportDialog : public QDialog {
     Q_OBJECT
 public:
     ImportDialog(Database *db, const QStringList &paths, QWidget *parent);
+    ~ImportDialog() override;
 
 signals:
     void imported(const QVector<int> &itemIds, int added, int existing, int failed);
@@ -142,6 +145,14 @@ private:
     void reloadCategories(int selectId = 0);
     void start();
     void step();
+    void scanDone(int gen, const QStringList &files, bool cancelled);
+    void finish();
+
+    std::shared_ptr<struct ImportScanJob> scan_;     // a futó keresés (háttérszál)
+    std::shared_ptr<struct ImportReadJob> read_;     // a futó címkeolvasás (háttérszál)
+    int scanGen_ = 0;
+    bool scanning_ = false;
+    QTimer *scanTimer_ = nullptr;
 
     Database *db_;
     QStringList paths_, files_;

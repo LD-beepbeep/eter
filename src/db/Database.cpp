@@ -577,6 +577,16 @@ int Database::itemIdByPath(const QString &path)
     return run(q) && q.next() ? q.value(0).toInt() : 0;
 }
 
+QHash<QString, int> Database::itemPathIds()
+{
+    QHash<QString, int> out;
+    QSqlQuery q;
+    q.setForwardOnly(true);
+    if (!q.exec("SELECT id, file_path FROM items")) return out;
+    while (q.next()) out.insert(q.value(1).toString(), q.value(0).toInt());
+    return out;
+}
+
 int Database::addItem(const Item &item, QString *err)
 {
     const QFileInfo fi(item.path);

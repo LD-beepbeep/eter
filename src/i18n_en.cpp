@@ -4719,5 +4719,9 @@ const I18nPair kEnglish[] = {
      "Hide the player panels on the other tabs too"},
     {"Alapból a többi fülön (Ütemező, Mix editor, Playlist szerkesztő, Keverés, Stream, Időzített események) a lejátszó, a lejátszósáv, az adásvezérlés, az óra és a keverő a helyén marad, hogy szerkesztés közben is látszódjon az adás. Bekapcsolva ezek is félrelépnek, és az oldal kitölti az ablakot; az Adás fülre visszatérve minden visszajön. A külön ablakba kiemelt panelek maradnak.",
      "By default, on the other tabs (Scheduler, Mix editor, Playlist editor, Mixdown, Stream, Timed events) the player, the player strip, the on-air control, the clock and the mixer stay in place, so the broadcast stays in view while you edit. Turned on, these step aside too and the page fills the window; everything comes back when you return to the On air tab. Panels popped out into their own windows stay."},
+    {"Hangfájlok keresése…",
+     "Looking for audio files…"},
+    {"Hangfájlok keresése… %1 találat (%2 fájl átnézve)",
+     "Looking for audio files… %1 found (%2 files checked)"},
 };
-const int kEnglishCount = 2358;
+const int kEnglishCount = 2360;

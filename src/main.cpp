@@ -2428,6 +2428,58 @@ int main(int argc, char **argv)
             QApplication::exit(0);
         });
     }
+    if (qEnvironmentVariableIsSet("ETER_IMPORT_TEST")) {
+        // Fejlesztéshez: nagy mappa importálása közben a fő szál nem akadhat meg. ETER_IMPORT_TEST = a mappa; 20 ms-onként
+        // méri a fő szál legnagyobb kiesését, és kiírja az importálás menetét.
+        auto *gap = new QElapsedTimer;
+        gap->start();
+        auto *worst = new qint64(0);
+        auto *beat = new QTimer(&window);
+        QObject::connect(beat, &QTimer::timeout, &window, [gap, worst] {
+            *worst = std::max(*worst, gap->restart());
+        });
+        beat->start(20);
+        QTimer::singleShot(1500, &window, [&window, &db, worst] {
+            const int cat = db.addCategory(QStringLiteral("Import"), "music", "#5cb0ff");
+            auto *lib = window.findChild<LibraryPanel *>();
+            *worst = 0;
+            lib->importPaths({qEnvironmentVariable("ETER_IMPORT_TEST")});
+            auto *dlg = window.findChild<ImportDialog *>();
+            auto *t0 = new QElapsedTimer;
+            t0->start();
+            auto *poll = new QTimer(&window);
+            auto *started = new bool(false);
+            QObject::connect(poll, &QTimer::timeout, &window, [&window, &db, dlg, poll, t0, worst, started, cat] {
+                QPointer<ImportDialog> d = window.findChild<ImportDialog *>();
+                auto *summary = d ? d->findChild<QLabel *>() : nullptr;
+                std::printf("%6.1f s · fő szál legnagyobb kiesése %lld ms · %s\n", t0->elapsed() / 1000.0, (long long)*worst,
+                            summary ? qPrintable(summary->text()) : "kész");
+                std::fflush(stdout);
+                *worst = 0;
+                if (d && !*started) {
+                    auto *combo = d->findChild<QComboBox *>();
+                    QPushButton *go = nullptr;
+                    for (QPushButton *b : d->findChildren<QPushButton *>())
+                        if (b->text() == TR("Importálás")) go = b;
+                    if (combo && go) {
+                        combo->setCurrentIndex(combo->findData(cat));
+                        if (go->isEnabled()) {
+                            go->click();
+                            *started = true;
+                        }
+                    }
+                }
+                if (!d && *started) {
+                    std::printf("hangtár: %d elem\n", int(db.items().size()));
+                    std::fflush(stdout);
+                    poll->stop();
+                    QApplication::exit(0);
+                }
+            });
+            poll->start(500);
+            Q_UNUSED(dlg);
+        });
+    }
     if (qEnvironmentVariableIsSet("ETER_PAGESIZE_TEST")) {
         // Fejlesztéshez: a lejátszó panel magassága az Ütemező fülre és vissza váltás után sem változik (a váltások között
         // az eseményhurok fut, mint kattintásnál).
