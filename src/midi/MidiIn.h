@@ -30,7 +30,7 @@ struct Message {
 // A nyers bájtfolyam üzenetekre bontása (futó státusszal; a valós idejű és a SysEx bájtok kimaradnak).
 class Parser {
 public:
-    template <typename F> void feed(const uint8_t *data, size_t n, F &&emit)
+    template <typename F> void feed(const uint8_t *data, size_t n, F &&sink)   // (nem „emit”: az a Qt makrója)
     {
         for (size_t i = 0; i < n; ++i) {
             const uint8_t b = data[i];
@@ -51,7 +51,7 @@ public:
             buf_[have_++] = b;
             const int need = (status_ & 0xF0) == 0xC0 || (status_ & 0xF0) == 0xD0 ? 1 : 2;
             if (have_ >= need) {
-                emit(Message{status_, buf_[0], need == 2 ? buf_[1] : uint8_t(0)});
+                sink(Message{status_, buf_[0], need == 2 ? buf_[1] : uint8_t(0)});
                 have_ = 0;                              // futó státusz: a következő adatbájtok ugyanehhez
             }
         }

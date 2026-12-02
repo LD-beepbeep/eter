@@ -6,7 +6,10 @@
   (`scripts/build_macos.sh`, Homebrew Qt, the same static FFmpeg) and attaches it to the release. The app is not
   signed with an Apple developer certificate (only ad-hoc signed), so the first start needs right-click → Open; the
   disk image's *Read me* explains it. On macOS the log goes to `~/Library/Logs/Eter` (never into the app bundle),
-  library analysis runs with background priority, and MIDI control is not available yet.
+  library analysis runs with background priority, and MIDI control is not available yet. The GitHub build uses the
+  official Qt 6.10 (older Qt versions link the AGL framework that the macOS 26 SDK no longer has).
+- MIDI parser: the callback parameter is no longer called `emit` (Qt's macro of the same name could silently drop the
+  call where Qt headers come first).
 
 ## 0.42.0
 - **Update checker** (*Settings → General and audio → Updates*): about 30 seconds after start-up, and then once a day,
