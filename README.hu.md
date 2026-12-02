@@ -1,6 +1,6 @@
 # Éter
 
-Rádiós adáslebonyolító Linuxra és Windowsra: három lejátszó (A, B, C) automatikus vagy kézzel beállított keveréssel,
+Rádiós adáslebonyolító Linuxra, Windowsra és macOS-re: három lejátszó (A, B, C) automatikus vagy kézzel beállított keveréssel,
 cartwall, hangtár, ütemező, mix editor, távoli playlist-szerkesztés, adásrögzítés, „most szól” kiírás Icecasthoz és
 tartalék playout egyetlen asztali alkalmazásban.
 
@@ -234,6 +234,16 @@ adatbázisban vannak (`HKEY_CURRENT_USER\Software\Eter`).
 
 A windowsos változat jóval kevesebb tesztelést kapott, mint a linuxos.
 
+### macOS (Apple Silicon)
+
+Töltsd le az `Eter-…-macos-arm64.dmg` fájlt a Releases oldalról, nyisd meg, és húzd az `Eter.app`-ot az Alkalmazások
+mappába (macOS 14 vagy újabb, M1/M2/M3/M4 processzoros Mac). A program nincs Apple fejlesztői tanúsítvánnyal
+aláírva, ezért az első indításkor a macOS nem engedi megnyitni: jobb klikk az `Eter.app`-on → Megnyitás → Megnyitás
+(vagy Rendszerbeállítások → Adatvédelem és biztonság → Megnyitás mégis); a lemezkép `Olvass el` fájlja részletesen
+leírja. A távoli szerkesztő: Fájl → Távoli szerkesztő, vagy `/Applications/Eter.app/Contents/MacOS/eter --editor`. A
+hangtár helye `~/Library/Application Support/eter/library.sqlite`, a napló `~/Library/Logs/Eter`. A MIDI vezérlés
+macOS-en egyelőre nem érhető el. A macOS-es változat új, és ez kapta a legkevesebb tesztelést.
+
 ### Mindkettő
 
 A hangfájlokat a program nem másolja és nem módosítja, a hangtár csak hivatkozik rájuk. A korábbi verziók
@@ -279,10 +289,18 @@ mappáját, majd Terminal → Run Task…, és futtasd sorban az „Éter: 1 …
 kettőt csak egyszer kell). Utána a Ctrl+Shift+B újraépíti a csomagot. A projekt olyan útvonalon
 legyen, amelyben nincs szóköz és ékezetes betű, például `C:\eter`.
 
+### macOS (Apple Silicon)
+
+[Homebrew](https://brew.sh/)-val:
+
+    brew install cmake ninja qt lame libvorbis libogg mpg123
+    sh scripts/build_ffmpeg.sh
+    sh scripts/build_macos.sh    # eredmény: build/Eter-<verzió>-macos-arm64.dmg
+
 ### Kiadások
 
 Ha egy `v0.29.3` formájú címkét (tag) töltesz fel, a `.github/workflows/build.yml` munkafolyamat
-megépíti az AppImage-et és a windowsos zipet, és egy kiadáshoz (release) csatolja őket.
+megépíti az AppImage-et, a windowsos zipet és a macOS-es lemezképet, és egy kiadáshoz (release) csatolja őket.
 
 ### Weboldal
 

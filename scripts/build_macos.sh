@@ -1,0 +1,52 @@
+#!/bin/sh
+# macOS (Apple Silicon) csomag: Eter.app egy .dmg lemezképben (build/Eter-<verzió>-macos-arm64.dmg).
+#
+# Előfeltételek (Homebrew):  brew install cmake ninja qt lame libvorbis libogg mpg123
+# és a statikus FFmpeg:       sh scripts/build_ffmpeg.sh
+#
+# A csomag nincs Apple fejlesztői tanúsítvánnyal aláírva (csak helyi, „ad-hoc” aláírás), ezért az első indításnál a
+# macOS figyelmeztet: Finderben jobb klikk az Éteren → Megnyitás → Megnyitás (lásd README, macOS).
+set -e
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BUILD="$ROOT/build/mac"
+QT_PREFIX="${QT_PREFIX:-$(brew --prefix qt)}"
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-14.0}"   # macOS 14 (Sonoma) vagy újabb
+VERSION="$(sed -n 's/^project(eter VERSION \([0-9.]*\).*/\1/p' "$ROOT/CMakeLists.txt")"
+mkdir -p "$BUILD"
+
+# Az ikon (.icns) a program saját rajzából: a CMake az alkalmazáscsomag Resources mappájába teszi.
+if [ ! -f "$BUILD/eter.icns" ]; then
+    # Először ikon nélkül kell egy futtatható program, ami az ikont kirajzolja.
+    cmake -S "$ROOT" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX" \
+          -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
+    cmake --build "$BUILD"
+    ICONSET="$BUILD/eter.iconset"
+    rm -rf "$ICONSET"
+    mkdir -p "$ICONSET"
+    for s in 16 32 128 256 512; do
+        d=$((s * 2))
+        ETER_ICON_SIZE=$s QT_QPA_PLATFORM=offscreen "$BUILD/eter.app/Contents/MacOS/eter" --write-icon "$ICONSET/icon_${s}x${s}.png"
+        ETER_ICON_SIZE=$d QT_QPA_PLATFORM=offscreen "$BUILD/eter.app/Contents/MacOS/eter" --write-icon "$ICONSET/icon_${s}x${s}@2x.png"
+    done
+    iconutil -c icns "$ICONSET" -o "$BUILD/eter.icns"
+fi
+
+cmake -S "$ROOT" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX" -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
+cmake --build "$BUILD"
+
+# A csomag: Eter.app a Qt könyvtáraival és bővítményeivel (macdeployqt), helyi aláírással.
+STAGE="$BUILD/dmg"
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
+cp -R "$BUILD/eter.app" "$STAGE/Eter.app"
+"$QT_PREFIX/bin/macdeployqt" "$STAGE/Eter.app" -always-overwrite
+# Apple Siliconon minden programnak aláírtnak kell lennie: tanúsítvány nélkül „ad-hoc” aláírás (-s -).
+codesign --force --deep --sign - "$STAGE/Eter.app"
+codesign --verify --deep --strict "$STAGE/Eter.app"
+ln -s /Applications "$STAGE/Applications"
+cp "$ROOT/packaging/macos-README.txt" "$STAGE/Olvass el - Read me.txt"
+
+DMG="$ROOT/build/Eter-$VERSION-macos-arm64.dmg"
+rm -f "$DMG"
+hdiutil create -volname "Éter $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+echo "Kész: $DMG"

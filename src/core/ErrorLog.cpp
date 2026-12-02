@@ -76,7 +76,13 @@ QString resolveDir()
     QString dir;
     const QString appImage = qEnvironmentVariable("APPIMAGE");
     if (!appImage.isEmpty()) dir = QFileInfo(appImage).absolutePath() + QStringLiteral("/eter-logs");
+#ifdef Q_OS_MACOS
+    // macOS: a program csomagjába (Éter.app) írni nem szabad (megsérülne az aláírása): ~/Library/Logs/Eter.
+    else dir = QDir::homePath() + QStringLiteral("/Library/Logs/Eter");
+    QDir().mkpath(dir);
+#else
     else dir = QCoreApplication::applicationDirPath() + QStringLiteral("/logs");
+#endif
     if (writable(dir)) return QDir(dir).absolutePath();
     // A program mappája nem írható (pl. Program Files): a felhasználó saját adatmappája.
     QString fallback = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);

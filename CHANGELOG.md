@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.42.1
+- **macOS version (Apple Silicon)**: Éter now also runs on M1/M2/M3/M4 Macs (macOS 14 or newer), the whole program
+  like on Linux and Windows, the remote editor included. The GitHub workflow builds `Eter-<version>-macos-arm64.dmg`
+  (`scripts/build_macos.sh`, Homebrew Qt, the same static FFmpeg) and attaches it to the release. The app is not
+  signed with an Apple developer certificate (only ad-hoc signed), so the first start needs right-click → Open; the
+  disk image's *Read me* explains it. On macOS the log goes to `~/Library/Logs/Eter` (never into the app bundle),
+  library analysis runs with background priority, and MIDI control is not available yet.
+
 ## 0.42.0
 - **Update checker** (*Settings → General and audio → Updates*): about 30 seconds after start-up, and then once a day,
   Éter asks GitHub for the latest release of laczfy001/eter. When it is newer than the running version, a notice

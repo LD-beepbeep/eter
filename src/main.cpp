@@ -479,7 +479,11 @@ int main(int argc, char **argv)
     parser.process(app);
 
     if (parser.isSet(iconOpt))
-        return theme::appIcon().pixmap(256, 256).save(parser.value(iconOpt)) ? 0 : 1;
+    {
+        // ETER_ICON_SIZE: más méret (a macOS .icns-hez 1024 px is kell).
+        const int sz = std::clamp(qEnvironmentVariableIsSet("ETER_ICON_SIZE") ? qEnvironmentVariableIntValue("ETER_ICON_SIZE") : 256, 16, 1024);
+        return theme::appIcon().pixmap(sz, sz).save(parser.value(iconOpt)) ? 0 : 1;
+    }
     if (parser.isSet(bpmOpt)) {
         std::atomic<bool> never{false};
         for (const QString &f : parser.positionalArguments()) {

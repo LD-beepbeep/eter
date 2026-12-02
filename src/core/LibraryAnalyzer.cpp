@@ -19,8 +19,12 @@
 #include <pthread.h>
 #include <sched.h>
 #include <sys/resource.h>
-#include <sys/syscall.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <pthread/qos.h>
+#else
+#include <sys/syscall.h>
+#endif
 #endif
 
 static void lowerThreadPriority()
@@ -42,6 +46,9 @@ static void lowerThreadPriority()
     // Lemezhozzáférés: „idle” osztály (IOPRIO_CLASS_IDLE = 3, IOPRIO_WHO_PROCESS = 1 a szálra).
     syscall(SYS_ioprio_set, 1, static_cast<int>(tid), 3 << 13);
 #endif
+#elif defined(__APPLE__)
+    // macOS: „háttér” szolgáltatási osztály (alacsony processzor- és lemezprioritás).
+    pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND, 0);
 #endif
 #endif
 }

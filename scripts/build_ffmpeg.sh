@@ -16,7 +16,7 @@ rm -rf "$ROOT/third_party/ffmpeg"
   --enable-demuxer=mp3,flac,ogg,wav,aac,mov,matroska,aiff,asf,w64 \
   --enable-decoder=mp3,mp3float,mp2,flac,vorbis,opus,aac,aac_latm,alac,wmav2,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8,pcm_s16be,pcm_s24be \
   --enable-parser=mpegaudio,flac,vorbis,opus,aac,aac_latm
-make -j"$(nproc)"
+make -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
 make install
 # Melyik fordítóval készült: a build_windows.sh ebből látja, ha az MSYS2 frissítése óta újra kell fordítani.
 sh "$ROOT/scripts/toolchain_id.sh" > "$ROOT/third_party/ffmpeg/toolchain.txt"

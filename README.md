@@ -1,6 +1,6 @@
 # Éter
 
-Radio playout and automation for Linux and Windows: three players (A, B, C) with automatic or hand-made mixing,
+Radio playout and automation for Linux, Windows and macOS: three players (A, B, C) with automatic or hand-made mixing,
 a cartwall, a music library, a scheduler, a mix editor, remote playlist editing, a program logger, now playing output
 for Icecast and a backup playout in one desktop application.
 
@@ -232,6 +232,16 @@ stored in `%LOCALAPPDATA%\eter\library.sqlite`, the settings in the registry und
 
 The Windows build has been tested far less than the Linux one.
 
+### macOS (Apple Silicon)
+
+Download `Eter-…-macos-arm64.dmg` from the Releases page, open it and drag `Eter.app` into Applications (macOS 14 or
+newer on an M1/M2/M3/M4 Mac). The app is not signed with an Apple developer certificate, so the first time macOS
+refuses to open it: right-click `Eter.app` → Open → Open (or System Settings → Privacy & Security → Open Anyway); the
+`Read me` file in the disk image has the details. The remote editor: File → Remote editor, or
+`/Applications/Eter.app/Contents/MacOS/eter --editor`. The library is stored in
+`~/Library/Application Support/eter/library.sqlite`, the log in `~/Library/Logs/Eter`. MIDI control is not available
+on macOS yet. The macOS build is new and the least tested of the three.
+
 ### Both
 
 Audio files are never copied or modified; the library only refers to them. Databases from older versions
@@ -277,10 +287,18 @@ Terminal → Run Task… and run the tasks named “Éter: 1 … 4” in order (
 Afterwards Ctrl+Shift+B rebuilds the package. Keep the project in a path without spaces or
 accented letters, for example `C:\eter`.
 
+### macOS (Apple Silicon)
+
+With [Homebrew](https://brew.sh/):
+
+    brew install cmake ninja qt lame libvorbis libogg mpg123
+    sh scripts/build_ffmpeg.sh
+    sh scripts/build_macos.sh    # result: build/Eter-<version>-macos-arm64.dmg
+
 ### Releases
 
 Pushing a tag such as `v0.29.3` makes the GitHub workflow in `.github/workflows/build.yml`
-build the AppImage and the Windows zip and attach them to a release.
+build the AppImage, the Windows zip and the macOS disk image and attach them to a release.
 
 ### Website
 

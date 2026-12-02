@@ -19,8 +19,12 @@
 #else
 #include <execinfo.h>
 #include <fcntl.h>
-#include <sys/syscall.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <pthread.h>
+#else
+#include <sys/syscall.h>
+#endif
 #endif
 
 namespace {
@@ -126,7 +130,15 @@ void report(int sig)
     out("\n");
 #ifndef _WIN32
     out("szál: ");
+#ifdef __APPLE__
+    {
+        uint64_t tid = 0;
+        pthread_threadid_np(nullptr, &tid);
+        outNum((long long)tid);
+    }
+#else
     outNum((long long)syscall(SYS_gettid));
+#endif
     out(sig == SIGABRT ? " (a hibás free() ebben a szálban történt)\n" : "\n");
 #endif
     if (t_activity[0]) {

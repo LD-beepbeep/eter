@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(eter VERSION 0.42.0 LANGUAGES C CXX)
+project(eter VERSION 0.42.1 LANGUAGES C CXX)
 if(WIN32)
     enable_language(RC)
 endif()
@@ -138,12 +138,33 @@ if(WIN32)
     if(MPG123_LIBRARY)
         target_link_libraries(eter PRIVATE "${MPG123_LIBRARY}" shlwapi)
     endif()
+elseif(APPLE)
+    # macOS (Apple Silicon): alkalmazáscsomag (Eter.app); a miniaudio a CoreAudio-t használja.
+    set_target_properties(eter PROPERTIES
+        MACOSX_BUNDLE ON
+        MACOSX_BUNDLE_BUNDLE_NAME "Éter"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.laczfy001.eter"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_ICON_FILE "eter.icns"
+        MACOSX_BUNDLE_COPYRIGHT "Éter – https://github.com/laczfy001/eter")
+    target_link_libraries(eter PRIVATE "-framework CoreFoundation" "-framework CoreAudio" "-framework AudioToolbox")
+    # Az újabb LAME csomagok (Homebrew is) az mpg123-mal dekódolnak: ha van, ez is kell a statikus libmp3lame.a mellé.
+    find_library(MPG123_LIBRARY NAMES libmpg123.a mpg123)
+    if(MPG123_LIBRARY)
+        target_link_libraries(eter PRIVATE "${MPG123_LIBRARY}")
+    endif()
+    if(EXISTS "${CMAKE_BINARY_DIR}/eter.icns")
+        target_sources(eter PRIVATE "${CMAKE_BINARY_DIR}/eter.icns")
+        set_source_files_properties("${CMAKE_BINARY_DIR}/eter.icns" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    endif()
+    target_link_options(eter PRIVATE -rdynamic)
 else()
     # -rdynamic: összeomláskor a hívási láncban a függvények neve is látszik (core/CrashReport).
     target_link_options(eter PRIVATE -Wl,-Bsymbolic -rdynamic)
 endif()
 
-install(TARGETS eter RUNTIME DESTINATION bin)
-if(UNIX)
+install(TARGETS eter RUNTIME DESTINATION bin BUNDLE DESTINATION .)
+if(UNIX AND NOT APPLE)
     install(FILES packaging/eter.desktop DESTINATION share/applications)
 endif()
