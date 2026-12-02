@@ -2,6 +2,7 @@
 # macOS (Apple Silicon) csomag: Eter.app egy .dmg lemezképben (build/Eter-<verzió>-macos-arm64.dmg).
 #
 # Előfeltételek (Homebrew):  brew install cmake ninja qt lame libvorbis libogg mpg123
+# (a GitHub Actions a hivatalos Qt-t használja, lásd .github/workflows/build.yml)
 # és a statikus FFmpeg:       sh scripts/build_ffmpeg.sh
 #
 # A csomag nincs Apple fejlesztői tanúsítvánnyal aláírva (csak helyi, „ad-hoc” aláírás), ezért az első indításnál a
@@ -9,7 +10,8 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/build/mac"
-QT_PREFIX="${QT_PREFIX:-$(brew --prefix qt)}"
+# A Qt helye: QT_PREFIX, vagy a GitHub Actions Qt-telepítőjéé (QT_ROOT_DIR), vagy a Homebrew-é.
+QT_PREFIX="${QT_PREFIX:-${QT_ROOT_DIR:-$(brew --prefix qt)}}"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-14.0}"   # macOS 14 (Sonoma) vagy újabb
 VERSION="$(sed -n 's/^project(eter VERSION \([0-9.]*\).*/\1/p' "$ROOT/CMakeLists.txt")"
 mkdir -p "$BUILD"

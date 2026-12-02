@@ -139,14 +139,24 @@ jobs:
           generate_release_notes: true
 
   macos:
-    runs-on: macos-14            # Apple Silicon (arm64)
+    runs-on: macos-latest        # Apple Silicon (arm64); a GitHub a régebbi macOS gépeket idővel kivezeti
     env:
       MACOSX_DEPLOYMENT_TARGET: '14.0'
     steps:
       - uses: actions/checkout@v4
 
       - name: Install dependencies
-        run: brew install cmake ninja qt lame libvorbis libogg mpg123
+        run: brew install cmake ninja lame libvorbis libogg mpg123
+
+      # A hivatalos Qt (nem a Homebrew-é): az régebbi macOS-en is fut, nem csak azon, amin a GitHub éppen fordít.
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: mac
+          target: desktop
+          arch: clang_64
+          cache: true
 
       - name: Cache FFmpeg
         id: ffmpeg
