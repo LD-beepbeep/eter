@@ -28,6 +28,8 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QKeyEvent>
+#include <QSettings>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -482,12 +484,18 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
     auto *transport = new QHBoxLayout;
     play_ = new QPushButton(TR("▶  Előhallgatás"));
     play_->setMinimumWidth(140);
-    play_->setToolTip(TR("Lejátszás az előhallgatás kimenetén; a hullámformára kattintva onnan szól"));
+    play_->setToolTip(TR("Lejátszás az előhallgatás kimenetén a hullámformán kijelölt ponttól (vagy a cue in-től) · Szóköz"));
     pos_ = new QLabel;
     QFont mono("IBM Plex Mono");
     mono.setPixelSize(13);
     pos_->setFont(mono);
-    auto *hint = new QLabel(TR("A jelölők a címkéjüknél vagy a vonaluknál fogva húzhatók · kattintás a hullámformán: lejátszás onnan"));
+    // Kattintás a hullámformán: alapból csak kijelöli a pontot (a lejátszás a gombbal vagy Szóközzel indul onnan).
+    clickPlays_ = new QCheckBox(TR("Kattintásra lejátszik"));
+    clickPlays_->setToolTip(TR("Bekapcsolva a hullámformára kattintás rögtön onnan játssza le az elemet; kikapcsolva csak "
+                               "kijelöli a pontot (lejátszás közben odaugrik)."));
+    clickPlays_->setChecked(QSettings().value("editor/clickPlays", false).toBool());
+    connect(clickPlays_, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("editor/clickPlays", on); });
+    auto *hint = new QLabel(TR("A jelölők a címkéjüknél vagy a vonaluknál fogva húzhatók · kattintás a hullámformán: a pont kijelölése · Szóköz: lejátszás"));
     hint->setObjectName("small");
     envBtn_ = new QPushButton(TR("Hangerőgörbe"));
     envBtn_->setCheckable(true);
@@ -498,6 +506,8 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
     envClear_->setToolTip(TR("Végig eredeti hangerő"));
     transport->addWidget(play_);
     transport->addWidget(pos_);
+    transport->addSpacing(12);
+    transport->addWidget(clickPlays_);
     transport->addSpacing(12);
     transport->addWidget(envBtn_);
     transport->addWidget(envClear_);
@@ -561,11 +571,13 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
             markDirty();
         });
         connect(here, &QPushButton::clicked, this, [this, m] {
-            if (!playing_) {
-                status_->setText(TR("Előbb indítsd el az előhallgatást, és ott nyomd meg, ahová a jelölő kerüljön."));
+            if (!playing_ && cursorMs_ < 0) {
+                status_->setText(TR("Előbb indítsd el az előhallgatást (vagy kattints a hullámformára), és ott nyomd meg, ahová "
+                                    "a jelölő kerüljön."));
                 return;
             }
-            spin_[m]->setValue(engine_->source(eter::Engine::Pfl).position() * 1000 / eter::kRate / 100 / 10.0);
+            const qint64 ms = playing_ ? engine_->source(eter::Engine::Pfl).position() * 1000 / eter::kRate : cursorMs_;
+            spin_[m]->setValue(ms / 100 / 10.0);
         });
         connect(listen, &QPushButton::clicked, this, [this, m] {
             qint64 from = markerMs(m);
@@ -661,11 +673,8 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
     });
     connect(cancel, &QPushButton::clicked, this, &ItemEditorDialog::reject);
     connect(save_, &QPushButton::clicked, this, [this] { save(); });
-    connect(play_, &QPushButton::clicked, this, [this] {
-        if (playing_) stopPreview();
-        else playFrom(markerMs(MarkerWave::CueIn));
-    });
-    connect(wave_, &MarkerWave::seekRequested, this, &ItemEditorDialog::playFrom);
+    connect(play_, &QPushButton::clicked, this, &ItemEditorDialog::togglePreview);
+    connect(wave_, &MarkerWave::seekRequested, this, &ItemEditorDialog::seekTo);
     connect(wave_, &MarkerWave::markerMoved, this, [this](int m, qint64 ms) { spin_[m]->setValue(ms / 1000.0); });
 
     timer_ = new QTimer(this);
@@ -726,7 +735,9 @@ void ItemEditorDialog::updateInfo()
         ? i18n::locale().toString(QDateTime::fromSecsSinceEpoch(item_.lastPlayedAt), TR("yyyy. MMM d. HH:mm"))
         : TR("még nem szólt");
     info_->setText(TR("Hossz: %1   ·   Utoljára adásban: %2   ·   Fájl: %3").arg(clock(durMs_), last, item_.path));
-    if (!playing_) pos_->setText(QStringLiteral("  –  / %1").arg(clock(durMs_)));
+    if (!playing_)
+        pos_->setText(cursorMs_ >= 0 ? QStringLiteral("%1 / %2").arg(clock(cursorMs_), clock(durMs_))
+                                     : QStringLiteral("  –  / %1").arg(clock(durMs_)));
 }
 
 void ItemEditorDialog::markDirty()
@@ -742,6 +753,38 @@ void ItemEditorDialog::setTitleText(const QString &title)
 {
     title_->setText(title);
     markDirty();
+}
+
+void ItemEditorDialog::seekTo(qint64 ms)
+{
+    ms = std::clamp<qint64>(ms, 0, std::max<qint64>(0, durMs_));
+    if (clickPlays_ && clickPlays_->isChecked()) {
+        playFrom(ms);
+        return;
+    }
+    cursorMs_ = ms;
+    if (playing_) {
+        engine_->source(eter::Engine::Pfl).seek(ms * eter::kRate / 1000);   // lejátszás közben odaugrik
+        return;
+    }
+    wave_->setPlayhead(ms);
+    pos_->setText(QStringLiteral("%1 / %2").arg(clock(ms), clock(durMs_)));
+}
+
+void ItemEditorDialog::togglePreview()
+{
+    if (playing_) stopPreview();
+    else playFrom(cursorMs_ >= 0 ? cursorMs_ : markerMs(MarkerWave::CueIn));
+}
+
+void ItemEditorDialog::keyPressEvent(QKeyEvent *e)
+{
+    // Szóköz: a szövegmezők és a gombok maguk kezelik (oda nem jut el); egyébként előhallgatás / leállítás.
+    if (e->key() == Qt::Key_Space && e->modifiers() == Qt::NoModifier && !e->isAutoRepeat()) {
+        togglePreview();
+        return;
+    }
+    QDialog::keyPressEvent(e);
 }
 
 void ItemEditorDialog::playFrom(qint64 ms)
@@ -777,7 +820,7 @@ void ItemEditorDialog::releasePreview()
     playing_ = false;
     timer_->stop();
     play_->setText(TR("▶  Előhallgatás"));
-    wave_->setPlayhead(-1);
+    wave_->setPlayhead(cursorMs_);               // a kijelölt pont látszik tovább (−1: semmi)
     updateInfo();
 }
 

@@ -96,8 +96,13 @@ signals:
 protected:
     void closeEvent(QCloseEvent *) override;
     void reject() override;
+    void keyPressEvent(QKeyEvent *) override;     // Szóköz: előhallgatás a kurzortól / leállítás
 
 private:
+    void seekTo(qint64 ms);                       // kattintás a hullámformán
+    void togglePreview();
+    qint64 cursorMs_ = -1;                        // a hullámformán kijelölt pont (ahonnan a lejátszás indul)
+    class QCheckBox *clickPlays_ = nullptr;
     void stopPreview();
     void tick();
     void markDirty();

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(eter VERSION 0.41.2 LANGUAGES C CXX)
+project(eter VERSION 0.42.0 LANGUAGES C CXX)
 if(WIN32)
     enable_language(RC)
 endif()
@@ -71,6 +71,7 @@ add_executable(eter
     src/net/Remote.cpp
     src/net/WebSync.cpp
     src/net/Webhooks.cpp
+    src/net/UpdateCheck.cpp
     src/net/ArtistInfo.cpp
     src/net/StreamFetcher.cpp
     src/ui/RemoteEditor.cpp
@@ -86,6 +87,7 @@ add_executable(eter
     src/ui/MainWindowFiles.cpp
     src/ui/MainWindowTiming.cpp
     src/ui/MainWindowMic.cpp
+    src/ui/MainWindowUpdateCheck.cpp
     src/ui/MainWindowRequests.cpp
     src/ui/MainWindowUpload.cpp
     src/ui/MainWindowBackup.cpp

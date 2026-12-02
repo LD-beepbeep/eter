@@ -1,6 +1,8 @@
 #include "i18n.h"
 #include "Widgets.h"
 #include "SettingsDialog.h"
+#include "net/UpdateCheck.h"
+#include <QPointer>
 #include <QSignalBlocker>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -224,6 +226,80 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
         connect(giveUp, &QSpinBox::valueChanged, this, [](int s) {
             QtStreamInput::setGiveUpMs(s * 1000);
             QSettings().setValue("stream/giveUpS", s);
+        });
+    }
+
+    {
+        // Frissítések: új verzió keresése a GitHubon (gépenként).
+        auto *cap = new QLabel(TR("FRISSÍTÉSEK"));
+        cap->setObjectName("caption");
+        root->addWidget(cap);
+        auto *upd = new QCheckBox(TR("Új verzió keresése a GitHubon (indításkor és naponta egyszer)"));
+        upd->setObjectName("updateEnabled");
+        upd->setChecked(UpdateCheck::enabled());
+        root->addWidget(upd);
+        auto *pre = new QCheckBox(TR("az előzetes (teszt) kiadásokról is szóljon"));
+        pre->setChecked(UpdateCheck::includePrereleases());
+        auto *preRow = new QHBoxLayout;
+        preRow->setContentsMargins(26, 0, 0, 0);
+        preRow->addWidget(pre);
+        preRow->addStretch(1);
+        root->addLayout(preRow);
+        auto *nowRow = new QHBoxLayout;
+        nowRow->setContentsMargins(26, 0, 0, 0);
+        auto *checkNow = new QPushButton(TR("Keresés most"));
+        auto *result = new QLabel;
+        result->setObjectName("small");
+        if (const QDateTime last = UpdateCheck::lastCheck(); last.isValid())
+            result->setText(TR("utoljára ellenőrizve: %1").arg(i18n::locale().toString(last, QLocale::ShortFormat)));
+        nowRow->addWidget(checkNow);
+        nowRow->addWidget(result, 1);
+        root->addLayout(nowRow);
+        auto *skipped = new QLabel;
+        skipped->setObjectName("small");
+        skipped->setWordWrap(true);
+        skipped->setTextInteractionFlags(Qt::TextBrowserInteraction);
+        auto showSkipped = [skipped] {
+            const QString v = UpdateCheck::skippedVersion();
+            skipped->setText(TR("Csak a kiadás adatait kérdezi le a GitHubtól (github.com/laczfy001/eter), mást nem küld. Nem tölt "
+                                "le és nem telepít magától: új verziónál az állapotsorban jelez, és a letöltés a böngészőben nyílik "
+                                "meg.")
+                             + (v.isEmpty() ? QString() : QStringLiteral(" ") + TR("Elrejtett verzió: %1 (<a href='#'>újra mutasd</a>)").arg(v)));
+        };
+        showSkipped();
+        auto *skipWrap = new QHBoxLayout;
+        skipWrap->setContentsMargins(26, 0, 0, 0);
+        skipWrap->addWidget(skipped);
+        root->addLayout(skipWrap);
+        connect(skipped, &QLabel::linkActivated, this, [this, showSkipped] {
+            UpdateCheck::setSkippedVersion(QString());
+            showSkipped();
+            if (main_->updateCheck()) main_->updateCheck()->checkNow(false);
+        });
+        connect(upd, &QCheckBox::toggled, this, [pre](bool on) {
+            UpdateCheck::setEnabled(on);
+            pre->setEnabled(on);
+        });
+        pre->setEnabled(upd->isChecked());
+        connect(pre, &QCheckBox::toggled, this, [](bool on) { UpdateCheck::setIncludePrereleases(on); });
+        connect(checkNow, &QPushButton::clicked, this, [this, result, checkNow] {
+            UpdateCheck *uc = main_->updateCheck();
+            if (!uc) return;
+            result->setText(TR("keresés…"));
+            result->setStyleSheet(QString());
+            checkNow->setEnabled(false);
+            QPointer<QLabel> res(result);
+            QPointer<QPushButton> btn(checkNow);
+            auto *conn = new QMetaObject::Connection;
+            *conn = connect(uc, &UpdateCheck::checked, this, [res, btn, conn](bool ok, const QString &msg) {
+                QObject::disconnect(*conn);
+                delete conn;
+                if (btn) btn->setEnabled(true);
+                if (!res) return;
+                res->setText(msg);
+                res->setStyleSheet(ok ? QStringLiteral("color: #3fb950;") : QStringLiteral("color: #ff8a84;"));
+            });
+            uc->checkNow(true);
         });
     }
 
@@ -837,6 +913,33 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
                  "látszódjon az adás. Bekapcsolva ezek is félrelépnek, és az oldal kitölti az ablakot; az Adás fülre "
                  "visszatérve minden visszajön. A külön ablakba kiemelt panelek maradnak."));
         connect(hidePlayers, &QCheckBox::toggled, this, [this](bool on) { main_->setHidePlayersOnPages(on); });
+
+        // A playlist dupla kattintása és a szám végi visszaszámláló.
+        auto *pf = new QFormLayout;
+        pf->setHorizontalSpacing(14);
+        auto *dbl = new QComboBox;
+        dbl->setObjectName("playlistDoubleClick");
+        dbl->addItem(TR("betöltés egy szabad lejátszóba"), "load");
+        dbl->addItem(TR("jelölés következőnek"), "next");
+        dbl->addItem(TR("az elem szerkesztése"), "edit");
+        dbl->addItem(TR("előhallgatás"), "preview");
+        dbl->addItem(TR("átmenet a következővel (lenyitás)"), "transition");
+        dbl->addItem(TR("semmi"), "none");
+        dbl->setCurrentIndex(std::max(0, dbl->findData(MainWindow::playlistDoubleClickAction())));
+        connect(dbl, &QComboBox::activated, this, [dbl] {
+            QSettings().setValue(QStringLiteral("playlist/doubleClick"), dbl->currentData().toString());
+        });
+        pf->addRow(TR("Dupla kattintás a playlistben"), dbl);
+        auto *cd = new QComboBox;
+        cd->setObjectName("countdownSec");
+        cd->addItem(TR("ki"), 0);
+        for (int s : {5, 10, 15, 20, 30}) cd->addItem(TR("az utolsó %1 mp-ben").arg(s), s);
+        cd->setCurrentIndex(std::max(0, cd->findData(MainWindow::countdownSetting())));
+        connect(cd, &QComboBox::activated, this, [this, cd] { main_->setCountdownSecs(cd->currentData().toInt()); });
+        pf->addRow(TR("Visszaszámlálás a szám végén"), cd);
+        root->addLayout(pf);
+        small(TR("A visszaszámláló a lejátszó alján, piros sávban mutatja, mennyi van hátra az adásban lévő elemből (automata "
+                 "módban a következő indulásáig)."));
 
         cap(TR("A FELÜLET MÉRETE"));
         small(TR("Minden felirat, gomb és ablak ennyivel nagyobb. A program következő indításakor lép életbe."));

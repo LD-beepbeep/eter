@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.42.0
+- **Update checker** (*Settings → General and audio → Updates*): about 30 seconds after start-up, and then once a day,
+  Éter asks GitHub for the latest release of laczfy001/eter. When it is newer than the running version, a notice
+  appears in the status bar (*↓ New version available: 0.42.0*); clicking it shows the release notes and the files to
+  download, with *Download from GitHub* (opens the release page in the browser), *Later* and *Don't remind me about
+  this version*. Nothing is downloaded or installed automatically and nothing pops up during the broadcast. Optional:
+  pre-releases too; *Check now* button; the setting is per computer. Only the release details are requested; a failed
+  check is skipped quietly (one info line in the log).
+- **Item editor: clicking the waveform no longer starts playback** (requested by a user): a click now only selects
+  the point (shown as the playhead); *Preview* or the *Space* key plays from there, and while the preview runs a click
+  jumps there. The *Here* buttons also work with the selected point. The old behaviour is one tick away: *Play on
+  click* (remembered).
+- **Playlist double-click is selectable** (requested by a user; *Settings → Appearance → Double-click in the
+  playlist*): load into a free player (default, as before), mark as next (the row moves right behind the item on air
+  and the standby player reloads), edit the item, preview, open the transition with the next item, or nothing.
+- **The end-of-item countdown can be switched off or lengthened** (requested by a user; *Settings → Appearance →
+  Countdown at the end of the item*): off, or the last 5, 10 (default), 15, 20 or 30 seconds.
+
 ## 0.41.2
 - **Importing a big folder no longer freezes Éter** (reported by a user: 96 000 files on a network drive took 7 minutes
   to count, and meanwhile Windows showed Éter as *not responding* and the music stopped): looking for the audio files

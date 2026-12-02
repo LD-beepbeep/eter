@@ -114,6 +114,11 @@ public:
     void setDockingEnabled(bool on);
     // A többi fülön a lejátszó panelek (lejátszó, sáv, adásvezérlés, óra, keverő) is elrejtődnek (Beállítások → Megjelenés).
     static bool hidePlayersOnPages();
+    static QString playlistDoubleClickAction();   // a playlist dupla kattintása: load, next, edit, preview, transition, none
+    // A szám végi visszaszámláló (a lejátszó alján): ennyi másodperccel a vége előtt jelenik meg; 0 = soha.
+    static int countdownSetting();
+    void setCountdownSecs(int secs);
+    int countdownSecs_ = countdownSetting();
     void setHidePlayersOnPages(bool on);
     bool dockingEnabled() const { return docking_; }
     static bool dockingSetting();
@@ -418,6 +423,7 @@ private:
     int followTargetView() const;          // az adásban lévő (ennek híján a készenlétben álló) elem sora a táblázatban
     bool followTargetVisible() const;
     void followPlaying();
+    void markNext(int rowId);
     void jumpToPlaying();
     // Lenyitható mini mix editor: a sor és a következő elem átmenete.
     int expandedRowId_ = -1;
@@ -606,6 +612,9 @@ public:
     class WebSync *webSync() const { return web_; }
     // Webhookok (Beállítások → Webhookok) és a Mikrofon (ON AIR) gomb. MainWindowMic.cpp
     class Webhooks *webhooks() const { return webhooks_; }
+    // Frissítés-kezelő (MainWindowUpdateCheck.cpp)
+    class UpdateCheck *updateCheck() const { return update_; }
+    void showUpdateDialog();
     bool micOn() const { return micOn_; }
     void setMic(bool on, const QString &reason = QString());
     void toggleMic() { setMic(!micOn_); }
@@ -618,6 +627,9 @@ public:
     // fejlesztéshez: a weboldalról érkezett kérések feldolgozása hálózat nélkül
     void injectRequestsForTest(const QVector<std::pair<int, int>> &remoteAndItem);
 private:
+    void setupUpdates();
+    class UpdateCheck *update_ = nullptr;
+    QToolButton *updateBtn_ = nullptr;
     void setupMic();
     void updateMicView();
     void fireTrackHooks();

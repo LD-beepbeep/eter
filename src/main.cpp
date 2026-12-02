@@ -12,6 +12,7 @@
 #include "ui/MixEditorPage.h"
 #include "ui/SchedulerPage.h"
 #include "ui/SettingsDialog.h"
+#include "net/UpdateCheck.h"
 #include <QListWidget>
 #include "net/Webhooks.h"
 #include "ui/InfoWindow.h"
@@ -2478,6 +2479,53 @@ int main(int argc, char **argv)
             });
             poll->start(500);
             Q_UNUSED(dlg);
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_DBL_TEST")) {
+        // Fejlesztéshez: a playlist dupla kattintása „jelölés következőnek” beállítással (az ETER_TRANS_TEST playlistjével).
+        QTimer::singleShot(5000, &window, [&window] {
+            QSettings().setValue("playlist/doubleClick", "next");
+            std::printf("előtte:\n%s\n", qPrintable(window.rowSummaryForTest().mid(0, 12).join("\n")));
+            PlaylistTable *table = nullptr;
+            for (PlaylistTable *t : window.findChildren<PlaylistTable *>())
+                if (!table || t->rowCount() > table->rowCount()) table = t;
+            // a hatodik látható elemsor
+            int hit = -1, n = 0;
+            for (int v = 0; v < table->rowCount() && hit < 0; ++v)
+                if (table->rowHeight(v) > 30 && ++n == 6) hit = v;
+            std::printf("dupla kattintás a %d. sorra (%d sor)\n", hit, table->rowCount());
+            for (int v = 0; v < std::min(8, table->rowCount()); ++v) std::printf("  sor %d: %d px\n", v, table->rowHeight(v));
+            emit table->cellDoubleClicked(hit, 0);
+            QApplication::processEvents();
+            std::printf("utána:\n%s\n", qPrintable(window.rowSummaryForTest().mid(0, 12).join("\n")));
+            QSettings().setValue("playlist/doubleClick", "load");
+            std::fflush(stdout);
+            QApplication::exit(0);
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_UPDATE_SHOT")) {
+        // Fejlesztéshez: a frissítés jelzése és ablaka (ETER_UPDATE_URL: helyi tesztszerver, ETER_UPDATE_DELAY_MS).
+        QTimer::singleShot(4000, &window, [&window] {
+            const QString dir = qEnvironmentVariable("ETER_UPDATE_SHOT");
+            UpdateCheck *uc = window.updateCheck();
+            std::printf("frissítés: %s %s\n", uc && uc->hasUpdate() ? "van" : "nincs", uc ? qPrintable(uc->latest().version) : "");
+            window.grab().save(dir + "/update-statusbar.png");
+            window.showUpdateDialog();
+            QApplication::processEvents();
+            if (auto *d = window.findChild<QDialog *>("updateDialog")) d->grab().save(dir + "/update-dialog.png");
+            auto *dlg = new SettingsDialog(&window);
+            dlg->resize(1000, 900);
+            dlg->show();
+            QApplication::processEvents();
+            if (auto *box = dlg->findChild<QCheckBox *>("updateEnabled")) {
+                // a lap aljáig görgetve
+                for (QScrollArea *sa : dlg->findChildren<QScrollArea *>())
+                    if (sa->isVisible()) sa->ensureWidgetVisible(box);
+            }
+            QApplication::processEvents();
+            dlg->grab().save(dir + "/update-settings.png");
+            std::fflush(stdout);
+            QApplication::exit(0);
         });
     }
     if (qEnvironmentVariableIsSet("ETER_PAGESIZE_TEST")) {

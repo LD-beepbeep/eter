@@ -179,6 +179,7 @@ MainWindow::MainWindow(Database *db, const QString &backendOverride, QWidget *pa
     setAutoMix(autoMix_);
     setupMidi();
     setupMic();
+    setupUpdates();
     // A „program indulásakor” bekapcsolt stream enkóderek – kicsit később, hogy a hang már menjen.
     updateStreamBadge();
     QTimer::singleShot(1500, this, [this] { streams_->autoStart(); });
@@ -1085,6 +1086,30 @@ QWidget *MainWindow::buildPlaylistPanel()
         const QPoint pos = table_->viewport()->mapFromGlobal(QCursor::pos());
         if (pos.x() >= table_->viewport()->width() - 34) return;           // a nyílra kattintás nem betöltés
         const int r = view_[v].row;
+        // A dupla kattintás választható (Beállítások → Megjelenés): betöltés, következőnek, szerkesztő, előhallgatás,
+        // átmenet, semmi.
+        const QString action = playlistDoubleClickAction();
+        if (action == QLatin1String("none")) return;
+        if (action == QLatin1String("edit")) {
+            openItemEditor(rows_[r].item.id);
+            return;
+        }
+        if (action == QLatin1String("preview")) {
+            if (pflActive_) stopPfl();
+            table_->setCurrentCell(v, 0);
+            lastSelectionInLibrary_ = false;
+            togglePfl();
+            return;
+        }
+        if (action == QLatin1String("transition")) {
+            if (nextPlayableAfter(r) >= 0) toggleMini(rows_[r].id);
+            else say(TR("Ez után nincs következő elem, így nincs átmenet."));
+            return;
+        }
+        if (action == QLatin1String("next")) {
+            markNext(rows_[r].id);
+            return;
+        }
         int target = -1;
         for (int i = 0; i < kPlayers; ++i)
             if (!players_[i]->isLoaded()) { target = i; break; }
@@ -3485,6 +3510,30 @@ void MainWindow::moveBlock(int first, int count, int to)
 }
 
 // Az első hely, ahová még beszúrható vagy áthúzható elem: a már lejátszott és a szóló sorok után.
+QString MainWindow::playlistDoubleClickAction()
+{
+    return QSettings().value(QStringLiteral("playlist/doubleClick"), QStringLiteral("load")).toString();
+}
+
+// A sor a következő lesz: közvetlenül az adásban lévő (vagy már lement) elemek mögé kerül.
+void MainWindow::markNext(int rowId)
+{
+    const int r = indexOfRow(rowId);
+    if (r < 0) return;
+    if (rows_[r].state != Row::Pending && rows_[r].state != Row::Cued) {
+        say(TR("Csak a még várakozó sorok jelölhetők következőnek."));
+        return;
+    }
+    const int to = firstMovable();
+    if (r == to) {
+        say(TR("Ez már a következő elem."));
+        return;
+    }
+    moveRow(r, to, true);
+    selectRowId(rowId);
+    say(TR("Következőként: %1").arg(rows_[indexOfRow(rowId)].item.title));
+}
+
 int MainWindow::firstMovable() const
 {
     for (int i = rows_.size() - 1; i >= 0; --i)
@@ -4427,6 +4476,18 @@ bool MainWindow::separatePageWindows() const
     return px.width() < 1920 || px.height() < 1080;
 }
 
+int MainWindow::countdownSetting()
+{
+    return std::clamp(QSettings().value(QStringLiteral("ui/countdownSec"), 10).toInt(), 0, 60);
+}
+
+void MainWindow::setCountdownSecs(int secs)
+{
+    countdownSecs_ = std::clamp(secs, 0, 60);
+    QSettings().setValue(QStringLiteral("ui/countdownSec"), countdownSecs_);
+    updateCountdown();
+}
+
 bool MainWindow::hidePlayersOnPages()
 {
     return QSettings().value(QStringLiteral("ui/pages/hidePlayers"), false).toBool();
@@ -5340,11 +5401,11 @@ void MainWindow::updateCountdown()
         return;
     }
     const qint64 leftMs = std::max<qint64>(0, end - p->position()) * 1000 / eter::kRate;
-    if (leftMs > 10000 || leftMs <= 0) {
+    if (countdownSecs_ <= 0 || leftMs > countdownSecs_ * 1000LL || leftMs <= 0) {
         countdown_->showCount(0, 0, {});
         return;
     }
-    const int secs = int((leftMs + 999) / 1000);           // 10 … 1
+    const int secs = int((leftMs + 999) / 1000);           // (beállítás szerint) 10 … 1
     const double frac = (leftMs % 1000) / 1000.0;
     const Row *row = rowById(p->rowId);
     QString title = row ? row->item.title : QString();
