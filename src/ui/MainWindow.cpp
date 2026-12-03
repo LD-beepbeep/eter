@@ -1,5 +1,7 @@
 #include "i18n.h"
 #include "MainWindow.h"
+#include "CommandPalette.h"
+#include "SettingsTransfer.h"
 #include "db/ServerSync.h"
 #include "net/ArtistInfo.h"
 #include "audio/Stream.h"
@@ -62,6 +64,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QPainter>
+#include <QPainterPath>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScreen>
@@ -173,11 +176,15 @@ MainWindow::MainWindow(Database *db, const QString &backendOverride, QWidget *pa
     // Előadói adatok (Beállítások → Előadói adatok). A lejátszók előtt: a létrejöttükkor feliratkoznak a frissítéseire.
     artistInfo_ = new ArtistInfoService(db_, this);
     streams_ = new StreamManager(this);
+    elog::startupMark("előadói adatok, stream");
     buildUi();
+    elog::startupMark("felület (hangtár betöltése)");
     buildMenus();
     startAudio();
+    elog::startupMark("hangeszközök");
     setAutoMix(autoMix_);
     setupMidi();
+    elog::startupMark("MIDI");
     setupMic();
     setupUpdates();
     // A „program indulásakor” bekapcsolt stream enkóderek – kicsit később, hogy a hang már menjen.
@@ -195,6 +202,7 @@ MainWindow::MainWindow(Database *db, const QString &backendOverride, QWidget *pa
     // Ami az ütemezőtől egy már elmúlt órára maradt, az nem kerül adásba.
     db_->purgeSchedulerEntriesBefore(Scheduler::keyOf(eter::now()));
     for (const Entry &e : db_->pendingEntries()) rows_.push_back(makeRow(e));
+    elog::startupMark("playlist betöltése");
 
     timer_ = new QTimer(this);
     timer_->setTimerType(Qt::PreciseTimer);
@@ -226,6 +234,21 @@ MainWindow::MainWindow(Database *db, const QString &backendOverride, QWidget *pa
         if (remote_->count(remote::Server::Backups) && snapshotTimer_ && !snapshotTimer_->isActive()) snapshotTimer_->start();
     });
     connect(db_, &Database::itemsChanged, this, [this] { if (remote_ && remote_->clientCount()) remoteLibTimer_->start(); });
+    // Duplikátumok összevonása: a playlist sorai a megtartott elemre mutatnak (a még nem szólók az adataira is váltanak).
+    connect(db_, &Database::itemsMerged, this, [this](const QHash<int, int> &map) {
+        bool any = false;
+        for (Row &row : rows_) {
+            const auto it = map.constFind(row.item.id);
+            if (it == map.constEnd()) continue;
+            any = true;
+            if (row.state == Row::Pending) {
+                if (const Item fresh = db_->item(it.value()); fresh.id) row.item = fresh;
+            } else {
+                row.item.id = it.value();
+            }
+        }
+        if (any) refreshTable();
+    });
     connect(db_, &Database::categoriesChanged, this, [this] {
         if (remote_ && remote_->clientCount()) remoteLibTimer_->start();
         mixCache_.clear();      // a kategóriák mix sablonja változhatott
@@ -976,6 +999,7 @@ QWidget *MainWindow::buildPlaylistPanel()
     fixBar_->hide();
     connect(fixBtn_, &QPushButton::clicked, this, &MainWindow::openFixDialog);
     v->addWidget(fixBar_);
+    v->addWidget(buildSelectionBar());
 
     table_ = new PlaylistTable;
     table_->setObjectName("playlistTable");
@@ -986,7 +1010,7 @@ QWidget *MainWindow::buildPlaylistPanel()
     table_->verticalHeader()->setDefaultSectionSize(30);
     table_->setShowGrid(false);
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
-    table_->setSelectionMode(QAbstractItemView::SingleSelection);
+    table_->setSelectionMode(QAbstractItemView::ExtendedSelection);   // több sor: Ctrl / Shift + kattintás
     table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table_->setFrameShape(QFrame::NoFrame);
     table_->setItemDelegate(new RowDelegate(this, table_));
@@ -1033,6 +1057,10 @@ QWidget *MainWindow::buildPlaylistPanel()
     connect(del, &QPushButton::clicked, this, &MainWindow::removeSelected);
     connect(clear, &QPushButton::clicked, this, [this] { clearList(); });
     connect(table_, &PlaylistTable::deletePressed, this, &MainWindow::removeSelected);
+    connect(table_, &PlaylistTable::escapePressed, this, [this] {
+        if (table_->selectionModel()->selectedRows().size() > 1) table_->clearSelection();
+    });
+    connect(table_, &PlaylistTable::selectAllPressed, this, &MainWindow::selectAllPending);
     connect(table_, &PlaylistTable::homePressed, this, &MainWindow::jumpToPlaying);
     connect(table_, &PlaylistTable::rowMoved, this, &MainWindow::onViewRowMoved);
     connect(table_, &PlaylistTable::viewGeometryChanged, this, &MainWindow::placeMini);
@@ -1060,7 +1088,10 @@ QWidget *MainWindow::buildPlaylistPanel()
             appendItems(ids, anchor >= 0 ? indexOfRow(anchor) : -1);
         });
     });
-    connect(table_, &QTableWidget::itemSelectionChanged, this, [this] { lastSelectionInLibrary_ = false; });
+    connect(table_, &QTableWidget::itemSelectionChanged, this, [this] {
+        lastSelectionInLibrary_ = false;
+        updateSelectionInfo();
+    });
     connect(table_, &QTableWidget::cellPressed, this, [this] { lastSelectionInLibrary_ = false; });
     // Blokkfejléc: kattintásra kinyílik vagy becsukódik (a dupla kattintás egynek számít).
     connect(table_, &QTableWidget::cellClicked, this, [this](int v, int) {
@@ -1174,6 +1205,20 @@ QWidget *MainWindow::buildPflBar()
     return foot;
 }
 
+// Egy kézi playlist-módosítás határai a visszavonáshoz (egymásba ágyazva csak a legkülső számít).
+struct PlaylistUndo {
+    MainWindow *w;
+    bool on;
+    PlaylistUndo(MainWindow *win, const QString &label, bool enabled = true) : w(win), on(enabled)
+    {
+        if (on) w->beginUndo(label);
+    }
+    ~PlaylistUndo()
+    {
+        if (on) w->endUndo();
+    }
+};
+
 void MainWindow::buildMenus()
 {
     auto *file = menuBar()->addMenu(TR("&Fájl"));
@@ -1206,6 +1251,12 @@ void MainWindow::buildMenus()
     });
     file->addSeparator();
     file->addAction(TR("Kilépés"), QKeySequence(Qt::CTRL | Qt::Key_Q), this, &QWidget::close);
+
+    auto *edit = menuBar()->addMenu(TR("&Szerkesztés"));
+    undoAction_ = edit->addAction(TR("Visszavonás"), QKeySequence::Undo, this, &MainWindow::undoPlaylist);
+    redoAction_ = edit->addAction(TR("Újra"), this, &MainWindow::redoPlaylist);
+    redoAction_->setShortcuts({QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z), QKeySequence(Qt::CTRL | Qt::Key_Y)});
+    updateUndoActions();
 
     auto *play = menuBar()->addMenu(TR("&Lejátszás"));
     // A Következő gyorsbillentyűje a jobb Ctrl (eventFilter): QKeySequence-ként nem adható meg, ezért a felirat mutatja.
@@ -1242,6 +1293,11 @@ void MainWindow::buildMenus()
     connect(windowsMenu_, &QMenu::aboutToShow, this, &MainWindow::fillWindowsMenu);
     fillWindowsMenu();
     auto *tools = menuBar()->addMenu(TR("&Eszközök"));
+    paletteAction_ = tools->addAction(TR("Parancskereső…"), QKeySequence(Qt::CTRL | Qt::Key_K), this, &MainWindow::openCommandPalette);
+    tools->addSeparator();
+    tools->addAction(TR("Beállítások exportálása…"), this, [this] { settingsx::exportDialog(this); });
+    tools->addAction(TR("Beállítások importálása…"), this, [this] { settingsx::importDialog(this); });
+    tools->addSeparator();
     tools->addAction(TR("Beállítások…"), QKeySequence(Qt::CTRL | Qt::Key_Comma), this,
                      &MainWindow::openSettings);
     infoAction_ = tools->addAction(TR("Infó panel"), QKeySequence(Qt::CTRL | Qt::Key_I), this, &MainWindow::toggleInfoWindow);
@@ -2432,7 +2488,6 @@ void MainWindow::jumpToPlaying()
     follow_ = true;
     followedRowId_ = -1;
     followPlaying();
-    const int v = followTargetView();
     table_->setFocus();
 }
 
@@ -3277,6 +3332,105 @@ int MainWindow::selectedRowId() const
     return item && item->data(kRowIdRole).isValid() ? item->data(kRowIdRole).toInt() : -1;
 }
 
+// A kijelölt elemsorok azonosítói, a lista sorrendjében (a fejlécek, órák és jegyzetek nélkül).
+QVector<int> MainWindow::selectedRowIds() const
+{
+    QVector<int> out;
+    if (!table_ || !table_->selectionModel()) return out;
+    QList<int> views;
+    for (const QModelIndex &ix : table_->selectionModel()->selectedRows(0)) views << ix.row();
+    std::sort(views.begin(), views.end());
+    for (int v : views)
+        if (v >= 0 && v < view_.size() && view_[v].kind == ViewRow::Item && view_[v].row < rows_.size()) out << rows_[view_[v].row].id;
+    return out;
+}
+
+// A lábléc: több kijelölt sornál a darabszám és az összhossz.
+void MainWindow::updateSelectionInfo()
+{
+    if (!listInfo_) return;
+    const QVector<int> ids = selectedRowIds();
+    QString text = listInfoBase_;
+    if (ids.size() > 1) {
+        qint64 frames = 0;
+        for (int id : ids)
+            if (const Row *r = rowById(id)) frames += r->frames;
+        text += QStringLiteral("  ·  ") + TR("%1 sor kijelölve (%2)").arg(ids.size()).arg(formatMs(frames * 1000 / eter::kRate));
+    }
+    if (listInfo_->text() != text) listInfo_->setText(text);
+    updateSelectionBar(ids);
+}
+
+// Több sor áthelyezése együtt (a sorrendjük megmarad); a lement és a szóló sorok kimaradnak.
+void MainWindow::moveRows(const QVector<int> &ids, int to)
+{
+    PlaylistUndo undo(this, TR("%1 sor áthelyezése").arg(ids.size()));
+    QVector<Row> moving;
+    int skipped = 0;
+    int insertAt = to;
+    for (int i = rows_.size() - 1; i >= 0; --i) {
+        if (!ids.contains(rows_[i].id)) continue;
+        if (rows_[i].state != Row::Pending && rows_[i].state != Row::Cued) {
+            ++skipped;
+            continue;
+        }
+        moving.prepend(rows_[i]);
+        rows_.remove(i);
+        if (i < insertAt) --insertAt;
+    }
+    if (moving.isEmpty()) {
+        if (skipped) say(TR("Csak a még várakozó sorok rendezhetők át."));
+        return;
+    }
+    insertAt = std::clamp(insertAt, firstMovable(), int(rows_.size()));
+    // A blokkok: két azonos blokkbeli sor közé ejtve a blokk tagjai lesznek, máshova téve kikerülnek belőle.
+    const int prev = insertAt > 0 ? rows_[insertAt - 1].groupId : 0;
+    const int next = insertAt < rows_.size() ? rows_[insertAt].groupId : 0;
+    for (int k = 0; k < moving.size(); ++k) {
+        Row row = moving[k];
+        const int before = row.groupId;
+        if (prev && prev == next) {
+            row.groupId = prev;
+            row.groupName = rows_[insertAt].groupName;
+        } else {
+            row.groupId = 0;
+            row.groupName.clear();
+        }
+        if (row.groupId != before) db_->setEntryGroup(row.id, row.groupId, row.groupName);
+        if (!rows_.isEmpty()) {
+            const Row &neighbour = insertAt + k > 0 ? rows_[std::min<int>(insertAt + k, rows_.size()) - 1] : rows_[0];
+            row.playlistId = neighbour.playlistId;
+            row.playlistKey = neighbour.playlistKey;
+        }
+        rows_.insert(insertAt + k, row);
+    }
+    persistOrder();
+    reconcile();
+    refreshTable();
+    selectRowIds(ids);
+    if (skipped) say(TR("%1 lement vagy adásban lévő sor a helyén maradt.").arg(skipped));
+}
+
+void MainWindow::selectRowIds(const QVector<int> &ids)
+{
+    if (ids.isEmpty()) return;
+    selectRowId(ids.last());
+    QItemSelection sel;
+    for (int v = 0; v < view_.size(); ++v)
+        if (view_[v].kind == ViewRow::Item && ids.contains(rows_[view_[v].row].id))
+            sel.select(table_->model()->index(v, 0), table_->model()->index(v, table_->columnCount() - 1));
+    table_->selectionModel()->select(sel, QItemSelectionModel::Select);
+    updateSelectionInfo();
+}
+
+// Több sor a következők közé, a sorrendjükben.
+void MainWindow::markNextRows(const QVector<int> &ids)
+{
+    PlaylistUndo undo(this, TR("%1 sor következőnek").arg(ids.size()));
+    moveRows(ids, firstMovable());
+    say(TR("Következőként: %1 sor").arg(ids.size()));
+}
+
 int MainWindow::selectedHeaderRowId() const
 {
     const QTableWidgetItem *item = table_->item(table_->currentRow(), 0);
@@ -3379,6 +3533,7 @@ void MainWindow::toggleGroup(int groupId)
 
 void MainWindow::insertSavedPlaylist(int savedPlaylistId, int at)
 {
+    PlaylistUndo undo(this, TR("mentett playlist beillesztése"));
     QString name;
     for (const SavedPlaylist &p : db_->savedPlaylists())
         if (p.id == savedPlaylistId) name = p.name;
@@ -3395,9 +3550,18 @@ void MainWindow::insertSavedPlaylist(int savedPlaylistId, int at)
 // A táblázatban áthúzott sor: sima sor vagy egy egész blokk (a fejlécénél fogva).
 void MainWindow::onViewRowMoved(int from, int to)
 {
+    PlaylistUndo undo(this, TR("áthúzás"));
     if (from < 0 || from >= view_.size()) return;
     const ViewRow vr = view_[from];
     const int index = insertIndexForView(to);
+    // Több kijelölt sor húzása: mind együtt mozog.
+    if (vr.kind == ViewRow::Item) {
+        const QVector<int> ids = selectedRowIds();
+        if (ids.size() > 1 && ids.contains(rows_[vr.row].id)) {
+            moveRows(ids, index);
+            return;
+        }
+    }
     const bool ontoHeader = to >= 0 && to < view_.size() && (view_[to].kind == ViewRow::Header || view_[to].kind == ViewRow::Hour
                                                                  || view_[to].kind == ViewRow::Note);
     if (vr.kind == ViewRow::Item) moveRow(vr.row, index, ontoHeader);
@@ -3418,8 +3582,34 @@ void MainWindow::playlistContextMenu(const QPoint &pos)
 {
     const int v = table_->rowAt(pos.y());
     if (v < 0 || v >= view_.size()) return;
-    table_->setCurrentCell(v, 0);
     const ViewRow vr = view_[v];
+    // Több kijelölt sor, és a kattintás közéjük esett: a közös műveletek.
+    if (vr.kind == ViewRow::Item) {
+        const QVector<int> ids = selectedRowIds();
+        if (ids.size() > 1 && ids.contains(rows_[vr.row].id)) {
+            QMenu menu(this);
+            menu.addAction(TR("Következőnek (sorrendben)"), this, [this, ids] { markNextRows(ids); });
+            menu.addAction(TR("Áthelyezés a lista végére"), this, [this, ids] { moveRows(ids, rows_.size()); });
+            menu.addAction(TR("Előhallgatás (az elsőt)"), this, [this, ids] {
+                selectRowId(ids.first());
+                lastSelectionInLibrary_ = false;
+                if (pflActive_) stopPfl();
+                togglePfl();
+            });
+            menu.addAction(TR("Kijelölés a hangtárban"), this, [this, ids] {
+                QVector<int> items;
+                for (int id : ids)
+                    if (const Row *r = rowById(id)) items << r->item.id;
+                library_->selectItems(items);
+            });
+            menu.addSeparator();
+            QAction *del = menu.addAction(TR("Törlés a playlistből (%1 sor)").arg(ids.size()), this, &MainWindow::removeSelected);
+            del->setProperty("danger", true);
+            menu.exec(table_->viewport()->mapToGlobal(pos));
+            return;
+        }
+    }
+    table_->setCurrentCell(v, 0);
     if (vr.kind == ViewRow::Hour || vr.kind == ViewRow::Wave || vr.kind == ViewRow::Note) return;
     QMenu menu(this);
     if (vr.kind == ViewRow::Header) {
@@ -3518,6 +3708,7 @@ QString MainWindow::playlistDoubleClickAction()
 // A sor a következő lesz: közvetlenül az adásban lévő (vagy már lement) elemek mögé kerül.
 void MainWindow::markNext(int rowId)
 {
+    PlaylistUndo undo(this, TR("következőnek jelölés"));
     const int r = indexOfRow(rowId);
     if (r < 0) return;
     if (rows_[r].state != Row::Pending && rows_[r].state != Row::Cued) {
@@ -3645,6 +3836,8 @@ void MainWindow::reconcile()
 void MainWindow::appendItems(const QVector<int> &itemIds, int at, int groupId, const QString &groupName, const QString &source)
 {
     if (itemIds.isEmpty()) return;
+    PlaylistUndo undo(this, itemIds.size() == 1 ? TR("hozzáadás") : TR("%1 elem hozzáadása").arg(itemIds.size()),
+                      source == QLatin1String("manual"));
     int index;
     if (at >= 0) {
         index = std::clamp(at, firstMovable(), int(rows_.size()));
@@ -3684,6 +3877,7 @@ void MainWindow::appendItems(const QVector<int> &itemIds, int at, int groupId, c
 
 void MainWindow::moveRow(int from, int to, bool outsideBlock)
 {
+    PlaylistUndo undo(this, TR("áthelyezés"));
     if (from < 0 || from >= rows_.size()) return;
     if (rows_[from].state != Row::Pending && rows_[from].state != Row::Cued) {
         say(TR("Csak a még várakozó sorok rendezhetők át."));
@@ -3770,6 +3964,30 @@ void MainWindow::loadRowInto(int rowId, int player)
 
 void MainWindow::removeSelected()
 {
+    PlaylistUndo undo(this, TR("törlés"));
+    if (const QVector<int> ids = selectedRowIds(); ids.size() > 1) {
+        // Több kijelölt sor: a lement és az adásban lévő sorok maradnak.
+        int removed = 0, kept = 0;
+        for (int id : ids) {
+            const int r = indexOfRow(id);
+            if (r < 0) continue;
+            Row &row = rows_[r];
+            if (row.state == Row::Playing || row.state == Row::Played || row.state == Row::Skipped) {
+                ++kept;
+                continue;
+            }
+            if (row.state == Row::Cued && row.player >= 0) players_[row.player]->eject();
+            db_->deleteEntry(row.id);
+            rows_.remove(r);
+            ++removed;
+        }
+        table_->clearSelection();
+        reconcile();
+        refreshTable();
+        say(kept ? TR("%1 sor törölve a playlistből (%2 lement vagy adásban lévő sor maradt).").arg(removed).arg(kept)
+                 : TR("%1 sor törölve a playlistből.").arg(removed));
+        return;
+    }
     const int v = table_->currentRow();
     if (v < 0 || v >= view_.size()) return;
     if (view_[v].kind == ViewRow::Hour || view_[v].kind == ViewRow::Wave || view_[v].kind == ViewRow::Note) return;
@@ -3872,6 +4090,7 @@ void MainWindow::refreshTable()
     struct Restore { MainWindow *w; ~Restore() { w->programmaticScroll_ = false; w->followPlaying(); } } restore{this};
     const int selected = selectedRowId();
     const int selectedHead = selectedHeaderRowId();
+    const QVector<int> multi = selectedRowIds();
     updateFlowIssues();
     rebuildView();
     table_->setRowCount(view_.size());
@@ -4058,6 +4277,14 @@ void MainWindow::refreshTable()
             for (int c = 0; c < 6; ++c)
                 if (auto *item = table_->item(v, c)) item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsDragEnabled);
     if (selectRow >= 0) table_->setCurrentCell(selectRow, 0);
+    if (multi.size() > 1) {
+        // Több kijelölt sor: az újraépítés után is kijelölve maradnak.
+        QItemSelection sel;
+        for (int v = 0; v < view_.size(); ++v)
+            if (view_[v].kind == ViewRow::Item && multi.contains(rows_[view_[v].row].id))
+                sel.select(table_->model()->index(v, 0), table_->model()->index(v, table_->columnCount() - 1));
+        table_->selectionModel()->select(sel, QItemSelectionModel::Select);
+    }
     updateStartTimes();
     updateMixPairs();
     updateMini();
@@ -4066,7 +4293,8 @@ void MainWindow::refreshTable()
     QString info = rows_.isEmpty()
                        ? TR("Üres lista")
                        : TR("%1 várakozó elem · hátralévő: %2").arg(waiting).arg(formatMs(pendingFrames * 1000 / eter::kRate));
-    listInfo_->setText(info);
+    listInfoBase_ = info;
+    updateSelectionInfo();
     if (listHint_) {
         // Automatikus mixnél a lábléc jobb oldala azt mutatja, hány mentett mix nem érvényes most.
         const QString hintText = !autoMix_ ? TR("Elem hozzáadása: húzd ide a hangtárból · a sorok és a blokkok húzással átrendezhetők")
@@ -4858,6 +5086,9 @@ static bool isRightCtrl(const QKeyEvent *e)
 
 bool MainWindow::eventFilter(QObject *obj, QEvent *ev)
 {
+    // A kijelölési sáv a panel szélességéhez igazodik (keskeny dokkban a ritkábbak a „Több” menübe kerülnek).
+    if (obj == selBar_ && ev->type() == QEvent::Resize && selBar_->isVisible())
+        QTimer::singleShot(0, this, [this] { updateSelectionBar(selectedRowIds()); });
     // A Mikrofon billentyűje előbbre való a menük gyorsbillentyűinél (ha a felhasználó ugyanazt választotta).
     if (ev->type() == QEvent::ShortcutOverride && micKeyMatches(static_cast<QKeyEvent *>(ev))) {
         ev->accept();
@@ -5416,4 +5647,485 @@ void MainWindow::updateCountdown()
 QString MainWindow::countdownText() const
 {
     return countdown_ && countdown_->isVisible() ? countdown_->property("debugText").toString() : QString();
+}
+
+// Parancskereső (Ctrl+K): a menük műveletei, az oldalak, a cartwall gombjai és a hangtár számai egy mezőből.
+CommandPalette *MainWindow::openCommandPalette()
+{
+    QVector<CommandPalette::Entry> fixed;
+    auto clean = [](QString t) { return t.remove(QLatin1Char('&')).trimmed(); };
+    // Oldalak
+    const QVector<QPair<int, QString>> pages = {{0, TR("Adás")}, {1, TR("Ütemező")}, {2, TR("Mix editor")}, {3, TR("Playlist szerkesztő")},
+                                                {4, TR("Időzítések")}, {5, TR("Mixdown")}, {6, TR("Stream")}};
+    for (const auto &pg : pages) {
+        CommandPalette::Entry e;
+        e.section = CommandPalette::Actions;
+        e.title = TR("Oldal: %1").arg(pg.second);
+        e.key = QStringLiteral("page:%1").arg(pg.first);
+        e.run = [this, page = pg.first](int) { showPage(page); };
+        fixed.push_back(e);
+    }
+    // A menük műveletei (a menü nevével, a gyorsbillentyűvel; a kapcsolóknál az állapottal).
+    std::function<void(QMenu *, const QString &)> walk = [&](QMenu *menu, const QString &path) {
+        emit menu->aboutToShow();   // a menet közben töltött menük (Ablakok) is teljesek legyenek
+        for (QAction *a : menu->actions()) {
+            if (a->isSeparator() || !a->isVisible() || a == paletteAction_) continue;
+            QString text = a->text();
+            QString hint = a->shortcut().toString(QKeySequence::NativeText);
+            if (const qsizetype tab = text.indexOf(QLatin1Char('\t')); tab >= 0) {
+                if (hint.isEmpty()) hint = text.mid(tab + 1);
+                text = text.left(tab);
+            }
+            text = clean(text);
+            if (text.isEmpty()) continue;
+            if (a->menu()) {
+                walk(a->menu(), path + QStringLiteral(" › ") + text);
+                continue;
+            }
+            if (!a->isEnabled()) continue;
+            CommandPalette::Entry e;
+            e.section = CommandPalette::Actions;
+            e.title = a->isCheckable() ? QStringLiteral("%1 (%2)").arg(text, a->isChecked() ? TR("be") : TR("ki")) : text;
+            e.detail = path;
+            e.hint = hint;
+            e.key = QStringLiteral("act:") + path + QLatin1Char('/') + text;
+            QPointer<QAction> ptr(a);
+            e.run = [ptr](int) { if (ptr) ptr->trigger(); };
+            fixed.push_back(e);
+        }
+    };
+    for (QAction *top : menuBar()->actions())
+        if (top->menu()) walk(top->menu(), clean(top->text()));
+    // Cartwall gombok (minden fal).
+    if (cartPanel_) {
+        QHash<int, QString> itemTitles;
+        for (const Cartwall &w : db_->cartwalls())
+            for (const Cart &c : db_->carts(w.id)) {
+                if (c.slot < 0) continue;
+                QString label = c.label;
+                if (label.isEmpty() && c.itemId) label = db_->item(c.itemId).title;
+                if (label.isEmpty()) label = QFileInfo(c.path).completeBaseName();
+                CommandPalette::Entry e;
+                e.section = CommandPalette::Carts;
+                e.title = label;
+                e.detail = TR("%1 · %2. gomb").arg(w.name).arg(c.slot + 1);
+                e.hint = TR("Enter: lejátszás");
+                e.key = QStringLiteral("cart:%1:%2").arg(w.id).arg(c.slot);
+                e.run = [this, wall = w.id, slot = c.slot](int) {
+                    cartPanel_->selectWall(wall);
+                    cartPanel_->trigger(slot);
+                };
+                fixed.push_back(e);
+            }
+    }
+    // Számok a hangtárból: a keresés minden leütésre, a megnyitáskor betöltött listában.
+    auto items = std::make_shared<QVector<Item>>(db_->items());
+    auto folded = std::make_shared<QVector<QString>>();
+    folded->reserve(items->size());
+    for (const Item &it : *items) folded->push_back(CommandPalette::fold(it.title + QLatin1Char(' ') + it.artist));
+    auto search = [this, items, folded](const QStringList &words, int limit) {
+        QVector<QPair<int, int>> hits;   // pontszám, index
+        for (int i = 0; i < items->size(); ++i) {
+            const QString &hay = (*folded)[i];
+            bool ok = true;
+            for (const QString &w : words)
+                if (!hay.contains(w)) {
+                    ok = false;
+                    break;
+                }
+            if (!ok) continue;
+            const int score = hay.startsWith(words.first()) ? 0 : 1;
+            hits.push_back({score, i});
+        }
+        std::stable_sort(hits.begin(), hits.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+        QVector<CommandPalette::Entry> out;
+        for (int k = 0; k < std::min<int>(limit, hits.size()); ++k) {
+            const Item &it = (*items)[hits[k].second];
+            CommandPalette::Entry e;
+            e.section = CommandPalette::Items;
+            e.title = it.title;
+            e.detail = QStringLiteral("%1 · %2").arg(it.artist.isEmpty() ? it.categoryName : it.artist, formatMs(it.durationMs));
+            e.hint = TR("Enter: végére · Alt+Enter: következőnek · Ctrl+Enter: előhallgatás");
+            e.run = [this, id = it.id, title = it.title](int mod) {
+                if (mod == 2) {
+                    library_->selectItems({id});
+                    lastSelectionInLibrary_ = true;
+                    if (pflActive_) stopPfl();
+                    togglePfl();
+                    return;
+                }
+                if (mod == 1) {
+                    appendItems({id}, firstMovable());
+                    say(TR("Következőként: %1").arg(title));
+                } else {
+                    appendItems({id});
+                    say(TR("A playlist végére: %1").arg(title));
+                }
+            };
+            out.push_back(e);
+        }
+        return out;
+    };
+    auto *pal = new CommandPalette(fixed, search, this);
+    pal->show();
+    pal->raise();
+    pal->activateWindow();
+    return pal;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Visszavonás a playlistben
+
+QVector<MainWindow::UndoRow> MainWindow::undoSnapshot() const
+{
+    QVector<UndoRow> out;
+    for (int i = firstMovable(); i < rows_.size(); ++i) {
+        const Row &r = rows_[i];
+        if (r.state != Row::Pending && r.state != Row::Cued) continue;
+        UndoRow u;
+        u.entryId = r.id;
+        u.itemId = r.item.id;
+        u.playlistId = r.playlistId;
+        u.playlistKey = r.playlistKey;
+        u.groupId = r.groupId;
+        u.groupName = r.groupName;
+        if (r.fixedAt.isValid()) {
+            const QDate d = QDate::fromString(QString::number(r.playlistKey / 100), "yyyyMMdd");
+            u.fixedStartS = int(QDateTime(d, QTime(r.playlistKey % 100, 0)).secsTo(r.fixedAt));
+        }
+        u.overlay = r.overlay;
+        u.overlayOffsetMs = r.overlayOffsetMs;
+        u.overlayDuckDb = r.overlayDuckDb;
+        u.note = r.note;
+        u.trans = r.trans;
+        u.scheduled = r.scheduled;
+        out.push_back(u);
+    }
+    return out;
+}
+
+void MainWindow::beginUndo(const QString &label)
+{
+    if (undoBusy_++ > 0) return;
+    pendingUndo_ = UndoStep{label, undoSnapshot(), {}};
+}
+
+void MainWindow::endUndo()
+{
+    if (--undoBusy_ > 0) return;
+    pendingUndo_.after = undoSnapshot();
+    auto same = [](const QVector<UndoRow> &a, const QVector<UndoRow> &b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); ++i)
+            if (a[i].entryId != b[i].entryId || a[i].groupId != b[i].groupId) return false;
+        return true;
+    };
+    if (same(pendingUndo_.before, pendingUndo_.after)) return;
+    undo_.push_back(pendingUndo_);
+    while (undo_.size() > 30) undo_.removeFirst();
+    redo_.clear();
+    updateUndoActions();
+}
+
+void MainWindow::updateUndoActions()
+{
+    if (!undoAction_) return;
+    undoAction_->setEnabled(!undo_.isEmpty());
+    undoAction_->setText(undo_.isEmpty() ? TR("Visszavonás") : TR("Visszavonás: %1").arg(undo_.last().label));
+    redoAction_->setEnabled(!redo_.isEmpty());
+    redoAction_->setText(redo_.isEmpty() ? TR("Újra") : TR("Újra: %1").arg(redo_.last().label));
+}
+
+void MainWindow::undoPlaylist()
+{
+    if (undo_.isEmpty()) {
+        say(TR("Nincs mit visszavonni."));
+        return;
+    }
+    const UndoStep step = undo_.takeLast();
+    applyUndo(step, true);
+    redo_.push_back(step);
+    updateUndoActions();
+    say(TR("Visszavonva: %1").arg(step.label));
+}
+
+void MainWindow::redoPlaylist()
+{
+    if (redo_.isEmpty()) {
+        say(TR("Nincs mit újra végrehajtani."));
+        return;
+    }
+    const UndoStep step = redo_.takeLast();
+    applyUndo(step, false);
+    undo_.push_back(step);
+    updateUndoActions();
+    say(TR("Újra végrehajtva: %1").arg(step.label));
+}
+
+void MainWindow::applyUndo(const UndoStep &step, bool undo)
+{
+    const QVector<UndoRow> &target = undo ? step.before : step.after;
+    const QVector<UndoRow> &source = undo ? step.after : step.before;
+    auto resolve = [this](int id) {
+        for (int guard = 0; undoRemap_.contains(id) && guard < 64; ++guard) id = undoRemap_.value(id);
+        return id;
+    };
+    QSet<int> targetIds, sourceIds;
+    for (const UndoRow &u : target) targetIds.insert(resolve(u.entryId));
+    for (const UndoRow &u : source) sourceIds.insert(resolve(u.entryId));
+    auto movable = [](const Row &r) { return r.state == Row::Pending || r.state == Row::Cued; };
+    int skipped = 0;
+    // 1. Ami a lépéssel került be, az kikerül (ha még vár).
+    for (int i = rows_.size() - 1; i >= 0; --i) {
+        if (!sourceIds.contains(rows_[i].id) || targetIds.contains(rows_[i].id)) continue;
+        if (!movable(rows_[i])) {
+            ++skipped;
+            continue;
+        }
+        db_->deleteEntry(rows_[i].id);
+        rows_.remove(i);
+    }
+    // 2. Ami a lépéssel kikerült, az visszakerül (új sorként, a régi azonosító megjegyezve). Csak az, amit maga a
+    // lépés vett ki: ami azóta máshogy tűnt el (lement és kikerült a listából, az ütemező újragenerálta), az nem.
+    QHash<int, int> present;
+    for (int i = 0; i < rows_.size(); ++i) present.insert(rows_[i].id, i);
+    for (const UndoRow &u : target) {
+        const int id = resolve(u.entryId);
+        if (present.contains(id) || sourceIds.contains(id)) continue;
+        if (!db_->item(u.itemId).id) {
+            ++skipped;
+            continue;
+        }
+        const Entry e = db_->addEntry(u.playlistId, u.itemId, u.scheduled ? QStringLiteral("scheduler") : QStringLiteral("manual"),
+                                      u.fixedStartS, u.groupId, u.groupName);
+        if (!e.id) {
+            ++skipped;
+            continue;
+        }
+        if (u.overlay) db_->setEntryOverlay(e.id, true, u.overlayOffsetMs, u.overlayDuckDb);
+        if (!u.trans.isAuto()) db_->setEntryTrans(e.id, u.trans);
+        if (!u.note.isEmpty()) db_->setEntryNote(e.id, u.note);
+        Row row = makeRow(e);
+        row.overlay = u.overlay;
+        row.overlayOffsetMs = u.overlayOffsetMs;
+        row.overlayDuckDb = u.overlayDuckDb;
+        row.trans = u.trans;
+        row.note = u.note;
+        undoRemap_.insert(u.entryId, e.id);
+        if (id != u.entryId) undoRemap_.insert(id, e.id);
+        rows_.push_back(row);
+        present.insert(e.id, rows_.size() - 1);
+    }
+    // 3. A célállapot sorai a helyükre: azokat a helyeket, ahol most a célállapot sorai állnak, a célállapot
+    // sorrendjében töltjük ki (ami azóta máshonnan került be, az a helyén marad).
+    QHash<int, const UndoRow *> byId;
+    QVector<int> order;
+    for (const UndoRow &u : target) {
+        const int id = resolve(u.entryId);
+        byId.insert(id, &u);
+        order.push_back(id);
+    }
+    QVector<int> places;
+    QHash<int, Row> taken;
+    for (int i = firstMovable(); i < rows_.size(); ++i)
+        if (byId.contains(rows_[i].id) && movable(rows_[i])) {
+            places.push_back(i);
+            taken.insert(rows_[i].id, rows_[i]);
+        }
+    int k = 0;
+    for (int id : order) {
+        if (!taken.contains(id) || k >= places.size()) continue;
+        Row row = taken.value(id);
+        const UndoRow *u = byId.value(id);
+        row.playlistId = u->playlistId;
+        row.playlistKey = u->playlistKey;
+        if (row.groupId != u->groupId || row.groupName != u->groupName) {
+            row.groupId = u->groupId;
+            row.groupName = u->groupName;
+            db_->setEntryGroup(row.id, u->groupId, u->groupName);
+        }
+        rows_[places[k++]] = row;
+    }
+    persistOrder();
+    reconcile();
+    refreshTable();
+    if (skipped) say(TR("%1 sor nem állítható vissza (azóta lement, adásban van, vagy az elem törlődött).").arg(skipped), 6000);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Kijelölési sáv: két vagy több kijelölt sornál a playlist fejléce alatt.
+
+namespace {
+enum class SelIcon { Next, End, Listen, Trash };
+QIcon selIcon(SelIcon kind, const QColor &color)
+{
+    const qreal dpr = 2.0;
+    QPixmap pm(QSize(16, 16) * dpr);
+    pm.setDevicePixelRatio(dpr);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(QPen(color, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    QPainterPath path;
+    switch (kind) {
+    case SelIcon::Next:
+        path.moveTo(3, 8); path.lineTo(11, 8);
+        path.moveTo(8, 4); path.lineTo(12, 8); path.lineTo(8, 12);
+        path.moveTo(13.5, 3); path.lineTo(13.5, 13);
+        break;
+    case SelIcon::End:
+        path.moveTo(8, 2); path.lineTo(8, 11);
+        path.moveTo(4, 7.5); path.lineTo(8, 11.5); path.lineTo(12, 7.5);
+        path.moveTo(3, 14); path.lineTo(13, 14);
+        break;
+    case SelIcon::Listen:
+        path.moveTo(2, 10); path.lineTo(2, 6); path.lineTo(5, 6); path.lineTo(9, 3); path.lineTo(9, 13); path.lineTo(5, 10);
+        path.closeSubpath();
+        path.moveTo(11.5, 5.5); path.quadTo(13.5, 8, 11.5, 10.5);
+        break;
+    case SelIcon::Trash:
+        path.moveTo(3, 4); path.lineTo(13, 4);
+        path.moveTo(6, 4); path.lineTo(6, 2.5); path.lineTo(10, 2.5); path.lineTo(10, 4);
+        path.moveTo(4.5, 4); path.lineTo(5.2, 13.5); path.lineTo(10.8, 13.5); path.lineTo(11.5, 4);
+        break;
+    }
+    p.drawPath(path);
+    return QIcon(pm);
+}
+} // namespace
+
+QWidget *MainWindow::buildSelectionBar()
+{
+    selBar_ = new QFrame;
+    selBar_->setObjectName("selectionBar");
+    selBar_->setAttribute(Qt::WA_StyledBackground);
+    theme::rawCss(selBar_);
+    selBar_->setStyleSheet(QStringLiteral("#selectionBar { background: %1; border-bottom: 1px solid %2; }"
+                                          "#selectionBar QLabel#selCount { color: %3; font-weight: 600; }"
+                                          "#selectionBar QLabel#selTotal { color: %4; }"
+                                          "#selectionBar QLabel#selKept { color: %5; }")
+                               .arg(theme::c("#2a210c").name(), theme::c("#5a4417").name(), theme::c("#ffd88a").name(),
+                                    theme::c("#e0c48a").name(), theme::c("#c9ae74").name()));
+    auto *h = new QHBoxLayout(selBar_);
+    h->setContentsMargins(12, 5, 6, 5);
+    h->setSpacing(6);
+    selCount_ = new QLabel;
+    selCount_->setObjectName("selCount");
+    selTotal_ = new QLabel;
+    selTotal_->setObjectName("selTotal");
+    QFont mono(QStringLiteral("IBM Plex Mono"));
+    mono.setPixelSize(12);
+    selTotal_->setFont(mono);
+    selKept_ = new QLabel;
+    selKept_->setObjectName("selKept");
+    h->addWidget(selCount_);
+    h->addWidget(selTotal_);
+    h->addWidget(selKept_);
+    h->addStretch(1);
+    auto mk = [&](const QString &text, const QString &tip) {
+        auto *b = new QPushButton(text);
+        b->setFocusPolicy(Qt::NoFocus);
+        b->setToolTip(tip);
+        h->addWidget(b);
+        return b;
+    };
+    const QColor fg = theme::c("#e8eaed"), red = theme::c("#ff8a84");
+    selNext_ = mk(TR("Következőnek"), TR("A kijelölt sorok az adásban lévő elem után kerülnek, a mostani sorrendjükben"));
+    selNext_->setIcon(selIcon(SelIcon::Next, fg));
+    selEnd_ = mk(TR("A végére"), TR("A kijelölt sorok a lista végére kerülnek"));
+    selEnd_->setIcon(selIcon(SelIcon::End, fg));
+    selListen_ = mk(TR("Előhallgatás"), TR("Az első kijelölt sor előhallgatása"));
+    selListen_->setIcon(selIcon(SelIcon::Listen, fg));
+    selLib_ = mk(TR("Hangtárban"), TR("A kijelölt sorok elemeinek kijelölése a hangtárban"));
+    selDel_ = mk(TR("Törlés"), TR("A kijelölt sorok törlése a playlistből (Delete); a lement és az adásban lévő marad"));
+    selDel_->setIcon(selIcon(SelIcon::Trash, red));
+    selDel_->setObjectName("danger");
+    selMore_ = mk(TR("Több"), TR("További műveletek a kijelölt sorokkal"));
+    auto *more = new QMenu(selMore_);
+    more->addAction(selIcon(SelIcon::End, fg), TR("A lista végére"), this, [this] { moveRows(selectedRowIds(), rows_.size()); });
+    more->addAction(selIcon(SelIcon::Listen, fg), TR("Előhallgatás (az elsőt)"), this, [this] { selListen_->click(); });
+    more->addAction(TR("Kijelölés a hangtárban"), this, [this] { selLib_->click(); });
+    selMore_->setMenu(more);
+    auto *close = new QToolButton;
+    close->setText(QStringLiteral("✕"));
+    close->setAutoRaise(true);
+    close->setFocusPolicy(Qt::NoFocus);
+    close->setToolTip(TR("Kijelölés megszüntetése (Esc)"));
+    close->setAccessibleName(TR("Kijelölés megszüntetése"));
+    h->addWidget(close);
+
+    connect(selNext_, &QPushButton::clicked, this, [this] { markNextRows(selectedRowIds()); });
+    connect(selEnd_, &QPushButton::clicked, this, [this] { moveRows(selectedRowIds(), rows_.size()); });
+    connect(selListen_, &QPushButton::clicked, this, [this] {
+        const QVector<int> ids = selectedRowIds();
+        if (ids.isEmpty()) return;
+        selectRowId(ids.first());
+        lastSelectionInLibrary_ = false;
+        if (pflActive_) stopPfl();
+        togglePfl();
+    });
+    connect(selLib_, &QPushButton::clicked, this, [this] {
+        QVector<int> items;
+        for (int id : selectedRowIds())
+            if (const Row *r = rowById(id)) items << r->item.id;
+        library_->selectItems(items);
+    });
+    connect(selDel_, &QPushButton::clicked, this, &MainWindow::removeSelected);
+    connect(close, &QToolButton::clicked, this, [this] { table_->clearSelection(); });
+    selBar_->installEventFilter(this);
+    selBar_->hide();
+    return selBar_;
+}
+
+void MainWindow::updateSelectionBar(const QVector<int> &ids)
+{
+    if (!selBar_) return;
+    if (ids.size() < 2) {
+        selBar_->hide();
+        return;
+    }
+    qint64 frames = 0;
+    int kept = 0;
+    for (int id : ids)
+        if (const Row *r = rowById(id)) {
+            frames += r->frames;
+            if (r->state != Row::Pending && r->state != Row::Cued) ++kept;
+        }
+    // Ami elfér: minden gomb felirattal; ha nem, a „marad a helyén” megjegyzés nélkül; ha úgy sem, a két leggyakoribb
+    // ikonként, a többi a „Több” menüben (keskeny dokk).
+    const int avail = selBar_->parentWidget() ? selBar_->parentWidget()->width() : 10000;
+    selTotal_->setText(formatMs(frames * 1000 / eter::kRate));
+    selKept_->setText(kept ? TR("· %1 lement vagy adásban lévő a helyén marad").arg(kept) : QString());
+    auto apply = [&](int mode) {   // 0 teljes, 1 megjegyzés nélkül, 2 keskeny
+        const bool narrow = mode == 2;
+        selCount_->setText(narrow ? TR("%1 kijelölve").arg(ids.size()) : TR("%1 sor kijelölve").arg(ids.size()));
+        selKept_->setVisible(kept && mode == 0);
+        for (QPushButton *b : {selEnd_, selListen_, selLib_}) b->setVisible(!narrow);
+        selMore_->setVisible(narrow);
+        selNext_->setText(narrow ? QString() : TR("Következőnek"));
+        selDel_->setText(narrow ? QString() : TR("Törlés"));
+        selBar_->layout()->invalidate();
+        return selBar_->layout()->sizeHint().width() <= avail;
+    };
+    if (!apply(0) && !apply(1)) apply(2);
+    selBar_->show();
+}
+
+void MainWindow::selectAllPending()
+{
+    // Ctrl+A: csak a várakozó sorok (a lement, az adásban lévő, a fejlécek és az óraelválasztók nem).
+    table_->clearSelection();
+    QItemSelection sel;
+    int first = -1;
+    for (int v = 0; v < view_.size(); ++v) {
+        if (view_[v].kind != ViewRow::Item || view_[v].row >= rows_.size()) continue;
+        const Row &r = rows_[view_[v].row];
+        if (r.state != Row::Pending && r.state != Row::Cued) continue;
+        sel.select(table_->model()->index(v, 0), table_->model()->index(v, table_->columnCount() - 1));
+        if (first < 0) first = v;
+    }
+    if (first < 0) return;
+    table_->selectionModel()->select(sel, QItemSelectionModel::Select);
+    table_->selectionModel()->setCurrentIndex(table_->model()->index(first, 0), QItemSelectionModel::NoUpdate);
+    updateSelectionInfo();
 }

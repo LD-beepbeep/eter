@@ -130,7 +130,14 @@ for Icecast and a backup playout in one desktop application.
 ### Preparation
 
 - **Library** in SQLite with user-defined categories, import of files and whole folders, and an item editor
-  for title, artist, album, year, category, cue-in, intro and outro markers.
+  for title, artist, album, year, category, cue-in, intro and outro markers (markers can be nudged from the keyboard:
+  1–3 to pick, ← → with Shift/Alt for 1 s / 10 ms steps, times typed as 1:23.45).
+- **Library maintenance**: built-in filters with counts (no intro, not played for 90 days, never played, missing file,
+  no tempo/key, no artist, short/long, possible duplicate, recently imported), saved searches, bulk actions for the
+  selected items (category, fixing spaces/capitals, splitting "Artist - Title", analysis, delete) and a **duplicates**
+  window that merges copies into one item while keeping their play history and playlist rows.
+- **Automatic intro detection** (optional, off by default): the background analysis suggests where the vocals come in
+  for music without an intro; suggestions are accepted in the item editor or in bulk.
 - **Scheduler** (on screens below 1920×1080 it opens in its own window): clocks built from categories, fixed-time elements and fills, note rows, per-row sweepers and per-element transition styles (back to back, over the previous end, over the next intro, hard fade),
   several week grids switched by hand or by date period, artist (“A and B” counts as two) and title separation, automatic generation ahead of time. Items can have an energy (1–5), a tempo (estimated
   from the audio or tapped in), a musical key and dayparts; rules keep slow songs apart, limit energy jumps and tempo
@@ -198,6 +205,11 @@ keep running, both could be on air: the backup is meant for a main computer that
 ### Other
 
 - English and Hungarian interface (Settings → Language).
+- **Command palette** (Ctrl+K): find and add a track, play a cartwall button, open a page or run any menu action from
+  one field.
+- **Undo / redo in the playlist** (Ctrl+Z, Ctrl+Shift+Z) and multi-row selection (Ctrl/Shift + click).
+- **Settings export and import** (Tools menu): layouts, audio devices, MIDI mappings, webhooks and connections of this
+  computer to a file, for moving to a new machine.
 - **Database export and import** (Settings → Database): a consistent copy of the whole database (library, playlists,
   scheduler, mixes, cartwall, settings – not the audio files) for backups or moving to another computer. Import checks
   the file, backs up the current database first and restarts Éter with the imported one.

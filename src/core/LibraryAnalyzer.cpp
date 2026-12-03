@@ -62,6 +62,8 @@ LibraryAnalyzer::Config LibraryAnalyzer::loadConfig()
     c.fromHour = std::clamp(s.value("analysis/from", 1).toInt(), 0, 23);
     c.toHour = std::clamp(s.value("analysis/to", 6).toInt(), 0, 23);
     c.camelot = s.value("analysis/notation", "camelot").toString() != QLatin1String("traditional");
+    c.intro = s.value("analysis/intro", false).toBool();
+    c.introApply = s.value("analysis/introApply", false).toBool();
     return c;
 }
 
@@ -73,6 +75,8 @@ void LibraryAnalyzer::saveConfig(const Config &c)
     s.setValue("analysis/from", c.fromHour);
     s.setValue("analysis/to", c.toHour);
     s.setValue("analysis/notation", c.camelot ? "camelot" : "traditional");
+    s.setValue("analysis/intro", c.intro);
+    s.setValue("analysis/introApply", c.introApply);
 }
 
 bool LibraryAnalyzer::inWindow(int hour, int fromHour, int toHour)
@@ -133,7 +137,7 @@ void LibraryAnalyzer::restart()
 void LibraryAnalyzer::refreshCounts()
 {
     int p = 0, t = 0;
-    db_->analysisCounts(kVersion, &p, &t);
+    db_->analysisCounts(kVersion, &p, &t, cfg_.intro);
     pending_ = p;
     total_ = t;
 }
@@ -152,7 +156,7 @@ void LibraryAnalyzer::tick()
         timer_->start(3000);
         return;
     }
-    const QVector<AnalysisJob> jobs = db_->analysisJobs(kVersion, 64 + skip_.size());
+    const QVector<AnalysisJob> jobs = db_->analysisJobs(kVersion, 64 + skip_.size(), cfg_.intro);
     for (const AnalysisJob &j : jobs) {
         if (skip_.contains(j.id)) continue;
         if (!QFileInfo::exists(j.path)) {
@@ -162,7 +166,7 @@ void LibraryAnalyzer::tick()
         {
             std::lock_guard<std::mutex> lk(mtx_);
             cancel_.store(false);
-            queue_.push_back({j.id, j.path.toStdString(), j.needBpm, j.needKey});
+            queue_.push_back({j.id, j.path.toStdString(), j.needBpm, j.needKey, j.needIntro, j.bpm});
         }
         busy_ = true;
         cv_.notify_one();
@@ -194,12 +198,16 @@ void LibraryAnalyzer::worker()
         int key = 0;
         if (job.bpm && !cancel_.load()) bpm = eter::estimateBpm(job.path, cancel_);
         if (job.key && !cancel_.load()) key = eter::estimateKey(job.path, cancel_);
+        qint64 intro = 0;
+        if (job.intro && !cancel_.load()) intro = eter::estimateIntroMs(job.path, bpm > 0 ? bpm : job.knownBpm, cancel_);
         const qint64 ms = clock.elapsed();
-        QMetaObject::invokeMethod(this, [this, id = job.id, bpm, key, ms] { finished(id, bpm, key, ms); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this, id = job.id, bpm, key, ms, didIntro = job.intro, intro] {
+            finished(id, bpm, key, ms, didIntro, intro);
+        }, Qt::QueuedConnection);
     }
 }
 
-void LibraryAnalyzer::finished(int id, double bpm, int key, qint64 ms)
+void LibraryAnalyzer::finished(int id, double bpm, int key, qint64 ms, bool didIntro, qint64 introMs)
 {
     busy_ = false;
     if (cancel_.exchange(false)) {
@@ -209,6 +217,7 @@ void LibraryAnalyzer::finished(int id, double bpm, int key, qint64 ms)
         return;
     }
     db_->setItemAnalysis(id, kVersion, bpm, key);
+    if (didIntro) db_->setItemAutoIntro(id, introMs, cfg_.introApply);
     ++doneSession_;
     spentMs_ += ms;
     refreshCounts();

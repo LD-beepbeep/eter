@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(eter VERSION 0.42.1 LANGUAGES C CXX)
+project(eter VERSION 0.43.0 LANGUAGES C CXX)
 if(WIN32)
     enable_language(RC)
 endif()
@@ -53,6 +53,9 @@ add_executable(eter
     src/db/ServerSync.cpp
     src/ui/MainWindow.cpp
     src/ui/Library.cpp
+    src/ui/LibraryTools.cpp
+    src/ui/CommandPalette.cpp
+    src/ui/SettingsTransfer.cpp
     src/ui/InfoWindow.cpp
     src/ui/MixPreview.cpp
     src/midi/MidiIn.cpp

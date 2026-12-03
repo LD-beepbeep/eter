@@ -96,12 +96,16 @@ signals:
 protected:
     void closeEvent(QCloseEvent *) override;
     void reject() override;
-    void keyPressEvent(QKeyEvent *) override;     // Szóköz: előhallgatás a kurzortól / leállítás
+    void keyPressEvent(QKeyEvent *) override;     // Szóköz: előhallgatás; 1–3, nyilak, Enter, P, M: a jelölők
+    bool eventFilter(QObject *obj, QEvent *ev) override;
 
 private:
     void seekTo(qint64 ms);                       // kattintás a hullámformán
     void togglePreview();
     qint64 cursorMs_ = -1;                        // a hullámformán kijelölt pont (ahonnan a lejátszás indul)
+    int currentMarker_ = 0;                       // a billentyűvel léptetett jelölő
+    class QLabel *markerName_[3] = {nullptr, nullptr, nullptr};
+    void setCurrentMarker(int m);
     class QCheckBox *clickPlays_ = nullptr;
     void stopPreview();
     void tick();

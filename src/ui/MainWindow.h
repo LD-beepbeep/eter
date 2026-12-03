@@ -97,6 +97,7 @@ public:
     CartwallPanel *cartwall() { return cartPanel_; }
     // A hangtárelem szerkesztője; itemId <= 0: a kijelölt elem.
     ItemEditorDialog *openItemEditor(int itemId = 0);
+    class CommandPalette *openCommandPalette();          // Ctrl+K
     void showRight(int view);         // 0: hangtár, 1: lejátszott elemek, 2: cartwall
     // A főablak lapjainak (füleinek) elrejtése (Beállítások → Lapok)
     static QVector<std::pair<QString, QString>> tabList();
@@ -377,6 +378,51 @@ private:
 
     PlaylistTable *table_ = nullptr;
     LibraryPanel *library_ = nullptr;
+    QAction *paletteAction_ = nullptr;
+    // Kijelölési sáv (két vagy több kijelölt playlist-sornál)
+    QWidget *buildSelectionBar();
+    void updateSelectionBar(const QVector<int> &ids);
+    QFrame *selBar_ = nullptr;
+    QLabel *selCount_ = nullptr, *selTotal_ = nullptr, *selKept_ = nullptr;
+    QPushButton *selNext_ = nullptr, *selEnd_ = nullptr, *selListen_ = nullptr, *selLib_ = nullptr, *selDel_ = nullptr,
+                *selMore_ = nullptr;
+public:
+    void selectAllPending();              // Ctrl+A a playlistben (fejlesztői ellenőrzéshez is)
+private:
+
+    // Visszavonás a playlistben (Szerkesztés → Visszavonás, Ctrl+Z): a kézi módosítások előtti és utáni állapot a
+    // még várakozó sorokról. A visszavonás csak ezekhez nyúl: ami azóta lement vagy adásban van, az marad.
+    struct UndoRow {
+        int entryId = 0, itemId = 0, playlistId = 0, playlistKey = 0, groupId = 0;
+        QString groupName;
+        int fixedStartS = -1;
+        bool overlay = false;
+        qint64 overlayOffsetMs = 0;
+        double overlayDuckDb = 0;
+        QString note;
+        ClockTrans trans;
+        bool scheduled = false;
+    };
+    struct UndoStep {
+        QString label;
+        QVector<UndoRow> before, after;
+    };
+    QVector<UndoStep> undo_, redo_;
+    UndoStep pendingUndo_;
+    int undoBusy_ = 0;
+    QHash<int, int> undoRemap_;            // visszaállított sor: a régi azonosító → az új
+    QAction *undoAction_ = nullptr, *redoAction_ = nullptr;
+    QVector<UndoRow> undoSnapshot() const;
+    void beginUndo(const QString &label);
+    void endUndo();
+    void applyUndo(const UndoStep &step, bool undo);
+    void updateUndoActions();
+    friend struct PlaylistUndo;
+public:
+    void undoPlaylist();
+    void redoPlaylist();
+    int undoCount() const { return int(undo_.size()); }   // fejlesztői ellenőrzéshez
+private:
     QLabel *listInfo_ = nullptr, *listHint_ = nullptr;
     QLabel *clock_ = nullptr, *date_ = nullptr, *toHour_ = nullptr, *masterDb_ = nullptr;
     MeterWidget *master_ = nullptr;
@@ -424,6 +470,13 @@ private:
     bool followTargetVisible() const;
     void followPlaying();
     void markNext(int rowId);
+    // Több kijelölt sor (Ctrl / Shift + kattintás)
+    QVector<int> selectedRowIds() const;
+    void selectRowIds(const QVector<int> &ids);
+    void moveRows(const QVector<int> &ids, int to);
+    void markNextRows(const QVector<int> &ids);
+    void updateSelectionInfo();
+    QString listInfoBase_;
     void jumpToPlaying();
     // Lenyitható mini mix editor: a sor és a következő elem átmenete.
     int expandedRowId_ = -1;

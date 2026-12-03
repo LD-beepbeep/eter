@@ -183,6 +183,7 @@ void LibraryModel::reload()
 {
     beginResetModel();
     all_ = db_->items();
+    dupDirty_ = true;
     apply();
     endResetModel();
 }
@@ -203,6 +204,7 @@ void LibraryModel::apply()
     for (int i = 0; i < all_.size(); ++i) {
         const Item &it = all_[i];
         if (categoryId_ && it.categoryId != categoryId_) continue;
+        if (!smart_.isEmpty() && !smartMatch(smart_, it)) continue;
         bool match = true;
         for (const QString &w : words) {
             if (!it.title.contains(w, Qt::CaseInsensitive) && !it.artist.contains(w, Qt::CaseInsensitive)) {
@@ -367,6 +369,7 @@ LibraryPanel::LibraryPanel(Database *db, QWidget *parent) : QFrame(parent), db_(
     h->addSpacing(6);
     h->addWidget(category_);
     h->addWidget(search_, 1);
+    h->addWidget(makeFilterButton());
     infoBtn_ = new QPushButton(TR("Infó"));
     infoBtn_->setObjectName("infoBtn");
     infoBtn_->setFocusPolicy(Qt::NoFocus);
@@ -376,6 +379,7 @@ LibraryPanel::LibraryPanel(Database *db, QWidget *parent) : QFrame(parent), db_(
     h->addWidget(catBtn);
     h->addWidget(infoBtn_);
     layout_->addWidget(head);
+    layout_->addWidget(makeToolBars());
 
     model_ = new LibraryModel(db_, this);
     view_ = new QTableView;
@@ -468,18 +472,7 @@ LibraryPanel::LibraryPanel(Database *db, QWidget *parent) : QFrame(parent), db_(
         emit viewRequested(i);
     });
 
-    auto refilter = [this] {
-        model_->setFilter(category_->currentData().toInt(), search_->text());
-        const bool none = model_->totalCount() == 0;
-        view_->setVisible(!none);
-        empty_->setVisible(none);
-        if (none)
-            empty_->setText(db_->itemCategories().isEmpty()
-                ? TR("A hangtár még üres.\n\nElőször hozz létre legalább egy kategóriát a „Kategóriák…” gombbal,\n"
-                                 "utána az „Importálás” gombbal olvashatsz be fájlokat vagy egy egész mappát.")
-                : TR("A hangtár még üres.\n\nAz „Importálás” gombbal olvashatsz be fájlokat vagy egy egész mappát,\n"
-                                 "vagy húzd ide őket a fájlkezelőből."));
-    };
+    auto refilter = [this] { refilterNow(); };
     connect(category_, &QComboBox::activated, this, refilter);
     connect(search_, &QLineEdit::textChanged, this, refilter);
     connect(search_, &QLineEdit::textChanged, this, [this] { if (logMode()) reloadLog(); });
@@ -499,9 +492,28 @@ LibraryPanel::LibraryPanel(Database *db, QWidget *parent) : QFrame(parent), db_(
     connect(view_, &QTableView::customContextMenuRequested, this, &LibraryPanel::contextMenu);
     connect(view_, &QTableView::pressed, this, [this] { emit selectionTouched(); });
     connect(view_->selectionModel(), &QItemSelectionModel::currentRowChanged, this, [this] { emit selectionTouched(); });
+    connect(view_->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] { updateBulkBar(); });
+    connect(model_, &QAbstractItemModel::modelReset, this, [this] { updateBulkBar(); });
 
     reloadCategories();
     refilter();
+}
+
+void LibraryPanel::refilterNow()
+{
+    {
+        model_->setFilter(category_->currentData().toInt(), search_->text());
+        updateFilterBar();
+        const bool none = model_->totalCount() == 0;
+        view_->setVisible(!none);
+        empty_->setVisible(none);
+        if (none)
+            empty_->setText(db_->itemCategories().isEmpty()
+                ? TR("A hangtár még üres.\n\nElőször hozz létre legalább egy kategóriát a „Kategóriák…” gombbal,\n"
+                                 "utána az „Importálás” gombbal olvashatsz be fájlokat vagy egy egész mappát.")
+                : TR("A hangtár még üres.\n\nAz „Importálás” gombbal olvashatsz be fájlokat vagy egy egész mappát,\n"
+                                 "vagy húzd ide őket a fájlkezelőből."));
+    }
 }
 
 void LibraryPanel::setFooter(QWidget *footer) { layout_->addWidget(footer); }
@@ -524,6 +536,34 @@ QVector<int> LibraryPanel::selectedItemIds() const
     for (const QModelIndex &i : rows)
         if (const Item *it = model_->itemAt(i.row())) ids << it->id;
     return ids;
+}
+
+void LibraryPanel::selectItems(const QVector<int> &ids)
+{
+    if (ids.isEmpty()) return;
+    setView(0);
+    const QSet<int> idSet(ids.begin(), ids.end());
+    auto findRows = [this, &idSet] {
+        QList<int> out;
+        for (int r = 0; r < model_->rowCount(); ++r)
+            if (const Item *it = model_->itemAt(r); it && idSet.contains(it->id)) out << r;
+        return out;
+    };
+    QList<int> rows = findRows();
+    if (rows.size() < ids.size()) {
+        // Valamelyik kiesik a szűrőből: a szűrő törlése (minden kategória, üres keresés).
+        search_->clear();
+        category_->setCurrentIndex(0);
+        model_->setSmart(QString());
+        model_->setFilter(category_->currentData().toInt(), QString());
+        updateFilterBar();
+        rows = findRows();
+    }
+    view_->clearSelection();
+    QItemSelection sel;
+    for (int r : rows) sel.select(model_->index(r, 0), model_->index(r, model_->columnCount() - 1));
+    view_->selectionModel()->select(sel, QItemSelectionModel::Select);
+    if (!rows.isEmpty()) view_->scrollTo(model_->index(rows.first(), 0), QAbstractItemView::PositionAtCenter);
 }
 
 void LibraryPanel::setInfoOpen(bool open)

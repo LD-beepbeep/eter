@@ -105,6 +105,10 @@ void PlaylistTable::paintEvent(QPaintEvent *e)
 void PlaylistTable::keyPressEvent(QKeyEvent *e)
 {
     if (e->key() == Qt::Key_Delete) emit deletePressed();
+    else if (e->key() == Qt::Key_Escape && e->modifiers() == Qt::NoModifier && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::escapePressed)))
+        emit escapePressed();
+    else if (e->matches(QKeySequence::SelectAll) && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::selectAllPressed)))
+        emit selectAllPressed();
     else if (e->key() == Qt::Key_Home && e->modifiers() == Qt::NoModifier && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::homePressed)))
         emit homePressed();
     else QTableWidget::keyPressEvent(e);

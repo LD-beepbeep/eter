@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.43.0
+- **Library maintenance**: a new *Filter* button in the library header with built-in filters and their counts:
+  no intro (music), with intro suggestion, not played for 90 days, never played, missing file (checked in the
+  background, so a network drive does not freeze the program), no tempo or key, no artist, short (< 1:30) and long
+  (> 7 min) music, possible duplicate, imported in the last 7 days. The current search (category + text + filter)
+  can be saved under a name and recalled from the same menu. A filter bar shows the active filter with a one-click
+  *turn off*.
+- **Bulk actions** when two or more library items are selected: a bar with the count and total length, *Category*,
+  *Fix details* (remove extra spaces; capitalise all-caps or all-lowercase titles; split "Artist - Title" when the
+  artist is empty, also with a leading track number or underscores; swap artist and title — always with a preview
+  and confirmation), *Analysis* (estimate tempo/key now, or queue for background analysis again), *Accept intro
+  suggestion* and *Delete from library*.
+- **Duplicates** (*Filter → Find duplicates…*): items with the same artist + title (ignoring case, accents,
+  punctuation, bracketed additions like "(Radio Edit)" and "feat."), optionally only with matching length (±3 s), and
+  the same file at another path (same size and length). In each group the item to keep is pre-selected (higher
+  bitrate, then more plays) and can be changed with a click; a group can be left out. *Merge* removes the others from
+  the library only (files stay on disk) and moves everything that referred to them — playlist rows, saved playlists,
+  clock slots, cartwall buttons, timed events, play log, web requests, voice-track references — to the kept item, and
+  adds up the play counts. Rows already in the on-air playlist switch to the kept item.
+- **Automatic intro detection** (*Settings → Analysis → Intro detection*, **off by default**): the background analysis
+  looks for where the vocals come in within the first 90 seconds of music that has no intro marked (where the sound
+  changes and the harmonic vocal band in the centre of the mix gets stronger; percussion is separated out first). By
+  default the result is only a suggestion: the item editor shows a *Suggestion: 0:17.30* button next to *Intro end*,
+  and the library can list and accept suggestions in bulk. Optionally it can set the intro right away. A marked intro
+  is never overwritten; songs that start with vocals or have no clear change get no suggestion. Stored in a separate
+  column (database schema 19).
+- **Command palette (Ctrl+K)**, *Tools → Command palette…*: one field that finds library tracks (Enter: add to the end,
+  Alt+Enter: play next, Ctrl+Enter: preview), cartwall buttons on every wall (Enter: play), pages and every menu action
+  (with shortcuts and on/off state). Accent-insensitive; `>` first searches actions only, `#` first the cartwall
+  only; the last used commands come first.
+- **Undo / redo in the playlist** (*Edit → Undo*, Ctrl+Z; *Redo*, Ctrl+Shift+Z or Ctrl+Y; up to 30 steps): adding,
+  deleting, dragging, moving and marking as next, inserting a saved playlist. Undo only touches rows that are still
+  waiting: what has been played or is on air since stays; deleted rows come back with their block, overlay,
+  transition and note.
+- **Playlist multi-select**: Ctrl/Shift + click selects several rows; they can be dragged together (order kept),
+  deleted with Delete, or via the right-click menu marked as next in order, moved to the end, previewed, or selected in
+  the library. Played and on-air rows stay where they are. With two or more rows selected a **selection bar** appears
+  under the playlist header: count and total length, *Play next*, *To the end*, *Preview*, *In library*, *Delete* and
+  ✕; in a narrow dock *Play next* and *Delete* become icons and the rest go into *More*. Esc clears the selection,
+  Ctrl+A selects only the rows still waiting.
+- **Keyboard cue editing in the item editor**: 1 / 2 / 3 select cue in, intro end or outro (the current one is shown
+  in bold with ▸); ← → move it by 0.1 s, with Shift by 1 s, with Alt by 10 ms; Enter jumps into the time field, which
+  now shows and accepts minutes (1:23.45, or plain seconds 83.45); P plays from 3 s before the marker; M moves the
+  marker to the playback position (or the selected point). The hint's tooltip lists the keys.
+- **Settings export / import** (*Tools → Export settings… / Import settings…*): the settings stored on this computer
+  (layouts and panels, audio devices and mixer, MIDI mappings, webhooks, stream/recording/backup, connections, analysis)
+  to a JSON file, by group; passwords and tokens only when ticked. Import lets you choose the groups and applies them
+  at the next start (so the running program can't overwrite them on exit).
+- **Start-up timing in the log**: one line after every start, e.g. *Start-up: 1.3 s*, listing each step that took
+  0.3 s or more (preparing the program, checking the SQL server, opening the database, loading the library, audio
+  devices, MIDI, playlist …); a warning if the start took 8 s or more.
+- **Fixed: a new database could not be opened again.** Databases created by 0.40–0.42.1 got schema number 17
+  although they already had the transition columns, so the second start failed with *duplicate column name: trans*.
+  New databases now get the right number, and affected ones are repaired automatically.
+
 ## 0.42.1
 - **macOS version (Apple Silicon)**: Éter now also runs on M1/M2/M3/M4 Macs (macOS 14 or newer), the whole program
   like on Linux and Windows, the remote editor included. The GitHub workflow builds `Eter-<version>-macos-arm64.dmg`

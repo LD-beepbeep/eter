@@ -2,6 +2,7 @@
 #include "Decoder.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -277,6 +278,200 @@ int estimateKey(const std::string &path, const std::atomic<bool> &cancel, double
     if (confidence) *confidence = std::clamp(best - second, 0.0, 1.0);
     if (best < 0.5) return 0;                             // nincs határozott hangnem (beszéd, zaj, ütemek)
     return bestKey;
+}
+
+int64_t estimateIntroMs(const std::string &path, double bpm, const std::atomic<bool> &cancel, std::string *debug)
+{
+    Decoder dec;
+    if (!dec.open(path)) return 0;
+    const int64_t dur = dec.durationFrames();
+    const int64_t want = std::min<int64_t>(int64_t(kRate) * 90, dur * 6 / 10);
+    if (want < int64_t(kRate) * 15) return 0;               // túl rövid (jingle, sweeper)
+
+    // 24 kHz-re ritkítva: közép (M) és oldal (S) jel.
+    constexpr int dec2 = 2;
+    constexpr double rate = double(kRate) / dec2;
+    std::vector<float> mid, side;
+    mid.reserve(size_t(want / dec2) + 16);
+    side.reserve(size_t(want / dec2) + 16);
+    std::vector<float> buf(size_t(4096) * 2);
+    int64_t done = 0;
+    float am = 0.f, as = 0.f;
+    int accN = 0;
+    while (done < want) {
+        if (cancel.load()) return 0;
+        const int n = dec.read(buf.data(), int(std::min<int64_t>(4096, want - done)));
+        if (n <= 0) break;
+        for (int i = 0; i < n; ++i) {
+            const float l = buf[size_t(i) * 2], r = buf[size_t(i) * 2 + 1];
+            am += 0.5f * (l + r);
+            as += 0.5f * (l - r);
+            if (++accN == dec2) {
+                mid.push_back(am / dec2);
+                side.push_back(as / dec2);
+                am = as = 0.f;
+                accN = 0;
+            }
+        }
+        done += n;
+    }
+    constexpr int N = 2048, hop = 1024;                     // ~85 ms ablak, ~43 ms lépés
+    constexpr double fps = rate / hop;
+    if (mid.size() < size_t(rate * 15)) return 0;
+
+    constexpr int kBands = 16;
+    int bandOf[N / 2];
+    for (int k = 0; k < N / 2; ++k) {
+        const double f = k * rate / N;
+        bandOf[k] = f < 80 || f > 10000 ? -1 : std::min(kBands - 1, int(kBands * std::log(f / 80.0) / std::log(10000.0 / 80.0)));
+    }
+    const int vLo = int(250 * N / rate), vHi = int(3500 * N / rate);
+    std::vector<float> window(N);
+    for (int i = 0; i < N; ++i) window[size_t(i)] = float(0.5 - 0.5 * std::cos(2 * 3.14159265358979323846 * i / (N - 1)));
+
+    struct Frame {
+        double band[kBands];
+        double voc;      // az ének sávjának harmonikus (nem ütős) része, a teljes harmonikushoz mérve (dB)
+        double vocAbs;   // ugyanez abszolút (dB)
+        double centre;   // az ének sávja: közép a széleshez (oldal) képest (dB)
+        double flux;     // a spektrum növekedése (hangindítás)
+        double loud;
+    };
+    std::vector<Frame> fr;
+    // A közép amplitúdó-spektruma 5 kHz-ig a harmonikus/ütős szétválasztáshoz (időbeli és frekvencia menti medián).
+    const int kMax = std::min(N / 2, int(5000 * N / rate));
+    std::vector<float> spec;
+    std::vector<std::complex<float>> sm(N), ss(N);
+    std::vector<double> prevMag(N / 2, 0.0);
+    for (size_t start = 0; start + N <= mid.size(); start += hop) {
+        if (cancel.load()) return 0;
+        for (int i = 0; i < N; ++i) {
+            sm[size_t(i)] = {mid[start + size_t(i)] * window[size_t(i)], 0.f};
+            ss[size_t(i)] = {side[start + size_t(i)] * window[size_t(i)], 0.f};
+        }
+        fft(sm);
+        fft(ss);
+        Frame f{};
+        double total = 1e-9, vm = 1e-9, vs = 1e-9, flux = 0;
+        for (int k = 1; k < N / 2; ++k) {
+            const double m2 = std::norm(sm[size_t(k)]);
+            const double mag = std::sqrt(m2);
+            if (bandOf[k] >= 0) f.band[bandOf[k]] += m2;
+            total += m2;
+            if (k >= vLo && k <= vHi) {
+                vm += m2;
+                vs += std::norm(ss[size_t(k)]);
+            }
+            if (k < kMax) spec.push_back(float(mag));
+            flux += std::max(0.0, mag - prevMag[size_t(k)]);
+            prevMag[size_t(k)] = mag;
+        }
+        for (double &b : f.band) b = 10 * std::log10(1e-9 + b);
+        f.centre = 10 * std::log10(vm / vs);
+        f.flux = flux;
+        f.loud = 10 * std::log10(total);
+        fr.push_back(f);
+    }
+    {
+        // Harmonikus rész: ahol a bin időben (±8 keret) stabilabb, mint frekvenciában (±8 bin) – a dob kiesik.
+        const int K = kMax - 1, T = int(fr.size()), h = 8;
+        auto at = [&](int t, int k) { return spec[size_t(t) * size_t(K) + size_t(k)]; };
+        std::vector<float> tmp;
+        tmp.reserve(2 * h + 1);
+        for (int t = 0; t < T; ++t) {
+            if (cancel.load()) return 0;
+            double hv = 1e-9, ht = 1e-9;
+            for (int k = 0; k < K; ++k) {
+                tmp.clear();
+                for (int u = std::max(0, t - h); u <= std::min(T - 1, t + h); ++u) tmp.push_back(at(u, k));
+                std::nth_element(tmp.begin(), tmp.begin() + long(tmp.size() / 2), tmp.end());
+                const double H = tmp[tmp.size() / 2];
+                tmp.clear();
+                for (int j = std::max(0, k - h); j <= std::min(K - 1, k + h); ++j) tmp.push_back(at(t, j));
+                std::nth_element(tmp.begin(), tmp.begin() + long(tmp.size() / 2), tmp.end());
+                const double P = tmp[tmp.size() / 2];
+                const double m = at(t, k), mask = H * H / (H * H + P * P + 1e-12);
+                const double e = m * m * mask;
+                ht += e;
+                if (k + 1 >= vLo && k + 1 <= vHi) hv += e;
+            }
+            fr[size_t(t)].voc = 10 * std::log10(hv / ht);
+            fr[size_t(t)].vocAbs = 10 * std::log10(hv);
+        }
+    }
+    const int n = int(fr.size());
+    const int W = int(3.0 * fps);                           // 3 mp a pont előtt és után
+    const int from = std::max(W, int(5.0 * fps)), to = std::min(n - W, int(60.0 * fps));
+    if (to <= from) return 0;
+    // Csendes rész (például a szám végén) nem számít: a hangos rész átlaga kell hozzá.
+    double loudMax = -1e9;
+    for (const Frame &f : fr) loudMax = std::max(loudMax, f.loud);
+
+    // Előre összegzett tömbök a gyors átlagoláshoz.
+    std::vector<std::array<double, kBands + 3>> pre(size_t(n) + 1);
+    for (int i = 0; i < n; ++i) {
+        for (int b = 0; b < kBands; ++b) pre[size_t(i) + 1][size_t(b)] = pre[size_t(i)][size_t(b)] + fr[size_t(i)].band[b];
+        pre[size_t(i) + 1][kBands] = pre[size_t(i)][kBands] + fr[size_t(i)].voc;
+        pre[size_t(i) + 1][kBands + 1] = pre[size_t(i)][kBands + 1] + fr[size_t(i)].centre;
+        pre[size_t(i) + 1][kBands + 2] = pre[size_t(i)][kBands + 2] + fr[size_t(i)].vocAbs;
+    }
+    auto mean = [&](int a, int b, int c) { return (pre[size_t(b)][size_t(c)] - pre[size_t(a)][size_t(c)]) / double(b - a); };
+    std::vector<double> nov(size_t(n), 0.0), vinc(size_t(n), 0.0);
+    for (int t = from; t < to; ++t) {
+        double d = 0;
+        for (int b = 0; b < kBands; ++b) {
+            const double x = mean(t, t + W, b) - mean(t - W, t, b);
+            d += x * x;
+        }
+        nov[size_t(t)] = std::sqrt(d / kBands);              // átlagos sávonkénti változás (dB)
+        vinc[size_t(t)] = (mean(t, t + W, kBands) - mean(t - W, t, kBands))
+                          + 0.3 * (mean(t, t + W, kBands + 2) - mean(t - W, t, kBands + 2))
+                          + 0.3 * (mean(t, t + W, kBands + 1) - mean(t - W, t, kBands + 1));
+    }
+    // Pontszám: a hangkép változása, ha közben az ének sávja (középen) erősödik; a gyengülés büntet.
+    int best = -1;
+    double bestScore = 0;
+    for (int t = from; t < to; ++t) {
+        if (fr[size_t(t)].loud < loudMax - 30) continue;
+        const double v = vinc[size_t(t)];
+        const double score = v > 0 ? nov[size_t(t)] * 0.5 + v * 1.5 : nov[size_t(t)] * 0.5 + v * 3.0;
+        if (score > bestScore) {
+            bestScore = score;
+            best = t;
+        }
+    }
+    if (std::getenv("ETER_INTRO_DEBUG"))
+        for (int t = from; t < to; t += int(fps / 2))
+            std::fprintf(stderr, "  %5.1f mp: változás %5.2f, ének %+5.2f, hangos %5.1f\n", t / fps, nov[size_t(t)], vinc[size_t(t)], fr[size_t(t)].loud - loudMax);
+    if (debug) {
+        char line[200];
+        std::snprintf(line, sizeof line, "legjobb: %.2f mp, pontszám %.2f (változás %.2f dB, ének %+.2f dB)",
+                      best < 0 ? 0.0 : best / fps, bestScore, best < 0 ? 0.0 : nov[size_t(best)], best < 0 ? 0.0 : vinc[size_t(best)]);
+        *debug = line;
+    }
+    // Határozott váltás kell, és az ének sávjának erősödése; különben nincs javaslat.
+    // (Ha a hangkép nagyon megváltozik – például az ének a dobokkal együtt indul –, kisebb ének-erősödés is elég.)
+    if (best < 0) return 0;
+    const double bn = nov[size_t(best)], bv = vinc[size_t(best)];
+    if (!((bv >= 1.0 && bn >= 4.0) || (bv >= 0.5 && bn >= 8.0))) return 0;
+    // A pont pontosítása: a legnagyobb hangkép-változás ±0,5 mp-en belül (az ének jelzője időben elkent).
+    {
+        const int r = int(0.5 * fps);
+        int at = best;
+        for (int t = std::max(from, best - r); t <= std::min(to - 1, best + r); ++t)
+            if (nov[size_t(t)] > nov[size_t(at)]) at = t;
+        best = at;
+    }
+    // Igazítás a legközelebbi erős hangindításhoz (±0,3 mp; ütemes zenénél ez jellemzően az ütés).
+    const int r = int((bpm > 0 ? 0.3 : 0.2) * fps);
+    int at = best;
+    double peak = -1;
+    for (int t = std::max(1, best - r); t <= std::min(n - 1, best + r); ++t)
+        if (fr[size_t(t)].flux > peak) {
+            peak = fr[size_t(t)].flux;
+            at = t;
+        }
+    return int64_t(std::llround(at * hop / rate * 1000.0));
 }
 
 } // namespace eter

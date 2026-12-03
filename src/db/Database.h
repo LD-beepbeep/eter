@@ -38,6 +38,10 @@ struct Item {
     int vocal = 0;                  // ének (core/Vocal.h); 0 = nem ismert
     int dayparts = 0;               // napszakok bitmaszkja (lásd daypartOf); 0 = bármikor szólhat
     QString volumeEnv;              // hangerőgörbe (core/VolumeEnvelope.h: "ms:dB;…"); üres = változatlan hangerő
+    qint64 autoIntroMs = -1;        // az intró-felismerés javaslata; −1 = nem nézte, 0 = nem talált
+    qint64 addedAt = 0;             // mikor került a hangtárba (unix mp)
+    int playCount = 0;
+    qint64 fileSize = 0;
     // Ennyi ideig tölti ki az adást: a mix pontig, ennek híján a teljes hossz egy becsült átfedéssel.
     qint64 airMs() const { return mixOutMs > 0 ? mixOutMs : std::max<qint64>(0, durationMs - (durationMs > 30000 ? 3000 : 0)); }
 };
@@ -46,6 +50,8 @@ struct AnalysisJob {
     int id = 0;
     QString path;
     bool needBpm = false, needKey = false;
+    bool needIntro = false;
+    double bpm = 0;                 // a már ismert tempó (az intró végének ütemhez igazításához)
 };
 
 // Számkérés a weboldalról (Beállítások → Weboldal).
@@ -225,7 +231,7 @@ public:
     explicit Database(QObject *parent = nullptr);
     ~Database() override;
 
-    static constexpr int kSchemaVersion = 18;   // a legújabb séma (PRAGMA user_version)
+    static constexpr int kSchemaVersion = 19;   // a legújabb séma (PRAGMA user_version)
     bool open(const QString &path, QString *err = nullptr);
     QString path() const { return path_; }
 
@@ -270,13 +276,23 @@ public:
     void fillAlbumYear(int itemId, const QString &album, int year);
     QHash<int, QPair<QString, int>> albumYears();             // elem → (album, év); üres/0 = nincs
     // Háttérelemzés (tempó, hangnem): a még meg nem nézett zenék, a számlálók és az eredmény mentése.
-    QVector<AnalysisJob> analysisJobs(int version, int limit);
-    void analysisCounts(int version, int *pending, int *total);
+    // intro: az intró-felismerés is be van kapcsolva (Beállítások → Elemzés).
+    QVector<AnalysisJob> analysisJobs(int version, int limit, bool intro = false);
+    void analysisCounts(int version, int *pending, int *total, bool intro = false);
     void setItemAnalysis(int itemId, int version, double bpm, int key);
     void resetAnalysis();
+    void resetAnalysis(const QVector<int> &ids);          // a kijelöltek újraelemzése (a hangtár tömeges műveletei)
+    // Intró-javaslat (0 = nem talált); apply: be is írja intróként, ha ott még nincs semmi.
+    void setItemAutoIntro(int itemId, qint64 ms, bool apply);
+    int acceptAutoIntros(const QVector<int> &ids);        // a javaslatok elfogadása, ahol még nincs intró; hány lett
     // introMs: 0 = nincs; outroMs (az outro kezdete, vagyis a mix pont): 0 = automatikus.
     void setItemMarkers(int id, qint64 cueInMs, qint64 introMs, qint64 outroMs);
     bool deleteItem(int id, QString *err = nullptr);
+    // Duplikátumok összevonása: a removeIds elemek minden hivatkozása a keepId-re kerül, utána törlődnek a hangtárból
+    // (a fájlok maradnak). Hány elemet vont össze.
+    int mergeItems(int keepId, const QVector<int> &removeIds, QString *err = nullptr);
+    // Az elem adatainak tömeges javítása: a cím (üres: marad) és az előadó.
+    void setItemTitleArtist(int id, const QString &title, const QString &artist);
     void setItemDuration(int id, qint64 ms);
     void setItemAutoMix(int id, qint64 mixOutMs);
     void beginBatch();
@@ -402,6 +418,7 @@ public:
 signals:
     void categoriesChanged();
     void itemsChanged();
+    void itemsMerged(const QHash<int, int> &removedToKept);   // duplikátumok összevonása után
     void clocksChanged();
     void savedPlaylistsChanged();
     void timedEventsChanged();

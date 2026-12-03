@@ -5,6 +5,8 @@
 #include "audio/Engine.h"
 #include "db/Database.h"
 #include "ui/Library.h"
+#include "ui/CommandPalette.h"
+#include "ui/SettingsTransfer.h"
 #include "ui/MainWindow.h"
 #include "core/BadFiles.h"
 #include "stream/StreamManager.h"
@@ -400,6 +402,7 @@ int main(int argc, char **argv)
         // 100 % alatt (1-nél kisebb szorzó) a Qt hibásan rajzol (elcsúszott, levágott elemek): ott nincs méretezés.
         if (pct > 100 && pct <= 200) qputenv("QT_SCALE_FACTOR", QByteArray::number(pct / 100.0, 'f', 2));
     }
+    elog::startupMark("start");
     std::unique_ptr<QCoreApplication> holder(headless ? new QCoreApplication(argc, argv)
                                                       : new EterApplication(argc, argv));
     QCoreApplication &app = *holder;
@@ -425,6 +428,10 @@ int main(int argc, char **argv)
     }
     // Az előző összeomlást okozó hangfájl a kihagyandók közé (hogy ne omoljon össze újra és újra ugyanattól).
     badfiles::init();
+    // Importált beállítások (Eszközök → Beállítások importálása): az előző futás készítette elő.
+    if (!headless)
+        if (const int n = settingsx::applyPending(); n > 0)
+            elog::info(QStringLiteral("Indítás"), QStringLiteral("Importált beállítások betöltve: %1 kulcs").arg(n));
 
     // A felület nyelve: alapból angol, a Beállításokban váltható (újraindítás után érvényes).
     // A fejlesztői forgatókönyvek a magyar feliratokra hivatkoznak, ezért azok magyarul futnak.
@@ -700,6 +707,7 @@ int main(int argc, char **argv)
                                 "játszaná egyszerre, ezért ez a példány nem indul el.").arg(pid));
         return 1;
     }
+    elog::startupMark("a program előkészítése");
     // Külső SQL szerver: ha a szerveren egy másik gép újabb adatot hagyott, az lesz az importálandó adatbázis.
     const bool sqlActive = sqlsrv::startupCheck(dbPath, !qEnvironmentVariableIsSet("ETER_SQL_NONINTERACTIVE"));
     {
@@ -710,6 +718,7 @@ int main(int argc, char **argv)
         else if (pending)
             std::fprintf(stderr, "Importált adatbázis a helyén: %s\n", qPrintable(dbPath));
     }
+    elog::startupMark("SQL szerver ellenőrzése");
     if (!db.open(dbPath, &dbErr)) {
         QMessageBox::critical(nullptr, QStringLiteral("Éter"),
                               TR("Az adatbázis nem nyitható meg:\n%1\n\n%2").arg(dbPath, dbErr));
@@ -733,11 +742,14 @@ int main(int argc, char **argv)
         if (qEnvironmentVariableIsSet("ETER_ENC_PFL")) QSettings().setValue(QStringLiteral("audio/pfl"), qEnvironmentVariable("ETER_ENC_PFL"));
     }
     if (qEnvironmentVariableIsSet("ETER_STRIP")) QSettings().setValue(QStringLiteral("ui/playerStrip"), qEnvironmentVariable("ETER_STRIP") != QLatin1String("0"));
+    elog::startupMark("adatbázis megnyitása");
     MainWindow window(&db, parser.value(backendOpt));
+    elog::startupMark("főablak összeállítása");
     ServerSync serverSync(dbPath);
     window.setServerSync(&serverSync);
     if (sqlActive) serverSync.start();
     window.show();
+    QTimer::singleShot(0, &window, [] { elog::startupDone(); });
     if (qEnvironmentVariableIsSet("ETER_DIAG")) {
         // Hibakereséshez: a képernyő, a méretezés és a betűk adatai, majd a főbb elemek helye (a terminálba).
         QTimer::singleShot(3000, &window, [&window] {
@@ -760,6 +772,44 @@ int main(int argc, char **argv)
             }
             std::fflush(stdout);
         });
+    }
+    if (qEnvironmentVariableIsSet("ETER_SETTINGS_TEST")) {
+        // Fejlesztéshez: a beállítások exportálása és visszatöltése (XDG_CONFIG_HOME egy próbamappára állítva).
+        QSettings s;
+        s.setValue("window/testState", QByteArray("\x01\x02\xff state", 10));
+        s.setValue("window/testSize", QSize(640, 480));
+        s.setValue("sql/password", "titok");
+        s.setValue("midi/testMap", QStringList{"a", "b"});
+        s.setValue("ui/testNum", 42);
+        int n = 0, ns = 0;
+        const QJsonObject plain = settingsx::exportSettings(settingsx::groups(), false, &n);
+        const QJsonObject all = settingsx::exportSettings(settingsx::groups(), true, &ns);
+        std::printf("export: %d kulcs (jelszóval %d), jelszó a sima exportban: %s\n", n, ns,
+                    plain.value("settings").toObject().contains("sql/password") ? "IGEN (hiba)" : "nincs");
+        QStringList cnt;
+        const QHash<QString, int> by = settingsx::countByGroup(all);
+        for (const QString &g : settingsx::groups()) cnt << QStringLiteral("%1=%2").arg(g).arg(by.value(g));
+        std::printf("csoportok: %s\n", qPrintable(cnt.join(' ')));
+        s.clear();
+        s.sync();
+        const int back = settingsx::importSettings(all, {"ui", "midi", "net"});
+        std::printf("vissza (ui, midi, net): %d kulcs; state=%s size=%dx%d map=%s num=%d jelszó=%s window/testSize a felülethez: %s\n", back,
+                    s.value("window/testState").toByteArray().toHex().constData(), s.value("window/testSize").toSize().width(),
+                    s.value("window/testSize").toSize().height(), qPrintable(s.value("midi/testMap").toStringList().join(',')),
+                    s.value("ui/testNum").toInt(), qPrintable(s.value("sql/password").toString()), qPrintable(settingsx::groupOf("window/testSize")));
+        std::fflush(stdout);
+        return 0;
+    }
+    if (qEnvironmentVariableIsSet("ETER_INTRO_TEST")) {
+        // Fejlesztéshez: az intró felismerése (ETER_INTRO_TEST = fájlok „;”-vel elválasztva).
+        std::atomic<bool> cancel{false};
+        for (const QString &f : qEnvironmentVariable("ETER_INTRO_TEST").split(';', Qt::SkipEmptyParts)) {
+            std::string dbg;
+            const int64_t ms = eter::estimateIntroMs(f.toStdString(), 0, cancel, &dbg);
+            std::printf("%s: %s → %.2f mp\n", qPrintable(QFileInfo(f).fileName()), dbg.c_str(), ms / 1000.0);
+        }
+        std::fflush(stdout);
+        return 0;
     }
     if (qEnvironmentVariableIsSet("ETER_MIXDOWN_TEST")) {
         // Fejlesztéshez: a mixdown. A fájlok sorban (a „vt” nevű a 2. átmenet voice trackje), az átmenetek, majd
@@ -2483,6 +2533,263 @@ int main(int argc, char **argv)
             });
             poll->start(500);
             Q_UNUSED(dlg);
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_MULTI_TEST")) {
+        // Fejlesztéshez: több kijelölt sor húzása és törlése a playlistben (az ETER_TRANS_TEST playlistjével).
+        QTimer::singleShot(5000, &window, [&window] {
+            PlaylistTable *table = nullptr;
+            for (PlaylistTable *t : window.findChildren<PlaylistTable *>())
+                if (!table || t->rowCount() > table->rowCount()) table = t;
+            QVector<int> items;
+            for (int v = 0; v < table->rowCount(); ++v)
+                if (table->rowHeight(v) == 48) items << v;
+            auto pick = [&](std::initializer_list<int> which) {
+                table->clearSelection();
+                QItemSelection sel;
+                for (int k : which) sel.select(table->model()->index(items[k], 0), table->model()->index(items[k], table->columnCount() - 1));
+                table->setCurrentCell(items[*which.begin()], 0);
+                table->selectionModel()->select(sel, QItemSelectionModel::Select);
+                QApplication::processEvents();
+            };
+            auto dump = [&](const char *what) {
+                std::printf("%s:\n%s\n", what, qPrintable(window.rowSummaryForTest().mid(0, 10).join("\n")));
+            };
+            dump("előtte");
+            pick({5, 7, 8});                                  // három várakozó sor
+            emit table->rowMoved(items[5], items[2]);         // húzás a 3. sor elé
+            QApplication::processEvents();
+            dump("a három sor áthúzva a 3. elé");
+            pick({0, 3, 4});                                  // az adásban lévő + kettő
+            QKeyEvent del(QEvent::KeyPress, Qt::Key_Delete, Qt::NoModifier);
+            QApplication::sendEvent(table, &del);
+            QApplication::processEvents();
+            dump("törlés (az adásban lévő marad)");
+            std::fflush(stdout);
+            QApplication::exit(0);
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_CUEKEY_TEST")) {
+        // Fejlesztéshez: a jelölők billentyűs léptetése az elemszerkesztőben (az ETER_TRANS_TEST playlistjével).
+        QTimer::singleShot(4000, &window, [&window] {
+            QSqlQuery q("SELECT id FROM items WHERE title = 'Dal0' LIMIT 1");
+            const int id = q.next() ? q.value(0).toInt() : 0;
+            ItemEditorDialog *dlg = window.openItemEditor(id);
+            if (!dlg) { std::printf("nincs szerkesztő\n"); QApplication::exit(1); return; }
+            auto wait = std::make_shared<QTimer>();
+            QObject::connect(wait.get(), &QTimer::timeout, dlg, [dlg, wait] {
+                if (!dlg->waveReady()) return;
+                wait->stop();
+                auto spins = dlg->findChildren<QDoubleSpinBox *>();
+                auto dump = [&](const char *what) {
+                    QStringList v;
+                    for (QDoubleSpinBox *s : spins) if (s->decimals() == 2) v << s->text();
+                    std::printf("%-28s %s\n", what, qPrintable(v.join("  ")));
+                };
+                auto key = [&](int k, Qt::KeyboardModifiers m = Qt::NoModifier) {
+                    QKeyEvent e(QEvent::KeyPress, k, m);
+                    QApplication::sendEvent(dlg, &e);
+                    QApplication::processEvents();
+                };
+                dlg->setFocus();
+                dump("kezdet");
+                key(Qt::Key_Right); dump("cue in +0,1");
+                key(Qt::Key_Right, Qt::ShiftModifier); dump("cue in +1");
+                key(Qt::Key_2); key(Qt::Key_Right, Qt::ShiftModifier); key(Qt::Key_Right, Qt::ShiftModifier); dump("2: intró +2");
+                key(Qt::Key_Left, Qt::AltModifier); dump("intró -10 ms");
+                key(Qt::Key_3); key(Qt::Key_Left, Qt::ShiftModifier); dump("3: outro -1");
+                for (QDoubleSpinBox *s : spins) if (s->decimals() == 2) {   // begépelés: 1:02.5 és 7,25
+                    s->findChild<QLineEdit *>()->setText("0:03.5"); s->interpretText(); break;
+                }
+                dump("cue in = 0:03.5 begépelve");
+                dlg->grab().save(qEnvironmentVariable("ETER_CUEKEY_TEST"));
+                std::fflush(stdout);
+                QApplication::exit(0);
+            });
+            wait->start(200);
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_LIBTOOLS_TEST")) {
+        // Fejlesztéshez: a hangtár szűrői, javításai és a duplikátumok összevonása (az ETER_TRANS_TEST adataival).
+        // ETER_LIBTOOLS_TEST = a képek mappája.
+        QTimer::singleShot(4500, &window, [&window] {
+            const QString dir = qEnvironmentVariable("ETER_LIBTOOLS_TEST");
+            Database *db = window.database();
+            LibraryPanel *lib = window.library();
+            auto fix = [](bool (*f)(QString &, QString &), QString t, QString a) {
+                const bool ch = f(t, a);
+                std::printf("  %-6s → „%s” / „%s”\n", ch ? "javít" : "marad", qPrintable(a), qPrintable(t));
+            };
+            std::printf("javítások:\n");
+            fix(fixSplitArtist, QStringLiteral("01-Infernal - Self Control"), QString());
+            fix(fixSplitArtist, QStringLiteral("Calvin_Harris_-_Feel_So_Close"), QString());
+            fix(fixCapitals, QStringLiteral("I WANT TO BREAK FREE (live)"), QStringLiteral("QUEEN"));
+            fix(fixCapitals, QStringLiteral("Lovers in the Night"), QStringLiteral("McCartney"));
+            fix(fixSpaces, QStringLiteral("  Houdini  (Extended) "), QStringLiteral("Dua  Lipa"));
+            std::printf("kulcs: %s | %s\n", qPrintable(duplicateKey("The Tears For Fears", "Shout (U.S. Remix) [12\"]").replace(QChar(0x1f), '|')),
+                        qPrintable(duplicateKey("Tears for Fears", "SHOUT feat. Someone").replace(QChar(0x1f), '|')));
+            // Egy név szerinti duplikátum (más fájl), egy előadó nélküli elem, és egy intró-javaslat.
+            Item it = db->items().first();
+            it.path = dir + "/masolat.mp3";
+            QFile::copy(qEnvironmentVariable("ETER_TRANS_TEST") + "/jingle.mp3", it.path);
+            it.title = QStringLiteral("dal0 (Radio Edit)");
+            it.artist = QStringLiteral("DAL0");
+            const int dupId = db->addItem(it);
+            db->setItemAutoIntro(db->items()[2].id, 7300, false);
+            db->notifyItemsChanged();
+            QApplication::processEvents();
+            std::printf("szűrők:\n");
+            for (const QString &k : LibraryModel::smartKeys()) {
+                lib->setSmartFilter(k);
+                QApplication::processEvents();
+                auto *view = lib->findChild<QTableView *>();
+                std::printf("  %-38s %d\n", qPrintable(LibraryModel::smartName(k)), view->model()->rowCount());
+            }
+            lib->setSmartFilter(QStringLiteral("dup"));
+            QApplication::processEvents();
+            auto *view = lib->findChild<QTableView *>();
+            view->selectAll();
+            QApplication::processEvents();
+            lib->grab().save(dir + "/lib-dup.png");
+            auto *dlg = new DuplicatesDialog(db, &window);
+            dlg->show();
+            QApplication::processEvents();
+            std::printf("duplikátum csoportok (hossz is): %d\n", dlg->groupCount());
+            dlg->findChild<QCheckBox *>(QString(), Qt::FindChildrenRecursively);
+            for (QCheckBox *c : dlg->findChildren<QCheckBox *>()) if (c->text().contains("±3")) c->setChecked(false);
+            QApplication::processEvents();
+            std::printf("duplikátum csoportok (hossz nélkül): %d\n", dlg->groupCount());
+            dlg->grab().save(dir + "/duplicates.png");
+            const int before = db->items().size();
+            dlg->mergeNow();
+            QApplication::processEvents();
+            QSqlQuery q("SELECT COUNT(DISTINCT item_id), COUNT(*) FROM playlist_entries");
+            q.next();
+            std::printf("összevonás: %d → %d elem; playlist: %d különböző elem, %d sor; a másolat (%d) megvan-e: %s\n", before,
+                        int(db->items().size()), q.value(0).toInt(), q.value(1).toInt(), dupId, db->item(dupId).id ? "igen" : "nem");
+            std::printf("playlist:\n%s\n", qPrintable(window.rowSummaryForTest().mid(0, 6).join("\n")));
+            std::fflush(stdout);
+            QApplication::exit(0);
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_PALETTE_TEST")) {
+        // Fejlesztéshez: a parancskereső (az ETER_TRANS_TEST adataival). ETER_PALETTE_TEST = a képek mappája.
+        QTimer::singleShot(4500, &window, [&window] {
+            const QString dir = qEnvironmentVariable("ETER_PALETTE_TEST");
+            CommandPalette *pal = window.openCommandPalette();
+            QApplication::processEvents();
+            std::printf("üres: %d találat\n", pal->resultCount());
+            pal->grab().save(dir + "/palette-empty.png");
+            for (const char *q : {"dal3", ">stream", ">beall", "#", "oldal mix"}) {
+                pal->setQuery(QString::fromUtf8(q));
+                QApplication::processEvents();
+                std::printf("„%s”: %d találat\n", q, pal->resultCount());
+            }
+            pal->setQuery(QStringLiteral("dal3"));
+            QApplication::processEvents();
+            pal->grab().save(dir + "/palette-dal.png");
+            pal->activateCurrent(1);   // Alt+Enter: következőnek
+            QApplication::processEvents();
+            std::printf("playlist:\n%s\n", qPrintable(window.rowSummaryForTest().mid(0, 5).join("\n")));
+            std::fflush(stdout);
+            QApplication::exit(0);
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_UNDO_TEST")) {
+        // Fejlesztéshez: visszavonás a playlistben (az ETER_TRANS_TEST playlistjével).
+        QTimer::singleShot(5000, &window, [&window] {
+            PlaylistTable *table = nullptr;
+            for (PlaylistTable *t : window.findChildren<PlaylistTable *>())
+                if (!table || t->rowCount() > table->rowCount()) table = t;
+            auto items = [&] {
+                QVector<int> v;
+                for (int r = 0; r < table->rowCount(); ++r)
+                    if (table->rowHeight(r) == 48) v << r;
+                return v;
+            };
+            auto pick = [&](std::initializer_list<int> which) {
+                const QVector<int> it = items();
+                table->clearSelection();
+                QItemSelection sel;
+                for (int k : which) sel.select(table->model()->index(it[k], 0), table->model()->index(it[k], table->columnCount() - 1));
+                table->setCurrentCell(it[*which.begin()], 0);
+                table->selectionModel()->select(sel, QItemSelectionModel::Select);
+                QApplication::processEvents();
+            };
+            auto dump = [&](const char *what) {
+                std::printf("%s (visszavonható: %d): %s\n", what, window.undoCount(), qPrintable(window.rowSummaryForTest().mid(0, 9).join(" ")));
+            };
+            dump("előtte");
+            pick({5, 7});
+            emit table->rowMoved(items()[5], items()[2]);
+            QApplication::processEvents();
+            dump("két sor áthúzva");
+            pick({3, 4});
+            QKeyEvent del(QEvent::KeyPress, Qt::Key_Delete, Qt::NoModifier);
+            QApplication::sendEvent(table, &del);
+            QApplication::processEvents();
+            dump("két sor törölve");
+            window.undoPlaylist();
+            dump("visszavonás");
+            window.undoPlaylist();
+            dump("visszavonás");
+            window.redoPlaylist();
+            dump("újra");
+            window.redoPlaylist();
+            dump("újra");
+            window.undoPlaylist();
+            window.undoPlaylist();
+            dump("2× visszavonás");
+            QSqlQuery q("SELECT COUNT(*) FROM playlist_entries");
+            q.next();
+            std::printf("sorok az adatbázisban: %d\n", q.value(0).toInt());
+            std::fflush(stdout);
+            QApplication::exit(0);
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_SELBAR_TEST")) {
+        // Fejlesztéshez: a playlist kijelölési sávja (az ETER_TRANS_TEST playlistjével). ETER_SELBAR_TEST = a képek mappája.
+        QTimer::singleShot(5000, &window, [&window] {
+            const QString dir = qEnvironmentVariable("ETER_SELBAR_TEST");
+            PlaylistTable *table = nullptr;
+            for (PlaylistTable *t : window.findChildren<PlaylistTable *>())
+                if (!table || t->rowCount() > table->rowCount()) table = t;
+            QWidget *bar = window.findChild<QWidget *>(QStringLiteral("selectionBar"));
+            QWidget *panel = bar->parentWidget();
+            QVector<int> it;
+            for (int r = 0; r < table->rowCount(); ++r)
+                if (table->rowHeight(r) == 48) it << r;
+            QItemSelection sel;
+            for (int k : {0, 3, 5, 6}) sel.select(table->model()->index(it[k], 0), table->model()->index(it[k], table->columnCount() - 1));
+            table->setFocus();
+            table->selectionModel()->select(sel, QItemSelectionModel::ClearAndSelect);
+            QApplication::processEvents();
+            std::printf("4 sor kijelölve: sáv látszik: %s\n", bar->isVisible() ? "igen" : "nem");
+            panel->setFixedWidth(900); QApplication::processEvents(); QApplication::processEvents(); panel->grab().save(dir + "/selbar-wide.png");
+            panel->setFixedWidth(440);
+            QApplication::processEvents();
+            QApplication::processEvents();
+            panel->grab().save(dir + "/selbar-narrow.png");
+            panel->setMinimumWidth(0);
+            panel->setMaximumWidth(QWIDGETSIZE_MAX);
+            QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+            QApplication::sendEvent(table, &esc);
+            QApplication::processEvents();
+            std::printf("Esc után: %d kijelölt, sáv: %s\n", int(table->selectionModel()->selectedRows().size()), bar->isVisible() ? "látszik" : "rejtve");
+            QKeyEvent all(QEvent::KeyPress, Qt::Key_A, Qt::ControlModifier);
+            QApplication::sendEvent(table, &all);
+            QApplication::processEvents();
+            std::printf("Ctrl+A: %d kijelölt (várakozó)\n", int(table->selectionModel()->selectedRows().size()));
+            std::printf("előtte: %s\n", qPrintable(window.rowSummaryForTest().mid(0, 9).join(" ")));
+            table->selectionModel()->select(QItemSelection(table->model()->index(it[6], 0), table->model()->index(it[7], table->columnCount() - 1)),
+                                            QItemSelectionModel::ClearAndSelect);
+            QApplication::processEvents();
+            for (QPushButton *b : bar->findChildren<QPushButton *>())
+                if (b->toolTip().contains(QStringLiteral("adásban lévő elem után"))) b->click();
+            QApplication::processEvents();
+            std::printf("Következőnek (7–8.): %s\n", qPrintable(window.rowSummaryForTest().mid(0, 9).join(" ")));
+            std::fflush(stdout);
+            QApplication::exit(0);
         });
     }
     if (qEnvironmentVariableIsSet("ETER_DBL_TEST")) {

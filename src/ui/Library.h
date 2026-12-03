@@ -8,6 +8,7 @@
 #include <QDialog>
 #include <QFrame>
 #include <QPointer>
+#include <QSet>
 #include <functional>
 
 class QCheckBox;
@@ -32,6 +33,21 @@ QIcon swatchIcon(const QColor &color);
 void fillColorCombo(QComboBox *combo);
 QVector<QPair<QString, QString>> paletteColors();   // név, #rrggbb
 
+// Hangtár-karbantartás (LibraryTools.cpp)
+// Az előadó + cím összevetéshez: kisbetűs, ékezet és írásjel nélkül, a zárójeles toldások („(Radio Edit)”) és a
+// „feat.” rész nélkül.
+QString duplicateKey(const QString &artist, const QString &title);
+struct DuplicateOptions {
+    bool byName = true;          // előadó + cím (toldások nélkül)
+    bool byFile = true;          // azonos fájl más helyen (méret + hossz)
+    bool sameLength = false;     // a név szerinti egyezéshez a hossz is (±3 mp)
+};
+QVector<QVector<int>> findDuplicateGroups(const QVector<Item> &items, const DuplicateOptions &o);   // elemindexek
+// Javítások a tömeges „Adatok javítása” menühöz; igaz, ha változott.
+bool fixSpaces(QString &title, QString &artist);
+bool fixCapitals(QString &title, QString &artist);
+bool fixSplitArtist(QString &title, QString &artist);   // „Előadó - Cím” a címben, üres előadóval
+
 class LibraryModel : public QAbstractTableModel {
     Q_OBJECT
 public:
@@ -40,6 +56,17 @@ public:
     void setFilter(int categoryId, const QString &text);
     const Item *itemAt(int row) const;
     int totalCount() const { return all_.size(); }
+    // Beépített szűrők (LibraryTools.cpp): "" minden elem, nointro, introsuggest, old90, never, missing, nobpmkey,
+    // noartist, short, long, dup, recent7.
+    static QStringList smartKeys();
+    static QString smartName(const QString &key);
+    void setSmart(const QString &key);
+    QString smart() const { return smart_; }
+    bool smartMatch(const QString &key, const Item &it) const;
+    int smartCount(const QString &key) const;
+    void setMissing(const QSet<int> &ids, bool known);
+    bool missingKnown() const { return missingKnown_; }
+    const QVector<Item> &allItems() const { return all_; }
 
     int rowCount(const QModelIndex & = {}) const override { return rows_.size(); }
     int columnCount(const QModelIndex & = {}) const override { return 9; }
@@ -57,6 +84,11 @@ private:
     QVector<int> rows_;              // indexek az all_ tömbbe
     int categoryId_ = 0;
     QString text_;
+    QString smart_;
+    QSet<int> missing_, dupIds_;
+    bool missingKnown_ = false;
+    bool dupDirty_ = true;
+    void computeDuplicates();
     int sortColumn_ = 1;
     Qt::SortOrder sortOrder_ = Qt::AscendingOrder;
 };
@@ -70,6 +102,7 @@ public:
     ~LibraryPanel() override { if (tempoCancel_) tempoCancel_->store(true); }
     void setFooter(QWidget *footer);
     QVector<int> selectedItemIds() const;
+    void selectItems(const QVector<int> &ids);   // a megadott elemek kijelölése (szükség esetén a szűrő törlésével)
     Item currentItem() const;
     bool hasFocusInTable() const;
 
@@ -106,6 +139,28 @@ private:
     void editDayparts(const QVector<int> &ids);
     void estimateTempo(const QVector<int> &ids, bool key = false);
     std::shared_ptr<std::atomic<bool>> tempoCancel_;
+
+    // Hangtár-karbantartás (LibraryTools.cpp): szűrők, mentett keresések, tömeges műveletek, duplikátumok.
+    QWidget *makeFilterButton();
+    QWidget *makeToolBars();
+    void showFilterMenu();
+    void applySmart(const QString &key);
+    void saveCurrentFilter();
+    void updateFilterBar();
+    void updateBulkBar();
+    void fixData(int mode);              // 0 szóközök, 1 nagy kezdőbetűk, 2 „Előadó - Cím” szétválasztása, 3 csere
+    void checkMissing();
+    void refilterNow();
+    class QToolButton *filterBtn_ = nullptr;
+    class QFrame *filterBar_ = nullptr, *bulkBar_ = nullptr;
+    QLabel *filterLabel_ = nullptr, *bulkLabel_ = nullptr;
+    QPushButton *bulkIntro_ = nullptr;
+    class FileCheck *fileCheck_ = nullptr;
+    int missingProgress_ = -1;           // a hiányzó fájlok keresése: hány %-nál tart (−1: nem fut)
+public:
+    void openDuplicates();
+    void setSmartFilter(const QString &key) { applySmart(key); }   // fejlesztői ellenőrzéshez is
+private:
 
     Database *db_;
     LibraryModel *model_;
@@ -165,6 +220,29 @@ private:
     QVector<int> ids_;
     int index_ = 0, added_ = 0, existing_ = 0, failed_ = 0, categoryId_ = 0;
     bool running_ = false;
+};
+
+// Duplikátumok keresése és összevonása (Hangtár → Szűrő → Duplikátumok…).
+class DuplicatesDialog : public QDialog {
+    Q_OBJECT
+public:
+    DuplicatesDialog(Database *db, QWidget *parent);
+    int groupCount() const;              // fejlesztői ellenőrzéshez
+    void mergeNow();                     // kérdés nélkül (fejlesztői ellenőrzéshez)
+
+signals:
+    void message(const QString &text);
+
+private:
+    void search();
+    void merge(bool ask);
+    void updateButton();
+    Database *db_;
+    QVector<Item> items_;
+    class QTreeWidget *tree_;
+    QCheckBox *byName_, *byFile_, *sameLength_;
+    QLabel *summary_;
+    QPushButton *merge_;
 };
 
 class CategoriesDialog : public QDialog {

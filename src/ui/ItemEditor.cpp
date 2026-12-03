@@ -30,11 +30,40 @@
 #include <QSpinBox>
 #include <QKeyEvent>
 #include <QSettings>
+#include <QRegularExpression>
 #include <QTimer>
 #include <QVBoxLayout>
 
 static QColor kMarkerColorAt(int i) { const QColor m[3] = {theme::green, theme::blue, theme::amber}; return m[i]; }
 static const char *kMarkerShort[3] = {"KEZDŐPONT", "INTRO VÉGE", "OUTRO"};
+
+// Idő megadása perc:másodpercben is („1:23.45”), vagy csak másodpercben („83.45”); kijelzés: 1:23.45.
+class TimeSpin : public QDoubleSpinBox {
+public:
+    using QDoubleSpinBox::QDoubleSpinBox;
+    QString textFromValue(double v) const override { return format(v); }
+    static QString format(double v)
+    {
+        const qint64 cs = std::llround(v * 100);
+        return QStringLiteral("%1:%2.%3").arg(cs / 6000).arg(cs / 100 % 60, 2, 10, QLatin1Char('0')).arg(cs % 100, 2, 10, QLatin1Char('0'));
+    }
+    double valueFromText(const QString &text) const override
+    {
+        QString t = text;
+        t.remove(suffix()).replace(QLatin1Char(','), QLatin1Char('.'));
+        t = t.trimmed();
+        const qsizetype colon = t.indexOf(QLatin1Char(':'));
+        if (colon < 0) return t.toDouble();
+        return t.left(colon).toInt() * 60.0 + t.mid(colon + 1).toDouble();
+    }
+    QValidator::State validate(QString &input, int &) const override
+    {
+        if (!specialValueText().isEmpty() && input == specialValueText()) return QValidator::Acceptable;
+        if (input.trimmed().isEmpty()) return QValidator::Intermediate;
+        static const QRegularExpression re(QStringLiteral("^\\s*(\\d{1,3}:)?\\d{0,3}([.,]\\d{0,3})?\\s*$"));
+        return re.match(input).hasMatch() ? QValidator::Acceptable : QValidator::Invalid;
+    }
+};
 
 static QString clock(qint64 ms)
 {
@@ -471,6 +500,7 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
     root->addSpacing(4);
     root->addWidget(markCaption);
     wave_ = new MarkerWave;
+    wave_->setFocusPolicy(Qt::ClickFocus);   // Enter a jelölő idejéből ide tér vissza: a nyilak újra léptetnek
     wave_->setDuration(durMs_);
     wave_->setAccessibleName(TR("Hullámforma a jelölőpontokkal"));
     wave_->setEnvelope(env::fromString(item_.volumeEnv));
@@ -495,7 +525,8 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
                                "kijelöli a pontot (lejátszás közben odaugrik)."));
     clickPlays_->setChecked(QSettings().value("editor/clickPlays", false).toBool());
     connect(clickPlays_, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("editor/clickPlays", on); });
-    auto *hint = new QLabel(TR("A jelölők a címkéjüknél vagy a vonaluknál fogva húzhatók · kattintás a hullámformán: a pont kijelölése · Szóköz: lejátszás"));
+    auto *hint = new QLabel(TR("A jelölők a címkéjüknél vagy a vonaluknál fogva húzhatók · kattintás a hullámformán: a pont kijelölése · Szóköz: lejátszás · 1–3, ← →: jelölők"));
+    hint->setToolTip(TR("Billentyűk a jelölőkhöz:\n1 / 2 / 3: cue in, intró vége, outro kiválasztása\n← →: ±0,1 mp · Shift: ±1 mp · Alt: ±10 ms\nEnter: pontos idő begépelése (1:23.45 vagy 83.45)\nP: meghallgatás a jelölő előtt 3 mp-cel\nM: a jelölő a lejátszási pozícióhoz (vagy a kijelölt ponthoz)\nSzóköz: előhallgatás indítása / leállítása"));
     hint->setObjectName("small");
     envBtn_ = new QPushButton(TR("Hangerőgörbe"));
     envBtn_->setCheckable(true);
@@ -541,17 +572,18 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
         dot->setStyleSheet(QStringLiteral("background: %1; border-radius: 3px;").arg(kMarkerColorAt(m).name()));
         auto *name = new QLabel(names[m]);
         name->setToolTip(tips[m]);
-        spin_[m] = new QDoubleSpinBox;
-        spin_[m]->setDecimals(1);
+        spin_[m] = new TimeSpin;
+        spin_[m]->setDecimals(2);                 // 10 ms pontosság (a léptetés Alt + nyíllal ennyi)
         spin_[m]->setSingleStep(0.1);
         spin_[m]->setRange(0, std::max(0.1, durMs_ / 1000.0));
-        spin_[m]->setSuffix(TR(" mp"));
         spin_[m]->setMinimumWidth(130);
         spin_[m]->setToolTip(tips[m]);
         spin_[m]->setAccessibleName(names[m]);
         if (!specials[m].isEmpty()) spin_[m]->setSpecialValueText(specials[m]);
         spin_[m]->setValue(values[m] / 1000.0);
         name->setBuddy(spin_[m]);
+        markerName_[m] = name;
+        spin_[m]->installEventFilter(this);       // fókuszba kerülve ez lesz a billentyűvel léptetett jelölő
         auto *here = new QPushButton(TR("Ide: lejátszási pozíció"));
         here->setToolTip(TR("A jelölő arra a pontra kerül, ahol az előhallgatás most tart"));
         auto *listen = new QPushButton(m == MarkerWave::Outro ? TR("▶ 3 mp-cel előtte") : TR("▶ Innen"));
@@ -577,7 +609,7 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
                 return;
             }
             const qint64 ms = playing_ ? engine_->source(eter::Engine::Pfl).position() * 1000 / eter::kRate : cursorMs_;
-            spin_[m]->setValue(ms / 100 / 10.0);
+            spin_[m]->setValue(ms / 1000.0);
         });
         connect(listen, &QPushButton::clicked, this, [this, m] {
             qint64 from = markerMs(m);
@@ -585,6 +617,18 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
             playFrom(from);
         });
         connect(clear, &QPushButton::clicked, this, [this, m] { spin_[m]->setValue(0); });
+        if (m == MarkerWave::Intro && item_.autoIntroMs > 0) {
+            // Az intró-felismerés javaslata (Beállítások → Elemzés): egy kattintással elfogadható.
+            auto *suggest = new QPushButton(TR("Javaslat: %1").arg(TimeSpin::format(item_.autoIntroMs / 1000.0)));
+            suggest->setObjectName("introSuggest");
+            suggest->setToolTip(TR("Az automatikus intró-felismerés becslése. Kattintás: ez lesz az intró vége "
+                                   "(előtte érdemes meghallgatni a „▶ Innen” gombbal)."));
+            grid->addWidget(suggest, m, 6);
+            connect(suggest, &QPushButton::clicked, this, [this, m] {
+                spin_[m]->setValue(item_.autoIntroMs / 1000.0);
+                setCurrentMarker(m);
+            });
+        }
     }
     grid->setColumnStretch(6, 1);
     wave_->setAutoOutro(item_.userMixOutMs > 0 ? 0 : item_.mixOutMs);
@@ -675,7 +719,11 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
     connect(save_, &QPushButton::clicked, this, [this] { save(); });
     connect(play_, &QPushButton::clicked, this, &ItemEditorDialog::togglePreview);
     connect(wave_, &MarkerWave::seekRequested, this, &ItemEditorDialog::seekTo);
-    connect(wave_, &MarkerWave::markerMoved, this, [this](int m, qint64 ms) { spin_[m]->setValue(ms / 1000.0); });
+    connect(wave_, &MarkerWave::markerMoved, this, [this](int m, qint64 ms) {
+        spin_[m]->setValue(ms / 1000.0);
+        setCurrentMarker(m);
+    });
+    setCurrentMarker(MarkerWave::CueIn);
 
     timer_ = new QTimer(this);
     timer_->setInterval(30);
@@ -777,11 +825,78 @@ void ItemEditorDialog::togglePreview()
     else playFrom(cursorMs_ >= 0 ? cursorMs_ : markerMs(MarkerWave::CueIn));
 }
 
+void ItemEditorDialog::setCurrentMarker(int m)
+{
+    if (m < 0 || m > 2) return;
+    currentMarker_ = m;
+    for (int i = 0; i < 3; ++i) {
+        if (!markerName_[i]) continue;
+        QFont f = markerName_[i]->font();
+        f.setBold(i == m);
+        markerName_[i]->setFont(f);
+        markerName_[i]->setText((i == m ? QStringLiteral("▸ ") : QString()) + markerName_[i]->text().remove(QStringLiteral("▸ ")));
+    }
+}
+
+bool ItemEditorDialog::eventFilter(QObject *obj, QEvent *ev)
+{
+    if (ev->type() == QEvent::FocusIn)
+        for (int m = 0; m < 3; ++m)
+            if (obj == spin_[m]) setCurrentMarker(m);
+    return QDialog::eventFilter(obj, ev);
+}
+
 void ItemEditorDialog::keyPressEvent(QKeyEvent *e)
 {
     // Szóköz: a szövegmezők és a gombok maguk kezelik (oda nem jut el); egyébként előhallgatás / leállítás.
     if (e->key() == Qt::Key_Space && e->modifiers() == Qt::NoModifier && !e->isAutoRepeat()) {
         togglePreview();
+        return;
+    }
+    // Jelölők billentyűvel: 1–3 választ (kezdőpont, intro vége, outro kezdete), a nyilak léptetik
+    // (0,1 mp; Shift: 1 mp; Alt: 10 ms), Enter: a pontos idő begépelése, P: meghallgatás, M: a lejátszófejhez.
+    const Qt::KeyboardModifiers mods = e->modifiers() & ~Qt::KeypadModifier;
+    if (mods == Qt::NoModifier && e->key() >= Qt::Key_1 && e->key() <= Qt::Key_3) {
+        setCurrentMarker(e->key() - Qt::Key_1);
+        return;
+    }
+    if ((e->key() == Qt::Key_Left || e->key() == Qt::Key_Right) && !qobject_cast<QComboBox *>(focusWidget())) {
+        const int dir = e->key() == Qt::Key_Left ? -1 : 1;
+        const qint64 step = mods & Qt::ShiftModifier ? 1000 : mods & Qt::AltModifier ? 10 : 100;
+        const int m = currentMarker_;
+        qint64 ms = markerMs(m);
+        if (m == MarkerWave::Outro && ms <= 0) ms = item_.mixOutMs;      // az automatikus pontból indul
+        spin_[m]->setValue(std::clamp<qint64>(ms + dir * step, 0, durMs_) / 1000.0);
+        return;
+    }
+    if ((e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) && mods == Qt::NoModifier) {
+        QWidget *f = focusWidget();
+        for (int m = 0; m < 3; ++m)
+            if (f && (f == spin_[m] || spin_[m]->isAncestorOf(f))) {
+                // A begépelt idő érvényes: a fókusz vissza a hullámformára, a nyilak megint léptetnek.
+                spin_[m]->interpretText();
+                wave_->setFocus();
+                return;
+            }
+        if (qobject_cast<QLineEdit *>(f) || qobject_cast<QComboBox *>(f)) {
+            QDialog::keyPressEvent(e);        // a szövegmezőkben az Enter a régi módon ment (alapgomb)
+            return;
+        }
+        spin_[currentMarker_]->setFocus();
+        spin_[currentMarker_]->selectAll();
+        return;
+    }
+    if (mods == Qt::NoModifier && e->key() == Qt::Key_P) {
+        const qint64 at = markerMs(currentMarker_) > 0 ? markerMs(currentMarker_)
+                        : currentMarker_ == MarkerWave::Outro ? item_.mixOutMs : 0;
+        playFrom(std::max<qint64>(0, at - 3000));
+        return;
+    }
+    if (mods == Qt::NoModifier && e->key() == Qt::Key_M) {
+        if (playing_ || cursorMs_ >= 0) {
+            const qint64 ms = playing_ ? engine_->source(eter::Engine::Pfl).position() * 1000 / eter::kRate : cursorMs_;
+            spin_[currentMarker_]->setValue(ms / 1000.0);
+        }
         return;
     }
     QDialog::keyPressEvent(e);

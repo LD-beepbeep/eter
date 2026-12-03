@@ -13,6 +13,8 @@ signals:
     void pathsDropped(const QStringList &paths, int at);
     void deletePressed();
     void homePressed();                                    // Home: vissza az adásban lévő elemhez (ha van, aki kezeli)
+    void escapePressed();                                  // Esc: a kijelölés megszüntetése (ha van, aki kezeli)
+    void selectAllPressed();                               // Ctrl+A: a várakozó sorok kijelölése (ha van, aki kezeli)
     void spacePressed();
     void viewGeometryChanged();                            // görgetés, átméretezés: a ráhelyezett elemek igazítása
 

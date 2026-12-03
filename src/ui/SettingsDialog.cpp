@@ -1751,6 +1751,31 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
         winNote->setWordWrap(true);
         root->addWidget(winNote);
 
+        auto *capIntro = new QLabel(TR("INTRÓ FELISMERÉSE"));
+        capIntro->setObjectName("caption");
+        root->addWidget(capIntro);
+        auto *introOn = new QCheckBox(TR("Automatikus intró-felismerés a jelöletlen zenéknél"));
+        introOn->setObjectName("analysisIntro");
+        introOn->setChecked(cur.intro);
+        root->addWidget(introOn);
+        auto *introApply = new QCheckBox(TR("A felismert intrót rögtön be is írja (különben csak javaslat)"));
+        introApply->setObjectName("analysisIntroApply");
+        introApply->setChecked(cur.introApply);
+        introApply->setEnabled(cur.intro);
+        auto *applyRowIntro = new QHBoxLayout;
+        applyRowIntro->addSpacing(24);
+        applyRowIntro->addWidget(introApply);
+        applyRowIntro->addStretch(1);
+        root->addLayout(applyRowIntro);
+        connect(introOn, &QCheckBox::toggled, introApply, &QWidget::setEnabled);
+        auto *introNote = new QLabel(TR("A háttérelemzés a szám első másfél percében megkeresi, hol lép be az ének (ahol a hangkép "
+                                        "megváltozik, és a középen szóló ének sávja megerősödik). Ez becslés: alapból csak javaslat, "
+                                        "amit az elemszerkesztőben vagy a hangtárban (Szűrő → Intró-javaslattal) lehet elfogadni. "
+                                        "A kézzel megjelölt intrót soha nem írja felül."));
+        introNote->setObjectName("small");
+        introNote->setWordWrap(true);
+        root->addWidget(introNote);
+
         auto *cap2 = new QLabel(TR("HANGNEM JELÖLÉSE"));
         cap2->setObjectName("caption");
         root->addWidget(cap2);
@@ -1792,6 +1817,8 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
             c.fromHour = from->value();
             c.toHour = to->value();
             c.camelot = notation->currentData().toBool();
+            c.intro = introOn->isChecked();
+            c.introApply = introApply->isChecked();
             const bool notationChanged = c.camelot != an->config().camelot;
             LibraryAnalyzer::saveConfig(c);
             an->configure(c);

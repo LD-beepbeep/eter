@@ -32,4 +32,9 @@ QString directory();        // a naplók mappája
 QString currentFile();      // a mai napló
 bool active();
 
+// Az indulás lépéseinek ideje (a lassú indulás felderítéséhez): startupMark minden lépés végén, startupDone a végén.
+// A napló egy sort kap az összidővel és a 0,3 mp-nél hosszabb lépésekkel; 8 mp fölött figyelmeztetésként.
+void startupMark(const char *step);
+void startupDone();
+
 } // namespace elog

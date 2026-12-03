@@ -27,6 +27,8 @@ public:
         bool useWindow = false;   // csak egy napi időablakban dolgozik
         int fromHour = 1, toHour = 6;
         bool camelot = true;      // a hangnem jelölése: Camelot (8A) vagy hagyományos (Am)
+        bool intro = false;       // automatikus intró-felismerés (alapból ki): javaslat a jelöletlen zenékhez
+        bool introApply = false;  // a felismert intrót rögtön be is írja (különben csak javaslat)
     };
     static Config loadConfig();
     static void saveConfig(const Config &c);
@@ -52,7 +54,7 @@ signals:
 private:
     void tick();
     void worker();
-    void finished(int id, double bpm, int key, qint64 ms);
+    void finished(int id, double bpm, int key, qint64 ms, bool didIntro, qint64 introMs);
     void refreshCounts();
 
     Database *db_;
@@ -67,7 +69,8 @@ private:
     struct Job {
         int id;
         std::string path;
-        bool bpm, key;
+        bool bpm, key, intro;
+        double knownBpm;
     };
     std::thread thread_;
     std::mutex mtx_;
