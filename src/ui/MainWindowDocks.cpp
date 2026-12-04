@@ -10,6 +10,9 @@
 #include "i18n.h"
 
 #include <QAction>
+#include <QApplication>
+#include <QSessionManager>
+#include <QTimer>
 #include <QDockWidget>
 #include <QInputDialog>
 #include <QJsonArray>
@@ -125,7 +128,43 @@ void MainWindow::setupDocks()
     }
     setLayoutLocked(QSettings().value(QStringLiteral("ui/dock/locked"), false).toBool());
     docksReady_ = true;
+    savedDockState_ = saved;
     fillWindowsMenu();
+    // Az elrendezés mentése nem csak szabályos kilépéskor: ha a gépet leállítják, vagy a program nem a bezárással
+    // áll le, az addigi elrendezés is megmarad. Félpercenként, ha változott (a panelek közötti elválasztó
+    // húzásáról nincs jelzés), és a rendszer leállásakor.
+    auto *t = new QTimer(this);
+    t->setInterval(30000);
+    connect(t, &QTimer::timeout, this, &MainWindow::saveDockLayout);
+    t->start();
+    connect(qApp, &QGuiApplication::commitDataRequest, this, [this](QSessionManager &) { saveDockLayout(); });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &MainWindow::saveDockLayout);
+}
+
+void MainWindow::saveDockLayout()
+{
+    if (!docksReady_ || !docking_ || !layoutReapplied_) return;
+    const QByteArray state = liveLayoutState();
+    if (state == savedDockState_) return;
+    savedDockState_ = state;
+    QSettings s;
+    s.setValue(QStringLiteral("ui/dock/state"), state);
+    s.setValue(QStringLiteral("ui/dock/visible"), liveVisibleDocks());
+}
+
+// Az első megjelenéskor a mentett elrendezés még egyszer: a konstruktorban a panelek méretét az ablak akkori (nem
+// végleges, például még nem teljes képernyős) méretéhez igazította, és az ablak felnagyításakor arányosan elcsúsztak.
+void MainWindow::showEvent(QShowEvent *e)
+{
+    QMainWindow::showEvent(e);
+    if (layoutReapplied_) return;
+    QTimer::singleShot(0, this, [this] {
+        if (layoutReapplied_) return;
+        layoutReapplied_ = true;
+        if (!docksReady_ || !docking_ || savedDockState_.isEmpty() || maxDock_) return;
+        const QStringList visible = QSettings().value(QStringLiteral("ui/dock/visible")).toStringList();
+        if (restoreDocks(savedDockState_, kDockVersion) && !visible.isEmpty()) applyVisibleDocks(visible);
+    });
 }
 
 // Az alaphelyzet: a megszokott főablak. Fölül a lejátszó (alatta az A/B/C sáv), az adásvezérlés, az óra és a keverő;

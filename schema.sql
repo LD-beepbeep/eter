@@ -72,7 +72,9 @@ CREATE TABLE items (
     gain_db       REAL NOT NULL DEFAULT 0,
 
     -- érvényesség (főleg reklámhoz)
-    enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
+    enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),   -- 0: kikapcsolva (az ütemező nem választja)
+    disabled_reason TEXT,                                                -- miért kapcsolták ki (kézzel / sérült fájl …)
+    disabled_at   INTEGER,                                               -- mikor (unix mp)
     valid_from    TEXT,
     valid_until   TEXT,
 
@@ -337,6 +339,6 @@ INSERT INTO week_grids (id, name, position) VALUES (1, '', 1);
 
 -- Kategóriákat a felhasználó hoz létre, ezért nincs előre feltöltött lista.
 
-PRAGMA user_version = 20;
+PRAGMA user_version = 21;
 
 COMMIT;

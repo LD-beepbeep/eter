@@ -102,6 +102,7 @@ QElapsedTimer &startupClock()
 QStringList g_startupSteps;
 qint64 g_startupLast = 0;
 bool g_startupDone = false;
+void (*g_startupObserver)(const char *) = nullptr;
 
 QString fileFor(const QDate &d) { return QDir(g_dir).filePath(QStringLiteral("eter-%1.txt").arg(d.toString(Qt::ISODate))); }
 
@@ -354,9 +355,12 @@ QString currentFile()
 
 bool active() { return g_active; }
 
+void setStartupObserver(void (*observer)(const char *step)) { g_startupObserver = observer; }
+
 void startupMark(const char *step)
 {
     if (g_startupDone) return;
+    if (g_startupObserver) g_startupObserver(step);
     const qint64 now = startupClock().elapsed();
     const qint64 d = now - g_startupLast;
     g_startupLast = now;
@@ -368,6 +372,7 @@ void startupDone()
     if (g_startupDone) return;
     startupMark("az ablak megjelenése");
     g_startupDone = true;
+    if (g_startupObserver) g_startupObserver(nullptr);
     const qint64 total = startupClock().elapsed();
     const QString text = TR("Indulás: %1 mp").arg(total / 1000.0, 0, 'f', 1)
                        + (g_startupSteps.isEmpty() ? QString() : QStringLiteral(" (") + g_startupSteps.join(QStringLiteral(", ")) + QStringLiteral(")"));

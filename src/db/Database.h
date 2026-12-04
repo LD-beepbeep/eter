@@ -42,6 +42,9 @@ struct Item {
     qint64 addedAt = 0;             // mikor került a hangtárba (unix mp)
     int playCount = 0;
     qint64 fileSize = 0;
+    bool enabled = true;            // kikapcsolt elem: az ütemező és a kitöltés nem választja (Hangtár → Kikapcsolt elemek)
+    QString disabledReason;
+    qint64 disabledAt = 0;          // unix mp
     // Ennyi ideig tölti ki az adást: a mix pontig, ennek híján a teljes hossz egy becsült átfedéssel.
     qint64 airMs() const { return mixOutMs > 0 ? mixOutMs : std::max<qint64>(0, durationMs - (durationMs > 30000 ? 3000 : 0)); }
 };
@@ -232,7 +235,7 @@ public:
     explicit Database(QObject *parent = nullptr);
     ~Database() override;
 
-    static constexpr int kSchemaVersion = 20;   // a legújabb séma (PRAGMA user_version)
+    static constexpr int kSchemaVersion = 21;   // a legújabb séma (PRAGMA user_version)
     bool open(const QString &path, QString *err = nullptr);
     QString path() const { return path_; }
 
@@ -299,6 +302,8 @@ public:
     void beginBatch();
     void endBatch();
     void notifyItemsChanged() { emit itemsChanged(); }
+    // Elemek ki- és visszakapcsolása (reason: miért; visszakapcsoláskor nem számít). Jelzi az itemsChanged-et.
+    void setItemsEnabled(const QVector<int> &ids, bool enabled, const QString &reason = QString());
 
     // Számkérések a weboldalról
     int addWebRequest(const WebRequest &r);     // 0: már megvan (ugyanaz a távoli azonosító)

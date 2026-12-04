@@ -39,8 +39,9 @@ static bool run(QSqlQuery &q)
     "COALESCE(i.last_played_at, 0), COALESCE(i.mix_out_ms, i.auto_mix_out_ms, 0), COALESCE(i.mix_out_ms, 0), " \
     "i.cue_in_ms, COALESCE(i.fade_out_ms, -1), COALESCE(i.fade_curve, ''), COALESCE(i.intro_ms, 0), " \
     "COALESCE(i.cue_out_ms, 0), i.energy, i.bpm, i.dayparts, i.volume_env, i.music_key, i.analysis_ver, i.vocal, " \
-    "COALESCE(i.auto_intro_ms, -1), i.added_at, i.play_count, COALESCE(i.file_size, 0)"
-static const int kItemColumns = 28;
+    "COALESCE(i.auto_intro_ms, -1), i.added_at, i.play_count, COALESCE(i.file_size, 0), " \
+    "i.enabled, COALESCE(i.disabled_reason, ''), COALESCE(i.disabled_at, 0)"
+static const int kItemColumns = 31;
 static const char *kItemSelect = "SELECT " ETER_ITEM_COLS " FROM items i JOIN categories c ON c.id = i.category_id ";
 
 static Item readItem(const QSqlQuery &q, int o = 0)
@@ -74,6 +75,9 @@ static Item readItem(const QSqlQuery &q, int o = 0)
     it.addedAt = q.value(o + 25).toLongLong();
     it.playCount = q.value(o + 26).toInt();
     it.fileSize = q.value(o + 27).toLongLong();
+    it.enabled = q.value(o + 28).toInt() != 0;
+    it.disabledReason = q.value(o + 29).toString();
+    it.disabledAt = q.value(o + 30).toLongLong();
     return it;
 }
 
@@ -386,6 +390,15 @@ bool Database::open(const QString &path, QString *err)
             return false;
         }
         v = 20;
+    }
+    if (v == 20) {
+        // 21. séma: kikapcsolt elemek (az „enabled” oszlop eddig nem volt használva) – az ok és az időpont.
+        if (!q.exec("ALTER TABLE items ADD COLUMN disabled_reason TEXT") || !q.exec("ALTER TABLE items ADD COLUMN disabled_at INTEGER")
+            || !q.exec("UPDATE items SET enabled = 1") || !q.exec("PRAGMA user_version = 21")) {
+            if (err) *err = TR("Az adatbázis frissítése nem sikerült: %1").arg(q.lastError().text());
+            return false;
+        }
+        v = 21;
     }
     housekeeping();
     return true;
@@ -831,6 +844,23 @@ int Database::mergeItems(int keepId, const QVector<int> &removeIds, QString *err
     }
     if (done) emit itemsMerged(merged);   // az itemsChanged a hívó dolga (sok csoportnál egyszer, a végén)
     return done;
+}
+
+void Database::setItemsEnabled(const QVector<int> &ids, bool enabled, const QString &reason)
+{
+    if (ids.isEmpty()) return;
+    QSqlDatabase::database().transaction();
+    QSqlQuery q;
+    q.prepare("UPDATE items SET enabled = ?, disabled_reason = ?, disabled_at = ? WHERE id = ?");
+    for (int id : ids) {
+        q.addBindValue(enabled ? 1 : 0);
+        q.addBindValue(enabled ? QVariant() : QVariant(reason));
+        q.addBindValue(enabled ? QVariant() : QVariant(QDateTime::currentSecsSinceEpoch()));
+        q.addBindValue(id);
+        run(q);
+    }
+    QSqlDatabase::database().commit();
+    emit itemsChanged();
 }
 
 void Database::setItemDuration(int id, qint64 ms)

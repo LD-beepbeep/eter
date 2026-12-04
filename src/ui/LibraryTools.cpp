@@ -268,7 +268,7 @@ int LibraryModel::smartCount(const QString &key) const
     if (key == QLatin1String("missing") && !missingKnown_) return -1;
     int n = 0;
     for (const Item &it : all_)
-        if (smartMatch(key, it)) ++n;
+        if (it.enabled != disabledView_ && smartMatch(key, it)) ++n;
     return n;
 }
 

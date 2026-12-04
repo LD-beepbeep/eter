@@ -15,6 +15,7 @@
 #include <QCheckBox>
 #include <QTimeEdit>
 #include <QCollator>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QDataStream>
 #include <QDateTime>
@@ -188,6 +189,21 @@ void LibraryModel::reload()
     endResetModel();
 }
 
+int LibraryModel::totalCount() const
+{
+    return int(std::count_if(all_.begin(), all_.end(), [this](const Item &it) { return it.enabled != disabledView_; }));
+}
+
+void LibraryModel::setDisabledView(bool on)
+{
+    if (disabledView_ == on) return;
+    beginResetModel();
+    disabledView_ = on;
+    apply();
+    endResetModel();
+    emit headerDataChanged(Qt::Horizontal, 4, 4);
+}
+
 void LibraryModel::setFilter(int categoryId, const QString &text)
 {
     beginResetModel();
@@ -203,6 +219,7 @@ void LibraryModel::apply()
     const QStringList words = text_.split(' ', Qt::SkipEmptyParts);
     for (int i = 0; i < all_.size(); ++i) {
         const Item &it = all_[i];
+        if (it.enabled == disabledView_) continue;     // a kikapcsolt elemek külön nézetben
         if (categoryId_ && it.categoryId != categoryId_) continue;
         if (!smart_.isEmpty() && !smartMatch(smart_, it)) continue;
         bool match = true;
@@ -240,7 +257,10 @@ void LibraryModel::apply()
             r = a < b ? -1 : a > b;
             break;
         }
-        default: r = x.lastPlayedAt < y.lastPlayedAt ? -1 : x.lastPlayedAt > y.lastPlayedAt; break;
+        default:
+            if (disabledView_) r = x.disabledAt < y.disabledAt ? -1 : x.disabledAt > y.disabledAt;
+            else r = x.lastPlayedAt < y.lastPlayedAt ? -1 : x.lastPlayedAt > y.lastPlayedAt;
+            break;
         }
         if (r == 0) r = col.compare(x.artist, y.artist);
         if (r == 0) r = col.compare(x.title, y.title);
@@ -283,8 +303,21 @@ QVariant LibraryModel::data(const QModelIndex &index, int role) const
             if (it->introMs > 0) return formatMs(it->introMs);
             if (it->autoIntroMs > 0) return QStringLiteral("~") + formatMs(it->autoIntroMs);
             return QStringLiteral("–");
-        default: return formatLastPlayed(it->lastPlayedAt);
+        default:
+            if (disabledView_)
+                return (it->disabledAt > 0 ? QDateTime::fromSecsSinceEpoch(it->disabledAt).toString("yyyy-MM-dd HH:mm") + QStringLiteral(" · ") : QString())
+                       + it->disabledReason;
+            return formatLastPlayed(it->lastPlayedAt);
         }
+    }
+    if (disabledView_ && c == 4) {
+        if (role == Qt::ToolTipRole)
+            return TR("Kikapcsolva: %1\nOk: %2\n%3")
+                .arg(it->disabledAt > 0 ? QDateTime::fromSecsSinceEpoch(it->disabledAt).toString("yyyy-MM-dd HH:mm:ss") : QStringLiteral("–"),
+                     it->disabledReason.isEmpty() ? QStringLiteral("–") : it->disabledReason, it->path);
+        if (role == Qt::ForegroundRole) return theme::c("#ff8f85");
+        if (role == Qt::TextAlignmentRole) return int(Qt::AlignLeft | Qt::AlignVCenter);
+        if (role == Qt::FontRole) return QVariant();
     }
     if (c == 9 && it->introMs <= 0) {
         // Csak az automatikus felismerés javaslata: halványan, dőlten (a hangtárban vagy a szerkesztőben elfogadható).
@@ -327,6 +360,7 @@ QVariant LibraryModel::headerData(int section, Qt::Orientation o, int role) cons
     if (o != Qt::Horizontal || role != Qt::DisplayRole) return {};
     static const QString names[] = {TR("Cím"), TR("Előadó"), TR("Kategória"),
                                     TR("Hossz"), TR("Utoljára adásban"), TR("Energia"), TR("BPM"), TR("Hangnem"), TR("Ének"), TR("Intró")};
+    if (section == 4 && disabledView_) return TR("Kikapcsolva (ok)");
     return names[section];
 }
 
@@ -366,8 +400,9 @@ LibraryPanel::LibraryPanel(Database *db, QWidget *parent) : QFrame(parent), db_(
     viewMode_->addItem(TR("Adatbázis"));
     viewMode_->addItem(TR("Lejátszott elemek"));
     viewMode_->addItem(TR("Cartwall"));
+    viewMode_->addItem(TR("Kikapcsolt elemek"));
     viewMode_->setFocusPolicy(Qt::NoFocus);
-    viewMode_->setToolTip(TR("Váltás a hangtár, az adásba ment elemek és a cartwall között"));
+    viewMode_->setToolTip(TR("Váltás a hangtár, az adásba ment elemek, a cartwall és a kikapcsolt elemek között"));
     auto *title = viewMode_;
     category_ = new QComboBox;
     category_->setMinimumWidth(150);
@@ -452,6 +487,13 @@ LibraryPanel::LibraryPanel(Database *db, QWidget *parent) : QFrame(parent), db_(
     empty_->setObjectName("muted");
     empty_->setAlignment(Qt::AlignCenter);
     empty_->setWordWrap(true);
+    disabledHint_ = new QLabel(TR("Kikapcsolt elemek: az ütemező és a fix pont előtti kitöltés nem választja őket, kézzel "
+                                  "viszont a playlistbe húzhatók. Sérült fájl magától is ide kerül. Visszakapcsolás: jobb gomb."));
+    disabledHint_->setObjectName("muted");
+    disabledHint_->setWordWrap(true);
+    disabledHint_->setContentsMargins(8, 4, 8, 4);
+    disabledHint_->hide();
+    layout_->addWidget(disabledHint_);
     layout_->addWidget(view_, 1);
     layout_->addWidget(empty_, 1);
 
@@ -492,7 +534,11 @@ LibraryPanel::LibraryPanel(Database *db, QWidget *parent) : QFrame(parent), db_(
     });
     logTimer_->start();
     connect(viewMode_, &QComboBox::activated, this, [this](int i) {
-        if (i == 2) viewMode_->setCurrentIndex(logMode_ ? 1 : 0);   // a cartwallt a főablak cseréli ide
+        if (i == 3) {                    // a hangtár panelen belül marad
+            setDisabledView(true);
+            return;
+        }
+        if (i == 2) viewMode_->setCurrentIndex(logMode_ ? 1 : model_->disabledView() ? 3 : 0);   // a cartwallt a főablak cseréli ide
         else setLogMode(i == 1);
         emit viewRequested(i);
     });
@@ -532,7 +578,9 @@ void LibraryPanel::refilterNow()
         const bool none = model_->totalCount() == 0;
         view_->setVisible(!none);
         empty_->setVisible(none);
-        if (none)
+        if (none && model_->disabledView())
+            empty_->setText(TR("Nincs kikapcsolt elem."));
+        else if (none)
             empty_->setText(db_->itemCategories().isEmpty()
                 ? TR("A hangtár még üres.\n\nElőször hozz létre legalább egy kategóriát a „Kategóriák…” gombbal,\n"
                                  "utána az „Importálás” gombbal olvashatsz be fájlokat vagy egy egész mappát.")
@@ -698,6 +746,12 @@ void LibraryPanel::contextMenu(const QPoint &pos)
         });
     }
     menu.addSeparator();
+    if (model_->disabledView())
+        menu.addAction(ids.size() == 1 ? TR("Visszakapcsolás") : TR("Visszakapcsolás (%1 elem)").arg(ids.size()), this,
+                       [this, ids] { setItemsEnabled(ids, true); });
+    else
+        menu.addAction(ids.size() == 1 ? TR("Kikapcsolás (az ütemező nem választja)") : TR("Kikapcsolás (%1 elem)").arg(ids.size()), this,
+                       [this, ids] { setItemsEnabled(ids, false); });
     menu.addAction(TR("Törlés a hangtárból"), this, &LibraryPanel::deleteSelected);
     menu.exec(view_->viewport()->mapToGlobal(pos));
 }
@@ -1084,10 +1138,65 @@ QVector<QPair<QString, QString>> paletteColors()
     return out;
 }
 
+QColor pickCustomColor(QWidget *parent, const QColor &current, const QString &title)
+{
+    // A paletta „egyéni színek” sorában a beépített színek, hogy azokból is könnyen lehessen kiindulni.
+    int i = 0;
+    for (const auto &c : kColors)
+        if (i < QColorDialog::customCount()) QColorDialog::setCustomColor(i++, QColor(c.hex));
+    return QColorDialog::getColor(current.isValid() ? current : QColor("#5cb0ff"), parent, title);
+}
+
+static const QLatin1String kCustomColor("custom");
+
+void setComboColor(QComboBox *combo, const QString &hex)
+{
+    const QColor color(hex);
+    if (!color.isValid()) return;
+    const QString name = color.name();
+    int at = -1;
+    for (int i = 0; i < combo->count() && at < 0; ++i)
+        if (combo->itemData(i).toString().compare(name, Qt::CaseInsensitive) == 0) at = i;
+    if (at < 0) {
+        // Egyéni szín: egy sor az „Egyéni szín…” előtt (egyszerre egy; a korábbi egyéni sor helyére).
+        const int menu = combo->findData(QString(kCustomColor));
+        const int slot = menu - 2;                       // az elválasztó előtti sor
+        const bool reuse = slot >= int(std::size(kColors)) && combo->itemData(slot).toString().startsWith(QLatin1Char('#'));
+        const QString label = TR("Egyéni (%1)").arg(name);
+        if (reuse) {
+            combo->setItemIcon(slot, swatch(color));
+            combo->setItemText(slot, label);
+            combo->setItemData(slot, name);
+            at = slot;
+        } else {
+            // a beépített színek után, az elválasztó elé
+            combo->insertItem(menu - 1, swatch(color), label, name);
+            at = menu - 1;
+        }
+    }
+    combo->setCurrentIndex(at);
+    combo->setProperty("lastColorIndex", at);
+}
+
 void fillColorCombo(QComboBox *combo)
 {
     combo->setIconSize(QSize(14, 14));
     for (const auto &c : kColors) combo->addItem(swatch(QColor(c.hex)), i18n::text(c.name), QString::fromLatin1(c.hex));
+    combo->insertSeparator(combo->count());
+    combo->addItem(TR("Egyéni szín…"), QString(kCustomColor));
+    combo->setProperty("lastColorIndex", 0);
+    // Az „Egyéni szín…” a színpalettát nyitja; mégse esetén marad az előző szín. (Ez a kapcsolat a hívó saját
+    // kapcsolata előtt fut, így az már a választott színt látja.)
+    QObject::connect(combo, &QComboBox::activated, combo, [combo](int index) {
+        if (combo->itemData(index).toString() != kCustomColor) {
+            combo->setProperty("lastColorIndex", index);
+            return;
+        }
+        const int last = combo->property("lastColorIndex").toInt();
+        const QColor c = pickCustomColor(combo->window(), QColor(combo->itemData(last).toString()), TR("Egyéni szín"));
+        if (c.isValid()) setComboColor(combo, c.name());
+        else combo->setCurrentIndex(last);
+    });
 }
 
 CategoriesDialog::CategoriesDialog(Database *db, QWidget *parent) : QDialog(parent), db_(db)
@@ -1222,7 +1331,7 @@ void CategoriesDialog::showCurrent()
         editingId_ = id;
         name_->setText(c.name);
         kind_->setCurrentIndex(std::max(0, kind_->findData(c.kind)));
-        color_->setCurrentIndex(std::max(0, color_->findData(c.color)));
+        setComboColor(color_, c.color);
         fillTemplates(categoryMixTemplate(db_, c.id));
         save_->setText(TR("Mentés"));
         delete_->setEnabled(c.itemCount == 0);
@@ -1464,8 +1573,36 @@ void LibraryPanel::setView(int view)
     if (view == 0 || view == 1) setLogMode(view == 1);
 }
 
+void LibraryPanel::setDisabledView(bool on)
+{
+    if (on && logMode_) {
+        logMode_ = false;
+        log_->hide();
+        category_->show();
+    }
+    model_->setDisabledView(on);
+    disabledHint_->setVisible(on);
+    if (on && viewMode_->currentIndex() != 3) viewMode_->setCurrentIndex(3);
+    if (importBtn_) importBtn_->setVisible(!on && !remote_);
+    if (catBtn_) catBtn_->setVisible(!on && !remote_);
+    search_->setPlaceholderText(on ? TR("Keresés a kikapcsolt elemek között…") : TR("Keresés cím, előadó szerint…"));
+    refilterNow();
+}
+
+void LibraryPanel::setItemsEnabled(const QVector<int> &ids, bool on)
+{
+    if (ids.isEmpty()) return;
+    db_->setItemsEnabled(ids, on, on ? QString() : TR("kézzel kikapcsolva"));
+    emit message(on ? TR("%1 elem visszakapcsolva").arg(ids.size())
+                    : TR("%1 elem kikapcsolva (Hangtár → Kikapcsolt elemek): az ütemező nem választja").arg(ids.size()));
+}
+
 void LibraryPanel::setLogMode(bool on)
 {
+    if (model_->disabledView()) {
+        model_->setDisabledView(false);
+        disabledHint_->hide();
+    }
     logMode_ = on;
     if (viewMode_->currentIndex() != (on ? 1 : 0)) viewMode_->setCurrentIndex(on ? 1 : 0);
     category_->setVisible(!on);

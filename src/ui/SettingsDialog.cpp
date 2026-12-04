@@ -1560,6 +1560,14 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
         auto *defFade = dbSpin(db->setting("default_fade_out_ms", "2500").toDouble() / 1000.0, 0.1, 15, TR(" mp"), 1);
         form3->addRow(TR("Mix pont küszöbe"), thr);
         form3->addRow(TR("Kezdőpont küszöbe"), cueThr);
+        auto *trimLead = new QCheckBox(TR("Az eleji csend levágása minden elemnél"));
+        trimLead->setObjectName("autoTrimLead");
+        trimLead->setToolTip(TR("Ha az elemnek nincs megadott kezdőpontja, a lejátszás ott indul, ahol a jel először a "
+                                "kezdőpont küszöbe fölé ér: zenénél, jinglénél, fix időpontban vagy kézzel indítva is. "
+                                "(Ha szinte az egész fájl csend, nem vág.)"));
+        trimLead->setChecked(db->setting("auto_trim_lead", "1") == QLatin1String("1"));
+        connect(trimLead, &QCheckBox::toggled, this, [db](bool on) { db->setSetting("auto_trim_lead", on ? "1" : "0"); });
+        form3->addRow(QString(), trimLead);
         form3->addRow(TR("Alapértelmezett kiúsztatás"), defFade);
         root->addLayout(form3);
 

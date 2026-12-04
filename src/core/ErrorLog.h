@@ -36,5 +36,7 @@ bool active();
 // A napló egy sort kap az összidővel és a 0,3 mp-nél hosszabb lépésekkel; 8 mp fölött figyelmeztetésként.
 void startupMark(const char *step);
 void startupDone();
+// Az indítóképernyő értesítése: minden lépés végén (step), és amikor kész (step = nullptr).
+void setStartupObserver(void (*observer)(const char *step));
 
 } // namespace elog

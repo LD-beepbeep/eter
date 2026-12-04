@@ -211,6 +211,7 @@ Result MainWindow::remoteExecute(const remotectl::Device &dev, const QString &cm
         const QStringList words = CommandPalette::fold(args.value("q").toString()).split(QLatin1Char(' '), Qt::SkipEmptyParts);
         QJsonArray items;
         for (const Item &it : db_->items()) {
+            if (!it.enabled) continue;                  // kikapcsolt elem: távolról nem adható hozzá
             const QString hay = CommandPalette::fold(it.title + QLatin1Char(' ') + it.artist);
             bool ok = !words.isEmpty();
             for (const QString &w : words)

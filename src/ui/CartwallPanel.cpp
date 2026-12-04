@@ -467,11 +467,23 @@ void CartwallPanel::wallMenu(int wallId, const QPoint &globalPos)
     QString current;
     for (const Cartwall &w : walls_)
         if (w.id == wallId) current = w.color;
+    bool builtIn = false;
     for (const auto &c : paletteColors()) {
         QAction *a = colors->addAction(swatchIcon(QColor(c.second)), c.first, this, [this, wallId, hex = c.second] { setWallColor(wallId, hex); });
         a->setCheckable(true);
         a->setChecked(current.compare(c.second, Qt::CaseInsensitive) == 0);
+        builtIn = builtIn || a->isChecked();
     }
+    colors->addSeparator();
+    if (!builtIn && QColor(current).isValid()) {
+        QAction *a = colors->addAction(swatchIcon(QColor(current)), TR("Egyéni (%1)").arg(QColor(current).name()));
+        a->setCheckable(true);
+        a->setChecked(true);
+    }
+    colors->addAction(TR("Egyéni szín…"), this, [this, wallId, current] {
+        const QColor c = pickCustomColor(window(), QColor(current), TR("Egyéni szín"));
+        if (c.isValid()) setWallColor(wallId, c.name());
+    });
     menu.addSeparator();
     QAction *del = menu.addAction(TR("Fal törlése…"), this, [this, wallId] {
         QString name;

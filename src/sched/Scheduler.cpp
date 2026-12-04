@@ -45,10 +45,15 @@ struct Picker {
         for (const QString &a : namesOf(it)) artistLast[a] = std::max(artistLast.value(a, 0), at);
     }
 
-    // A sorrendben következő zenei elem: a folyam szabályaihoz ehhez képest nézzük a következőt.
-    void follow(const Item &it)
+    // A sorrendben következő elem: a folyam szabályaihoz ehhez képest nézzük a következőt. Ha közben nem zenei elem
+    // (jingle, hírek) szól, az átmenet (tempó, hangnem, energia) nem számít; az ének és a lassú számok sorozata igen.
+    void follow(const Item &it, bool overlay = false)
     {
-        if (it.kind != QLatin1String("music")) return;
+        if (overlay) return;
+        if (it.kind != QLatin1String("music")) {
+            prev = nullptr;
+            return;
+        }
         prev = &it;
         slowRun = (it.energy > 0 && it.energy <= 2) ? slowRun + 1 : 0;
         // A nem ismert és az instrumentális ének nem számít bele, és nem is szakítja meg a sorozatot.
@@ -287,7 +292,11 @@ FlowStats Scheduler::flowStats(const QVector<Entry> &entries, int bpmPct, int ke
     const Item *prev = nullptr;
     int vType = 0, vRun = 0;
     for (const Entry &e : entries) {
-        if (e.overlay || e.item.kind != QLatin1String("music")) continue;
+        if (e.overlay) continue;
+        if (e.item.kind != QLatin1String("music")) {
+            prev = nullptr;                     // jingle után nincs zenei átmenet
+            continue;
+        }
         if (vocal::counts(e.item.vocal)) {
             vRun = e.item.vocal == vType ? vRun + 1 : 1;
             vType = e.item.vocal;
@@ -385,7 +394,9 @@ GenerateResult Scheduler::generateHours(QVector<QDateTime> hours, const QDateTim
     const QVector<int> starts = daypartStarts(db_);
     for (int i = 0; i < picker.all.size(); ++i) {
         const Item &it = picker.all[i];
-        if (!unavailable_.contains(it.id)) picker.byCategory[it.categoryId] << i;
+        // Kikapcsolt elem, vagy aminek nincs lejátszható hossza (sérült fájl): nem kerül be. (Élő stream: a tervezett hossza.)
+        const bool playable = it.enabled && (it.durationMs > 0 || it.path.contains(QLatin1String("://")));
+        if (playable && !unavailable_.contains(it.id)) picker.byCategory[it.categoryId] << i;
         if (it.lastPlayedAt > 0) picker.note(it, it.lastPlayedAt);
     }
     // A már sorban álló elemek is számítanak az ismétlési szabálynál.
@@ -402,7 +413,8 @@ GenerateResult Scheduler::generateHours(QVector<QDateTime> hours, const QDateTim
     QHash<int, int> indexOf;
     for (int i = 0; i < picker.all.size(); ++i) indexOf.insert(picker.all[i].id, i);
     for (const Entry &e : db_->pendingEntries())
-        if (indexOf.contains(e.item.id)) picker.follow(picker.all[indexOf.value(e.item.id)]);
+        if (indexOf.contains(e.item.id)) picker.follow(picker.all[indexOf.value(e.item.id)], e.overlay);
+        else if (!e.overlay && e.item.kind != QLatin1String("music")) picker.prev = nullptr;
 
     const qint64 nowSecs = now.toSecsSinceEpoch();
     QString pendingNote;                         // „Jegyzet” elem: a következő betett elem elé kerül felirat
@@ -494,6 +506,7 @@ GenerateResult Scheduler::generateHours(QVector<QDateTime> hours, const QDateTim
             }
             picker.note(it, base + t / 1000);
             if (indexOf.contains(it.id)) picker.follow(picker.all[indexOf.value(it.id)]);
+            else if (it.kind != QLatin1String("music")) picker.prev = nullptr;
             t += it.airMs();
             ++result.entries;
         };

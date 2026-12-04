@@ -29,6 +29,7 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QKeyEvent>
+#include <QWheelEvent>
 #include <QSettings>
 #include <QRegularExpression>
 #include <QTimer>
@@ -44,8 +45,8 @@ public:
     QString textFromValue(double v) const override { return format(v); }
     static QString format(double v)
     {
-        const qint64 cs = std::llround(v * 100);
-        return QStringLiteral("%1:%2.%3").arg(cs / 6000).arg(cs / 100 % 60, 2, 10, QLatin1Char('0')).arg(cs % 100, 2, 10, QLatin1Char('0'));
+        const qint64 ms = std::llround(v * 1000);
+        return QStringLiteral("%1:%2.%3").arg(ms / 60000).arg(ms / 1000 % 60, 2, 10, QLatin1Char('0')).arg(ms % 1000, 3, 10, QLatin1Char('0'));
     }
     double valueFromText(const QString &text) const override
     {
@@ -88,7 +89,12 @@ void MarkerWave::setWave(const QVector<float> &peaks, qint64 durMs)
 }
 
 void MarkerWave::setDuration(qint64 durMs) { durMs_ = durMs; update(); }
-void MarkerWave::setMarker(Marker m, qint64 ms) { ms_[m] = ms; update(); }
+void MarkerWave::setMarker(Marker m, qint64 ms)
+{
+    ms_[m] = ms;
+    if (ms > 0 && drag_ == None) showMs(ms);   // nagyítva billentyűvel léptetve se tűnjön el
+    update();
+}
 void MarkerWave::setAutoOutro(qint64 ms) { autoOutro_ = ms; update(); }
 
 void MarkerWave::setPlayhead(qint64 ms)
@@ -98,10 +104,78 @@ void MarkerWave::setPlayhead(qint64 ms)
     update();
 }
 
-double MarkerWave::xOf(qint64 ms) const { return durMs_ > 0 ? double(ms) / double(durMs_) * width() : 0.0; }
+double MarkerWave::xOf(qint64 ms) const
+{
+    return durMs_ > 0 ? double(ms - viewStart()) / double(std::max<qint64>(1, viewSpan())) * width() : 0.0;
+}
 qint64 MarkerWave::msAt(double x) const
 {
-    return durMs_ > 0 ? std::clamp<qint64>(qint64(x / std::max(1, width()) * double(durMs_)), 0, durMs_) : 0;
+    if (durMs_ <= 0) return 0;
+    return std::clamp<qint64>(viewStart() + std::llround(x / std::max(1, width()) * double(viewSpan())), 0, durMs_);
+}
+
+void MarkerWave::zoomBy(double factor, qint64 aroundMs)
+{
+    if (durMs_ <= 0) return;
+    const qint64 oldStart = viewStart(), oldSpan = viewSpan();
+    const qint64 span = std::clamp<qint64>(qint64(oldSpan / factor), std::min<qint64>(durMs_, 200), durMs_);
+    // A mutató alatti pont helyben marad.
+    const double rel = oldSpan > 0 ? double(aroundMs - oldStart) / double(oldSpan) : 0.5;
+    span_ = span >= durMs_ ? 0 : span;
+    view0_ = aroundMs - qint64(rel * span);
+    view0_ = viewStart();
+    update();
+}
+
+void MarkerWave::resetZoom()
+{
+    span_ = 0;
+    view0_ = 0;
+    update();
+}
+
+void MarkerWave::showMs(qint64 ms)
+{
+    if (!zoomed()) return;
+    const qint64 s = viewStart(), span = viewSpan();
+    if (ms >= s + span / 20 && ms <= s + span - span / 20) return;
+    view0_ = ms - span / 2;
+    view0_ = viewStart();
+    update();
+}
+
+void MarkerWave::wheelEvent(QWheelEvent *e)
+{
+    if (durMs_ <= 0 || envMode_) return QWidget::wheelEvent(e);
+    const QPoint d = e->angleDelta();
+    if ((e->modifiers() & Qt::ShiftModifier) || std::abs(d.x()) > std::abs(d.y())) {
+        // oldalra: egy görgetés a látható rész tizede
+        const int steps = (std::abs(d.x()) > std::abs(d.y()) ? d.x() : d.y()) / 120;
+        view0_ = viewStart() - steps * viewSpan() / 10;
+        view0_ = viewStart();
+        update();
+    } else if (d.y() != 0) {
+        zoomBy(std::pow(1.25, d.y() / 120.0), msAt(e->position().x()));
+    }
+    e->accept();
+}
+
+qint64 MarkerWave::firstAbove(double db) const
+{
+    if (peaks_.isEmpty() || durMs_ <= 0) return -1;
+    const float thr = float(std::pow(10.0, db / 20.0));
+    for (int i = 0; i < peaks_.size(); ++i)
+        if (peaks_[i] >= thr) return qint64(i) * durMs_ / peaks_.size();
+    return -1;
+}
+
+qint64 MarkerWave::lastAbove(double db) const
+{
+    if (peaks_.isEmpty() || durMs_ <= 0) return -1;
+    const float thr = float(std::pow(10.0, db / 20.0));
+    for (int i = int(peaks_.size()) - 1; i >= 0; --i)
+        if (peaks_[i] >= thr) return std::min<qint64>(durMs_, qint64(i + 1) * durMs_ / peaks_.size());
+    return -1;
 }
 
 // A jelölők fogantyúja felül van, egymás alatt három sorban, hogy közel állva se takarják egymást.
@@ -151,7 +225,9 @@ void MarkerWave::paintEvent(QPaintEvent *)
     } else {
         const int w = int(r.width());
         for (int x = 0; x < w; ++x) {
-            const int a = int(qint64(x) * peaks_.size() / w), b = std::max(a + 1, int(qint64(x + 1) * peaks_.size() / w));
+            const qint64 t0 = msAt(x), t1 = msAt(x + 1);
+            const int a = int(t0 * peaks_.size() / std::max<qint64>(1, durMs_));
+            const int b = std::max(a + 1, int(t1 * peaks_.size() / std::max<qint64>(1, durMs_)));
             float v = 0.f;
             for (int i = a; i < b && i < peaks_.size(); ++i) v = std::max(v, peaks_[i]);
             const qint64 t = msAt(x);
@@ -170,16 +246,27 @@ void MarkerWave::paintEvent(QPaintEvent *)
     mono.setPixelSize(10);
     p.setFont(mono);
     if (durMs_ > 0) {
-        static const qint64 steps[] = {1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000, 600000};
-        qint64 step = steps[9];
+        static const qint64 steps[] = {10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000, 600000};
+        const qint64 span = viewSpan(), start = viewStart();
+        qint64 step = steps[15];
         for (qint64 s : steps)
-            if (double(s) / durMs_ * r.width() >= 70) { step = s; break; }
+            if (double(s) / span * r.width() >= 70) { step = s; break; }
+        const QString zoomText = zoomed() ? TR("×%1 · görgő: nagyítás · Shift+görgő: görgetés")
+                                                .arg(i18n::locale().toString(double(durMs_) / span, 'f', 1))
+                                          : QString();
+        const double labelLimit = r.width() - 60 - (zoomText.isEmpty() ? 0 : QFontMetrics(mono).horizontalAdvance(zoomText) + 12);
         p.setPen(theme::c("#6b7380"));
-        for (qint64 t = 0; t <= durMs_; t += step) {
+        for (qint64 t = (start + step - 1) / step * step; t <= start + span; t += step) {
             const double x = xOf(t);
             p.drawLine(QPointF(x, bottom), QPointF(x, bottom + 4));
-            if (x < r.width() - 34)
-                p.drawText(QPointF(x + 3, r.height() - 3), QStringLiteral("%1:%2").arg(t / 60000).arg(t / 1000 % 60, 2, 10, QLatin1Char('0')));
+            QString text = QStringLiteral("%1:%2").arg(t / 60000).arg(t / 1000 % 60, 2, 10, QLatin1Char('0'));
+            if (step < 100) text += QStringLiteral(".%1").arg(t % 1000, 3, 10, QLatin1Char('0'));
+            else if (step < 1000) text += QStringLiteral(".%1").arg(t / 100 % 10);
+            if (x < labelLimit) p.drawText(QPointF(x + 3, r.height() - 3), text);
+        }
+        if (!zoomText.isEmpty()) {
+            p.setPen(theme::c("#9aa3ad"));
+            p.drawText(QRectF(0, r.height() - 15, r.width() - 4, 14), Qt::AlignRight | Qt::AlignVCenter, zoomText);
         }
     }
 
@@ -212,9 +299,9 @@ void MarkerWave::paintEvent(QPaintEvent *)
     if (durMs_ > 0 && (envMode_ || !env::isFlat(env_))) {
         p.setRenderHint(QPainter::Antialiasing);
         QPainterPath path;
-        path.moveTo(0, envY(env::dbAt(env_, 0)));
+        path.moveTo(0, envY(env::dbAt(env_, msAt(0))));
         for (const env::Point &pt : env_) path.lineTo(xOf(pt.ms), envY(pt.db));
-        path.lineTo(r.width(), envY(env::dbAt(env_, durMs_)));
+        path.lineTo(r.width(), envY(env::dbAt(env_, msAt(r.width()))));
         p.setPen(QPen(envMode_ ? theme::c("#f7f7f7") : QColor(247, 247, 247, 150), envMode_ ? 2 : 1.5,
                       envMode_ ? Qt::SolidLine : Qt::DashLine));
         p.setBrush(Qt::NoBrush);
@@ -309,7 +396,7 @@ void MarkerWave::mousePressEvent(QMouseEvent *e)
         if (e->button() != Qt::LeftButton) return;
         if (i < 0) {
             if (pos.y() < 50 || env_.size() >= env::kMaxPoints) return;
-            const qint64 ms = msAt(pos.x()) / 100 * 100;
+            const qint64 ms = msAt(pos.x()) / 10 * 10;
             const env::Point pt{ms, env::dbAt(env_, ms)};
             env_.append(pt);
             env::normalize(env_);
@@ -325,7 +412,13 @@ void MarkerWave::mousePressEvent(QMouseEvent *e)
     }
     if (e->button() != Qt::LeftButton || durMs_ <= 0) return;
     drag_ = hit(e->position());
-    if (drag_ == None) emit seekRequested(msAt(e->position().x()));
+    if (drag_ == None) {
+        emit seekRequested(msAt(e->position().x()));
+    } else {
+        if (drag_ == Outro && ms_[Outro] <= 0) dragFromMs_ = autoOutro_ > 0 ? autoOutro_ : durMs_;
+        else dragFromMs_ = ms_[drag_];
+        dragFromX_ = e->position().x();
+    }
     update();
 }
 
@@ -341,7 +434,7 @@ void MarkerWave::mouseMoveEvent(QMouseEvent *e)
         envMoved_ = true;
         const qint64 lo = envDrag_ > 0 ? env_[envDrag_ - 1].ms + 100 : 0;
         const qint64 hi = envDrag_ + 1 < env_.size() ? env_[envDrag_ + 1].ms - 100 : durMs_;
-        env_[envDrag_].ms = std::clamp<qint64>(msAt(pos.x()) / 100 * 100, lo, std::max(lo, hi));
+        env_[envDrag_].ms = std::clamp<qint64>(msAt(pos.x()) / 10 * 10, lo, std::max(lo, hi));
         env_[envDrag_].db = dbAtY(pos.y());
         update();
         emit envelopeEdited();
@@ -351,7 +444,17 @@ void MarkerWave::mouseMoveEvent(QMouseEvent *e)
         setCursor(hit(e->position()) != None ? Qt::SizeHorCursor : Qt::ArrowCursor);
         return;
     }
-    const qint64 t = msAt(e->position().x()) / 100 * 100;
+    // Szabad húzás ezredmásodpercre; Shift: tizedannyit mozdul (finomhangolás). A jelölő onnan indul, ahol volt,
+    // nem ugrik az egérhez.
+    const double msPerPx = double(viewSpan()) / std::max(1, width());
+    const double dx = e->position().x() - dragFromX_;
+    const double factor = (e->modifiers() & Qt::ShiftModifier) ? 0.1 : 1.0;
+    const qint64 t = std::clamp<qint64>(dragFromMs_ + std::llround(dx * msPerPx * factor), 0, durMs_);
+    if (e->modifiers() & Qt::ShiftModifier) {
+        // Shift lenyomásakor a viszonyítási pont a mostani hely: ne ugorjon.
+        dragFromMs_ = t;
+        dragFromX_ = e->position().x();
+    }
     emit markerMoved(drag_, t);
 }
 
@@ -526,7 +629,7 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
     clickPlays_->setChecked(QSettings().value("editor/clickPlays", false).toBool());
     connect(clickPlays_, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("editor/clickPlays", on); });
     auto *hint = new QLabel(TR("A jelölők a címkéjüknél vagy a vonaluknál fogva húzhatók · kattintás a hullámformán: a pont kijelölése · Szóköz: lejátszás · 1–3, ← →: jelölők"));
-    hint->setToolTip(TR("Billentyűk a jelölőkhöz:\n1 / 2 / 3: cue in, intró vége, outro kiválasztása\n← →: ±0,1 mp · Shift: ±1 mp · Alt: ±10 ms\nEnter: pontos idő begépelése (1:23.45 vagy 83.45)\nP: meghallgatás a jelölő előtt 3 mp-cel\nM: a jelölő a lejátszási pozícióhoz (vagy a kijelölt ponthoz)\nSzóköz: előhallgatás indítása / leállítása"));
+    hint->setToolTip(TR("Billentyűk a jelölőkhöz:\n1 / 2 / 3: cue in, intró vége, outro kiválasztása\n← →: ±0,1 mp · Shift: ±1 mp · Alt: ±10 ms\nHúzás: ezredmásodpercre · Shift + húzás: tizedannyit mozdul\nGörgő: nagyítás a mutató körül · Shift + görgő: görgetés · + / − / 0: nagyítás, kicsinyítés, teljes\nEnter: pontos idő begépelése (1:23.456 vagy 83.456)\nP: meghallgatás a jelölő előtt 3 mp-cel\nM: a jelölő a lejátszási pozícióhoz (vagy a kijelölt ponthoz)\nSzóköz: előhallgatás indítása / leállítása"));
     hint->setObjectName("small");
     envBtn_ = new QPushButton(TR("Hangerőgörbe"));
     envBtn_->setCheckable(true);
@@ -542,7 +645,36 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
     transport->addSpacing(12);
     transport->addWidget(envBtn_);
     transport->addWidget(envClear_);
+    transport->addSpacing(12);
+    // Nagyítás a kijelölt jelölő körül (görgővel a mutató körül), és a csend levágása egy gombbal.
+    auto *zoomOut = new QPushButton(QStringLiteral("−"));
+    auto *zoomIn = new QPushButton(QStringLiteral("+"));
+    auto *zoomFit = new QPushButton(TR("Teljes"));
+    for (QPushButton *b : {zoomOut, zoomIn}) b->setFixedWidth(34);
+    zoomIn->setToolTip(TR("Nagyítás a kijelölt jelölő körül (+ billentyű; görgővel a mutató körül)"));
+    zoomOut->setToolTip(TR("Kicsinyítés (− billentyű)"));
+    zoomFit->setToolTip(TR("Az egész elem látszik (0 billentyű)"));
+    zoomIn->setAccessibleName(TR("Nagyítás"));
+    zoomOut->setAccessibleName(TR("Kicsinyítés"));
+    auto *trim = new QPushButton(TR("Csend levágása"));
+    trim->setObjectName("trimSilence");
+    trim->setToolTip(TR("A kezdőpont az első hangra kerül (a kezdőpont küszöbe szerint, Beállítások → Mix); nem zenei "
+                        "elemnél az outro is a hallható végére, hogy a következő elem rögtön utána induljon."));
+    transport->addWidget(zoomOut);
+    transport->addWidget(zoomIn);
+    transport->addWidget(zoomFit);
+    transport->addSpacing(12);
+    transport->addWidget(trim);
     transport->addStretch(1);
+    auto zoomAtMarker = [this](double f) {
+        qint64 at = markerMs(currentMarker_);
+        if (currentMarker_ == MarkerWave::Outro && at <= 0) at = item_.mixOutMs;
+        wave_->zoomBy(f, at);
+    };
+    connect(zoomIn, &QPushButton::clicked, this, [zoomAtMarker] { zoomAtMarker(2.0); });
+    connect(zoomOut, &QPushButton::clicked, this, [zoomAtMarker] { zoomAtMarker(0.5); });
+    connect(zoomFit, &QPushButton::clicked, this, [this] { wave_->resetZoom(); });
+    connect(trim, &QPushButton::clicked, this, &ItemEditorDialog::trimSilence);
     transport->addWidget(hint);
     connect(envBtn_, &QPushButton::toggled, this, [this, hint](bool on) {
         setEnvelopeEditing(on);
@@ -573,8 +705,8 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
         auto *name = new QLabel(names[m]);
         name->setToolTip(tips[m]);
         spin_[m] = new TimeSpin;
-        spin_[m]->setDecimals(2);                 // 10 ms pontosság (a léptetés Alt + nyíllal ennyi)
-        spin_[m]->setSingleStep(0.1);
+        spin_[m]->setDecimals(3);                 // 1 ms pontosság (a nyilak 10 ms-ot léptetnek)
+        spin_[m]->setSingleStep(0.01);
         spin_[m]->setRange(0, std::max(0.1, durMs_ / 1000.0));
         spin_[m]->setMinimumWidth(130);
         spin_[m]->setToolTip(tips[m]);
@@ -886,6 +1018,17 @@ void ItemEditorDialog::keyPressEvent(QKeyEvent *e)
         spin_[currentMarker_]->selectAll();
         return;
     }
+    if ((e->key() == Qt::Key_Plus || e->key() == Qt::Key_Minus || e->key() == Qt::Key_0) && !qobject_cast<QLineEdit *>(focusWidget())
+        && !qobject_cast<QAbstractSpinBox *>(focusWidget())) {
+        if (e->key() == Qt::Key_0) {
+            wave_->resetZoom();
+        } else {
+            qint64 at = markerMs(currentMarker_);
+            if (currentMarker_ == MarkerWave::Outro && at <= 0) at = item_.mixOutMs;
+            wave_->zoomBy(e->key() == Qt::Key_Plus ? 2.0 : 0.5, at);
+        }
+        return;
+    }
     if (mods == Qt::NoModifier && e->key() == Qt::Key_P) {
         const qint64 at = markerMs(currentMarker_) > 0 ? markerMs(currentMarker_)
                         : currentMarker_ == MarkerWave::Outro ? item_.mixOutMs : 0;
@@ -900,6 +1043,26 @@ void ItemEditorDialog::keyPressEvent(QKeyEvent *e)
         return;
     }
     QDialog::keyPressEvent(e);
+}
+
+// Csend levágása: a kezdőpont az első hangra; nem zenei elemnél (jingle, station ID …) az outro a hallható végére.
+void ItemEditorDialog::trimSilence()
+{
+    const double db = db_->setting("auto_cue_threshold_db", "-45").toDouble();
+    const qint64 first = wave_->firstAbove(db), last = wave_->lastAbove(db);
+    if (first < 0) {
+        status_->setText(TR("A hullámkép még nem készült el, vagy az elem végig csend (a küszöb: %1 dB).").arg(db));
+        return;
+    }
+    // A hullámkép egy sávjának eleje: a hang ennél nem korábban kezdődik.
+    spin_[MarkerWave::CueIn]->setValue(first / 1000.0);
+    QString msg = TR("Kezdőpont: %1").arg(TimeSpin::format(first / 1000.0));
+    const bool music = item_.kind.isEmpty() || item_.kind == QLatin1String("music");
+    if (!music && last > first && last < durMs_) {
+        spin_[MarkerWave::Outro]->setValue(last / 1000.0);
+        msg += TR(" · outro: %1 (a hallható vég)").arg(TimeSpin::format(last / 1000.0));
+    }
+    status_->setText(msg);
 }
 
 void ItemEditorDialog::playFrom(qint64 ms)

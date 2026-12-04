@@ -1427,7 +1427,7 @@ void SchedulerPage::reloadClocks(int selectId)
     clockColor_->setEnabled(has);
     if (has) {
         clockName_->setText(clocks[idx].name);
-        clockColor_->setCurrentIndex(std::max(0, clockColor_->findData(clocks[idx].color)));
+        setComboColor(clockColor_, clocks[idx].color);
     } else {
         clockName_->clear();
     }

@@ -30,8 +30,12 @@ QVector<int> decodeIds(const QByteArray &data);
 QString formatMs(qint64 ms);
 QColor readableOn(const QColor &background);
 QIcon swatchIcon(const QColor &color);
+// A színválasztó: a beépített színek, alattuk „Egyéni szín…” (színpaletta). A választott szín a currentData()
+// (#rrggbb); az egyéni színt a lista az „Egyéni szín…” elé teszi.
 void fillColorCombo(QComboBox *combo);
+void setComboColor(QComboBox *combo, const QString &hex);   // a beépített vagy egy egyéni szín kiválasztása
 QVector<QPair<QString, QString>> paletteColors();   // név, #rrggbb
+QColor pickCustomColor(QWidget *parent, const QColor &current, const QString &title);   // színpaletta; érvénytelen: mégse
 
 // Hangtár-karbantartás (LibraryTools.cpp)
 // Az előadó + cím összevetéshez: kisbetűs, ékezet és írásjel nélkül, a zárójeles toldások („(Radio Edit)”) és a
@@ -56,7 +60,10 @@ public:
     void reload();
     void setFilter(int categoryId, const QString &text);
     const Item *itemAt(int row) const;
-    int totalCount() const { return all_.size(); }
+    int totalCount() const;                  // a nézetbe tartozó elemek (bekapcsolt, ill. kikapcsolt) száma
+    // Kikapcsolt elemek nézete: csak a kikapcsoltak látszanak (a normál nézetben csak a bekapcsoltak).
+    void setDisabledView(bool on);
+    bool disabledView() const { return disabledView_; }
     // Beépített szűrők (LibraryTools.cpp): "" minden elem, nointro, introsuggest, old90, never, missing, nobpmkey,
     // noartist, short, long, dup, recent7.
     static QStringList smartKeys();
@@ -89,6 +96,7 @@ private:
     QSet<int> missing_, dupIds_;
     bool missingKnown_ = false;
     bool dupDirty_ = true;
+    bool disabledView_ = false;
     void computeDuplicates();
     int sortColumn_ = 1;
     Qt::SortOrder sortOrder_ = Qt::AscendingOrder;
@@ -181,6 +189,9 @@ private:
     QVector<LogRow> logRows_;
     void setLogMode(bool on);
     bool logMode_ = false;
+    QLabel *disabledHint_ = nullptr;
+    void setDisabledView(bool on);
+    void setItemsEnabled(const QVector<int> &ids, bool on);
     void reloadLog();
     bool logMode() const;
 };

@@ -27,6 +27,7 @@
     stop: 'Megállítás…', stopAsk: 'Minden lejátszó leáll, az adásban csend lesz (a stúdióban 5 mp-ig még visszavonható). Biztosan?',
     stopYes: 'Igen, megállítom', cancel: 'Mégse', mixOut: 'Mix out', upNext: 'Következik',
     liveOff: 'A stúdióban a „Távoli élő” ki van kapcsolva: élő parancs most nem megy.',
+    liveOffHint: 'A Következő, az automata, a cartwall és a megállítás most nem használható: a stúdióban, az Éter állapotsorában a „Távoli élő: KI” gombbal lehet bekapcsolni (az Éter minden indulásakor kikapcsol).',
     noRight: 'Ehhez az eszköznek nincs joga.',
     playlist: 'Playlist', waiting: (n, t) => `${n} vár · ${t}`, plHelp: 'húzással rendezhető · Ctrl/Shift + kattintás: több sor · Delete: törlés',
     selected: (n) => `${n} kijelölve`, toNext: 'Következőnek', toEnd: 'A végére', remove: 'Törlés', undo: 'Visszavonás',
@@ -57,6 +58,7 @@
     stop: 'Stop…', stopAsk: 'Every player stops and there will be silence on air (the studio can still cancel it for 5 s). Are you sure?',
     stopYes: 'Yes, stop', cancel: 'Cancel', mixOut: 'Mix out', upNext: 'Up next',
     liveOff: 'Remote live is off in the studio: live commands do not work now.',
+    liveOffHint: 'Next, auto, the cartwall and stop are not available now: turn them on in the studio with the “Remote live: OFF” button in Éter\'s status bar (it is switched off every time Éter starts).',
     noRight: 'This device has no right for this.',
     playlist: 'Playlist', waiting: (n, t) => `${n} waiting · ${t}`, plHelp: 'drag to reorder · Ctrl/Shift + click: several rows · Delete: remove',
     selected: (n) => `${n} selected`, toNext: 'Play next', toEnd: 'To the end', remove: 'Remove', undo: 'Undo',
@@ -406,6 +408,7 @@
       el('span', { class: 'grow' }),
       button(L.stop, 'danger', 'stop', true, () => { S.confirmStop = true; render(); }));
     kids.push(stopRow);
+    if (!st.live && (can('live') || can('stop'))) kids.push(el('div', { class: 'livehint', text: L.liveOffHint }));
     if (S.confirmStop) {
       kids.push(el('div', { class: 'confirm', role: 'alertdialog' }, el('span', { class: 'grow', text: L.stopAsk }),
         el('button', { text: L.cancel, onclick: () => { S.confirmStop = false; render(); } }),

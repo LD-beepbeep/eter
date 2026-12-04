@@ -197,9 +197,9 @@ PlayerWidget::PlayerWidget(Engine *engine, Engine::Channel channel, QWidget *par
     root->addLayout(foot);
 
     connect(playBtn_, &QPushButton::clicked, this, &PlayerWidget::play);
-    connect(pauseBtn_, &QPushButton::clicked, this, &PlayerWidget::pause);
-    connect(stopBtn_, &QPushButton::clicked, this, &PlayerWidget::stop);
-    connect(cueBtn_, &QPushButton::clicked, this, &PlayerWidget::stop);
+    connect(pauseBtn_, &QPushButton::clicked, this, [this] { heldByUser = true; pause(); });
+    connect(stopBtn_, &QPushButton::clicked, this, [this] { heldByUser = true; stop(); });
+    connect(cueBtn_, &QPushButton::clicked, this, [this] { heldByUser = true; stop(); });
     connect(fadeBtn_, &QPushButton::clicked, this, [this] { fadeOut(); });
     connect(ejectBtn_, &QPushButton::clicked, this, [this] {
         eject();
@@ -253,7 +253,18 @@ void PlayerWidget::startScan(const QString &path)
             const float quiet = static_cast<float>(std::pow(10.0, autoCueDb / 20.0));
             int first = 0;
             while (first < v.size() - 1 && v[first] < quiet) ++first;
-            leadIn_ = first > 0 ? std::min<qint64>(total / 4, static_cast<qint64>(first) * total / v.size()) : 0;
+            // Az első hangos rész sávjának eleje (a hang kezdete ennél nem korábbi). Ha szinte az egész fájl csend
+            // (90 % fölött), nem vág: az inkább hibás fájl vagy nagyon halk felvétel.
+            leadIn_ = (first > 0 && first * 10 < v.size() * 9) ? static_cast<qint64>(first) * total / v.size() : 0;
+            // Pontosítás a 100 ms-os csúcsszint-profillal (hosszú számnál a hullámkép egy sávja több tized
+            // másodperc): a küszöböt elérő első 100 ms-os szakasz eleje (a hang ennél nem korábban kezdődik).
+            if (leadIn_ > 0 && profile_.valid && !profile_.rawDb.empty()) {
+                size_t k = 0;
+                while (k < profile_.rawDb.size() && profile_.rawDb[k] < autoCueDb) ++k;
+                const qint64 fine = qint64(k) * eter::kRate / 10;
+                const qint64 bandEnd = static_cast<qint64>(first + 1) * total / v.size();
+                if (k < profile_.rawDb.size() && fine > leadIn_ && fine < bandEnd) leadIn_ = fine;
+            }
             emit scanned(total);
         }, Qt::QueuedConnection);
     });
@@ -313,6 +324,7 @@ void PlayerWidget::eject()
     cancelScan();
     src_->unload();
     rowId = -1;
+    heldByUser = false;
     mixOut_ = -1;
     leadIn_ = -1;
     profile_ = eter::MixProfile();
@@ -333,6 +345,7 @@ void PlayerWidget::play()
     // Ha a szám a végén áll, elölről indul.
     if (src_->duration() > 0 && src_->position() >= src_->duration() - 2400) src_->seek(cue_);
     fadeRequested_ = false;
+    heldByUser = false;
     src_->play();
     refreshState();
     emit stateChanged();
@@ -364,6 +377,7 @@ void PlayerWidget::playMixed(int fadeInMs, double startLevelDb)
 {
     if (!src_->loaded()) return;
     fadeRequested_ = false;
+    heldByUser = false;
     src_->play(fadeInMs, static_cast<float>(std::pow(10.0, startLevelDb / 20.0)));
     refreshState();
     emit stateChanged();

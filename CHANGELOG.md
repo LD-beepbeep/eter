@@ -1,5 +1,71 @@
 # Changelog
 
+## 0.45.0
+- **Fix: at a fixed time the playing song was not faded out** (GitHub report). When the transition's fade-out was set
+  to 0 ("the outgoing item plays to its end", for example in a category's mix template or on the item), that also
+  applied when the switch came long before the mix point, so at a fixed-time item the song kept playing to its end
+  under the jingle (two players at once; the next fixed item then waited for the song). A fade-out of 0 now only
+  applies at the mix point; a switch before it (fixed time, manual start) fades the song out as usual.
+- **A fixed item starts up to 20 seconds early instead of cutting a song after a few seconds:** if the next song could
+  only play for a few seconds before a fixed item fades it out, it is skipped and the fixed item starts early (logged).
+  The same applies when the playlist runs out shortly before a fixed item: instead of up to 20 seconds of silence, it
+  starts early. ("Wait" policy: unchanged, nothing is cut there.)
+- **Late fixed rows from earlier hours are dropped at the hour change:** a timed or manually fixed row whose time
+  passed more than 10 minutes ago in an earlier hour is skipped (like the remaining scheduled items), instead of
+  staying at the top of the playlist and playing at a random later time (the "Uur 02 Uur" at 19:00 in the report).
+- **Startup screen:** while Éter starts, a small window shows the step in progress (preparing, checking the SQL server,
+  opening the database, artist info and streams, loading the library, audio devices, MIDI, playlist and players) with a
+  progress bar and how long each finished step took. It closes when the main window appears. The same step times still
+  go into the error log.
+- **No tempo or key warning after a jingle** (GitHub feedback): the music flow rules (tempo jump, key, energy jump)
+  only judge two songs that follow each other directly. With a jingle, news or other non-music item between them the
+  transition cannot be heard, so the playlist shows no warning there, and the scheduler does not count it either.
+  Runs of the same vocal type and of slow songs still count across a jingle.
+- **Leading silence is trimmed for every item** (GitHub feedback): if an item has no cue-in set, playback starts at
+  the first sound (by the cue-in threshold, Settings → Mix), for music and jingles alike, at a fixed time or started
+  by hand too. It used to happen only between two songs with the automatic mix, and at most a quarter of the item was
+  skipped (a track starting with almost 3 minutes of silence played most of it). The detection is now finer (100 ms on
+  long tracks). New option *Trim the leading silence of every item* (on by default); a file that is nearly all silence
+  is not trimmed.
+- **Precise markers in the item editor** (GitHub feedback): markers drag freely to the millisecond (they used to snap
+  to 0.1 s), and with Shift held they move a tenth as much. The waveform zooms with the mouse wheel around the pointer
+  (Shift + wheel scrolls; −, +, Whole buttons and the − + 0 keys), with a finer time scale. Times are shown and typed
+  to the millisecond, and the arrows of the time fields step 10 ms. New *Trim silence* button: cue-in to the first
+  sound, and for non-music items the outro to the audible end, so the next item starts right after it.
+- **Library changes show in the playlist at once** (GitHub feedback): the playlist rows keep a copy of the item's data,
+  which was not refreshed, so a changed title or artist (for example after *Fix details → Letter case*), cue-in, intro
+  or category only showed after a reload. Now the rows (and a loaded player: its cue-in and title) follow the library
+  right away; the item that is playing keeps its sound and only its label changes.
+- **The panel layout is kept** (GitHub feedback): it was only saved on a normal exit, so after a shutdown, a crash or a
+  forced stop it went back to an older one. Now it is also saved every 30 seconds when it changed, and when the system
+  shuts down. The saved layout is applied once more after the window has its final size, so the panel sizes no longer
+  shift when Éter starts maximized.
+- **Custom colours** (GitHub feedback): besides the built-in colours, *Custom colour…* opens a colour picker for
+  categories, clocks and cartwalls; the chosen colour shows in the list as *Custom (#rrggbb)*.
+- **Corrupted audio files are skipped and deactivated** (GitHub report). A file that opens but holds no playable audio
+  (it showed as 0:00, and the next song started at once) or that exists but cannot be opened is now marked *bad file*
+  in the playlist, skipped, and its library item is deactivated with the reason and time; the status bar and the error
+  log say so. A missing file (for example an unreachable network drive) is not deactivated, as that can be temporary.
+- **Deactivated items** (new view in the library's drop-down, next to *Played items*): deactivated items leave the
+  normal library list and show here with when and why. The scheduler and the gap fill before fixed points never pick
+  them (nor items with no length), the remote editor and the browser remote do not list them, but they can still be
+  dragged into the playlist by hand. Right-click → *Deactivate* in the library, *Reactivate* in this view. Database
+  schema 21 (updated automatically).
+
+## 0.44.1
+- **Fix: playback could stop, or a played item come back, during long unattended runs** (GitHub report). When Éter
+  was busy for a moment (for example generating the next hours at the top of the hour, right at a fixed-time item)
+  and an item ended exactly then, a playlist refresh could empty that player before the end was processed. The end
+  was lost: nothing started the next item, the play log kept the item as *playing*, and the playlist row went back to
+  *ready*, so it could later play again or seem to play in two players at once. The player is now emptied only after
+  its end has been handled.
+- **Stall guard in Auto mode:** if nothing plays for 4 seconds although there is something to start, and nobody
+  stopped it (Stop all, or Pause/Stop on a player), and Éter is not waiting for a fixed-time item, the next item starts
+  and the error log says so. (Dead air detection only watches silence inside a playing item.)
+- A playlist row whose player has already moved on is closed (logged as finished) instead of staying *playing* or
+  *ready*; the error log notes it.
+- Remote control page: a notice under the buttons when *Remote live* is off in the studio, and where to turn it on.
+
 ## 0.44.0
 - **Remote control from a browser** (new; off by default). Editors and technicians control the playout from a PC
   browser, on the station network or through the VPN: what is playing with a live countdown, the playlist (add from a

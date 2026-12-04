@@ -40,6 +40,15 @@ public:
     void setEnvelopeMode(bool on);
     bool envelopeMode() const { return envMode_; }
     QPointF envPointPos(int i) const;          // fejlesztői ellenőrzéshez
+    // Nagyítás: görgővel a mutató körül, Shift + görgővel (vagy vízszintes görgetéssel) oldalra; a gombok a
+    // kijelölt jelölő körül nagyítanak.
+    void zoomBy(double factor, qint64 aroundMs);
+    void resetZoom();
+    bool zoomed() const { return viewSpan() < durMs_; }
+    void showMs(qint64 ms);                    // ha nagyítva kívül esik, odagörget
+    // A csend határai a hullámkép szerint (a küszöb dB-ben): az első és az utolsó hangos pont; −1: nincs ilyen.
+    qint64 firstAbove(double db) const;
+    qint64 lastAbove(double db) const;
 
 signals:
     void envelopeEdited();
@@ -52,8 +61,14 @@ protected:
     void mouseMoveEvent(QMouseEvent *) override;
     void mouseReleaseEvent(QMouseEvent *) override;
     void mouseDoubleClickEvent(QMouseEvent *) override;
+    void wheelEvent(QWheelEvent *) override;
 
 private:
+    qint64 viewStart() const { return std::clamp<qint64>(view0_, 0, std::max<qint64>(0, durMs_ - viewSpan())); }
+    qint64 viewSpan() const { return span_ > 0 && span_ < durMs_ ? span_ : durMs_; }
+    qint64 view0_ = 0, span_ = 0;              // a látható rész (span_ 0: az egész)
+    qint64 dragFromMs_ = 0;                    // húzás: a jelölő helye és az egér helye a lenyomáskor
+    double dragFromX_ = 0;
     double envY(double db) const;
     double dbAtY(double y) const;
     int envPointAt(const QPointF &pos) const;
@@ -78,6 +93,7 @@ public:
 
     int itemId() const { return item_.id; }
     void releasePreview();                     // más kezdett előhallgatást a közös csatornán
+    void trimSilence();                        // kezdőpont az első hangra (nem zenénél az outro a hallható végére)
     // Fejlesztői ellenőrzéshez
     MarkerWave *wave() { return wave_; }
     bool waveReady() const { return ready_; }

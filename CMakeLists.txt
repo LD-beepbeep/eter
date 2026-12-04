@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(eter VERSION 0.44.0 LANGUAGES C CXX)
+project(eter VERSION 0.45.0 LANGUAGES C CXX)
 if(WIN32)
     enable_language(RC)
 endif()
@@ -59,6 +59,7 @@ add_executable(eter
     src/net/RemoteControl.cpp
     src/ui/MainWindowRemote.cpp
     src/ui/SettingsRemoteControl.cpp
+    src/ui/Splash.cpp
     src/ui/InfoWindow.cpp
     src/ui/MixPreview.cpp
     src/midi/MidiIn.cpp

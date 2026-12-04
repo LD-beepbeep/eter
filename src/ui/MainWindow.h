@@ -130,6 +130,7 @@ public:
     QDockWidget *dock(const QString &key) const { return docks_.value(key); }
     // Fejlesztői tesztekhez: a playlist újratöltése az adatbázisból, és ürítése kérdés nélkül.
     void reloadPlaylistForTest() { syncRowsFromDb(); reconcile(); refreshTable(); }
+    void setAutoMixForTest(bool on) { autoMix_ = on; }
     void clearListForTest() { clearList(false); }
     void refreshTableForTest() { updateStartTimes(); }
     void parkSelectedForTest(bool park) { parkSelected(park); }
@@ -145,7 +146,10 @@ public:
         return out;
     }
     QString startTimesForTest() const { return startText_.mid(0, 9).join(' '); }
-    QString playersForTest();        // a szóló lejátszók: cím, pozíció (mp), kiúszik-e (MainWindow.cpp)
+    QString playersForTest();
+    void reconcileForTest() { reconcile(); }
+    void dropOnAirForTest();
+    qint64 onAirLeftMsForTest() const;      // az adásban lévő elemből hátralévő idő (ms), −1: semmi sem szól        // a szóló lejátszók: cím, pozíció (mp), kiúszik-e (MainWindow.cpp)
     // Külső playlistek: a beállítások lapja ezen keresztül éri el; „Beolvasás most” (a jelentés sorai).
     ExternalPlaylists *externalPlaylists() { return &ext_; }
     QVector<ExtReport> runExternalNow();
@@ -179,6 +183,7 @@ signals:
 protected:
     void changeEvent(QEvent *e) override;   // stílusváltás (Beállítások → Megjelenés): a lejátszók színei
     void closeEvent(QCloseEvent *) override;
+    void showEvent(QShowEvent *) override;
     bool eventFilter(QObject *obj, QEvent *ev) override;
 
 public:
@@ -307,6 +312,9 @@ private:
     class QAction *dockingAction_ = nullptr;
     void applyDockFeatures();
     bool docksReady_ = false;
+    bool layoutReapplied_ = false;        // az első megjelenés után még egyszer visszatöltve (a végleges ablakméretre)
+    QByteArray savedDockState_;           // a legutóbb mentett elrendezés (csak változáskor ír)
+    void saveDockLayout();                // az elrendezés mentése (időnként, kilépéskor, a rendszer leállásakor)
     QWidget *central_ = nullptr;
     QWidget *playlistPanel_ = nullptr;
     QWidget *ctlPanel_ = nullptr, *clockPanel_ = nullptr, *mixerPanel_ = nullptr;
@@ -787,6 +795,17 @@ private:
     int lastGenerateLogHour_ = -1;   // óránként egy naplósor az automatikus generálásról
     int topUpBlockedHour_ = -1;      // a lista hossza szerinti pótlás ebben az órában nem talált elemet
     bool waitingForFixed_ = false;
+    // Őrszem (automata mód): ha semmi sem szól, és nem a kezelő állította meg, néhány másodperc múlva indul a következő.
+    qint64 stallSince_ = 0;
+    bool stoppedByUser_ = false;          // Mindent leállít / távoli megállítás: az őrszem nem indít
+    void guardStall(float otherPeak);
+    bool releaseStaleRows();              // a lejátszóját már elvesztett sorok lezárása
+    QTimer *rowItemsTimer_ = nullptr;
+    void refreshRowItems();               // a hangtárban módosított elemek a playlist soraiban
+    qint64 startFrameFor(const Row &row, int player) const;   // a kezdőpont (megadott, vagy az eleji csend után)
+    static constexpr int kFixedEarlyS = 20;   // ennyivel korábban indulhat a fix elem (csend vagy levágott zene helyett)
+    bool dropShortBeforeFixed();
+    void disableBrokenItem(int itemId, const QString &title, const QString &reason);
 };
 
 // Egy kézi playlist-módosítás határai a visszavonáshoz (egymásba ágyazva csak a legkülső számít).

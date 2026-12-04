@@ -658,6 +658,13 @@ void MainWindow::buildUi()
         dbStatus_->setText(TR("Adatbázis: %1 · %2 elem").arg(db_->path()).arg(db_->itemCount()));
     };
     connect(db_, &Database::itemsChanged, this, updateDbStatus);
+    // A hangtárban módosított elemek (cím, előadó, kis- és nagybetű, cue-in …) a playlist soraiban is frissülnek.
+    // Gyűjtve: egy sorozatnyi módosítás (például tömeges javítás vagy a háttérelemzés) egyszer frissít.
+    rowItemsTimer_ = new QTimer(this);
+    rowItemsTimer_->setSingleShot(true);
+    rowItemsTimer_->setInterval(400);
+    connect(rowItemsTimer_, &QTimer::timeout, this, &MainWindow::refreshRowItems);
+    connect(db_, &Database::itemsChanged, rowItemsTimer_, qOverload<>(&QTimer::start));
     updateDbStatus();
 }
 
@@ -691,7 +698,27 @@ QWidget *MainWindow::buildDeck()
         connect(p, &PlayerWidget::ejected, this, [this, i] { onPlayerEjected(i); });
         connect(p, &PlayerWidget::stateChanged, this, [this] { syncRowStates(); });
         connect(p, &PlayerWidget::scanned, this, [this, i](qint64 total) {
+            if (Row *r = rowById(players_[i]->rowId); r && !players_[i]->isStream() && total < eter::kRate / 10) {
+                // A fájl megnyílt, de nincs benne lejátszható hang (sérült): a sor kimarad, az elem kikapcsol.
+                const int item = r->item.id, rowId = r->id;
+                const QString title = r->item.title;
+                if (!players_[i]->isPlaying()) {
+                    players_[i]->eject();
+                    if ((r = rowById(rowId))) {
+                        r->state = Row::Failed;
+                        r->player = -1;
+                        db_->setEntryStatus(r->id, "skipped");
+                    }
+                }
+                disableBrokenItem(item, title, TR("sérült fájl: nincs benne lejátszható hang"));
+                reconcile();
+                refreshTable();
+                return;
+            }
             if (Row *r = rowById(players_[i]->rowId)) {
+                // Az eleji csend levágása (Beállítások → Mix): a hullámkép elkészültével a kezdőpont az első hangra áll.
+                if (r->state == Row::Cued && !players_[i]->isPlaying() && players_[i]->position() <= players_[i]->cueFrame())
+                    players_[i]->cueTo(startFrameFor(*r, i));
                 r->frames = total;
                 r->item.durationMs = total * 1000 / eter::kRate;
                 db_->setItemDuration(r->item.id, r->item.durationMs);
@@ -1589,12 +1616,17 @@ void MainWindow::tick()
             // A szám legvégére eső mix pontnál is váltson (a lejátszás pozíciója nem mindig éri el a hosszt).
             const qint64 reach = p->duration() > eter::kRate ? std::min(mix, p->duration() - eter::kRate / 10) : mix;
             if (mix >= 0 && p->position() >= reach && standby >= 0 && !standbyIsEarlyFixed()) {
-                const qint64 leftMs = std::max<qint64>(0, p->duration() - p->position()) * 1000 / eter::kRate;
-                startStandby(onAir, static_cast<int>(std::clamp<qint64>(leftMs, 50, fadeMs_)));
+                // Ha a következő csak pár másodpercig szólna a fix elem előtt, kimarad, és a fix elem indul korábban.
+                const bool dropped = dropShortBeforeFixed();
+                if (!dropped || (standbyPlayer() >= 0 && !standbyIsEarlyFixed())) {
+                    const qint64 leftMs = std::max<qint64>(0, p->duration() - p->position()) * 1000 / eter::kRate;
+                    startStandby(onAir, static_cast<int>(std::clamp<qint64>(leftMs, 50, fadeMs_)));
+                }
             }
         }
     }
     guardDeadAir(playerPeak, otherPeak);
+    guardStall(otherPeak);
 
     runOutFades();
     runVoiceTrack();
@@ -2586,8 +2618,10 @@ void MainWindow::startStandby(int fadeOutPlayer, int fadeMs)
         // Nem zenei elem a mix pontján: nem halkul, a saját végéig szól a következő alatt.
         return;
     }
-    if (plan.fadeOutMs >= 0) {
-        // Beállított kiúsztatás; 0 esetén a kimenő elem a saját végéig szól.
+    if (plan.fadeOutMs > 0 || (plan.fadeOutMs == 0 && atMixPoint)) {
+        // Beállított kiúsztatás; 0 esetén a kimenő elem a saját végéig szól – de csak a mix ponton. Ha a váltás jóval
+        // előtte történik (fix időpont, kézi indítás), a 0 nem azt jelenti, hogy a szám a következő alatt végig
+        // szóljon: akkor az általános kiúsztatás jár (lent).
         const int ms = static_cast<int>(std::min<qint64>(plan.fadeOutMs, leftMs));
         if (ms > 0) out->fadeOut(ms, plan.curve);
     } else {
@@ -2923,6 +2957,44 @@ void MainWindow::guardDeadAir(const float *playerPeak, float otherPeak)
     startStandby(onAir, 200);
 }
 
+// Őrszem: automata módban semmi sem szól, pedig van mit indítani, és nem a kezelő állította meg (Mindent leállít,
+// Szünet / Stop a lejátszón), és nem fix idejű elemre vár. Ilyenkor a lejátszás valahol elakadt: 4 másodperc után a
+// következő elem indul, és a naplóba kerül. (A csendvédelem csak a szóló elemen belüli csendet figyeli.)
+void MainWindow::guardStall(float otherPeak)
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    bool anyPlaying = false, held = false;
+    for (int i = 0; i < kPlayers; ++i) {
+        anyPlaying = anyPlaying || players_[i]->isPlaying();
+        held = held || (players_[i]->isLoaded() && players_[i]->heldByUser);
+    }
+    if (anyPlaying) stoppedByUser_ = false;
+    if (mode_ != Auto || anyPlaying || held || stoppedByUser_ || vtPlaying_ || otherPeak > 0.003f || micOn_) {
+        stallSince_ = 0;
+        return;
+    }
+    if (!stallSince_) {
+        stallSince_ = now;
+        return;
+    }
+    if (now - stallSince_ < 4000) return;
+    stallSince_ = 0;
+    const bool stale = releaseStaleRows();
+    reconcile();
+    const int standby = standbyPlayer();
+    if (standby < 0 || standbyIsEarlyFixed()) {
+        if (stale) refreshTable();
+        return;                                   // nincs mit indítani, vagy a fix időpontra vár (az indítja)
+    }
+    const Row *row = rowById(players_[standby]->rowId);
+    elog::warning(QStringLiteral("Lejátszás"), QStringLiteral("Automata módban 4 mp óta nem szólt semmi%1: újraindítás (%2)")
+                                               .arg(waitingForFixed_ ? QStringLiteral(" (fix elemre várt)") : QString(),
+                                                    row ? row->item.title : QStringLiteral("?")));
+    sayError(QStringLiteral("Lejátszás"), TR("A lejátszás elakadt: indul a következő elem."), 8000);
+    startStandby(-1, 0);
+    refreshTable();
+}
+
 void MainWindow::reloadMixSettings()
 {
     smart_ = loadSmartMix(db_);
@@ -2973,6 +3045,20 @@ MainWindow::MixPlan MainWindow::planFor(int outPlayer, int inPlayer)
         plan.fadeInMs = 0;
     }
     return plan;
+}
+
+// Fejlesztéshez: az adásban szóló lejátszó kiürítése jelzés nélkül, mintha a lejátszás vége elveszett volna.
+void MainWindow::dropOnAirForTest()
+{
+    const int p = onAirPlayer();
+    if (p >= 0) players_[p]->eject();
+}
+
+qint64 MainWindow::onAirLeftMsForTest() const
+{
+    const int p = onAirPlayer();
+    if (p < 0) return -1;
+    return std::max<qint64>(0, players_[p]->duration() - players_[p]->position()) * 1000 / eter::kRate;
 }
 
 QString MainWindow::playersForTest()
@@ -3192,6 +3278,52 @@ void MainWindow::updateMixPairs()
     mixPage_->setPairs(pairs);
 }
 
+// A playlist sorainak elemadatai újra a hangtárból (a sorok betöltéskor másolatot kapnak). A szóló elemnél csak a
+// megjelenő adatok frissülnek; a készenlétben álló lejátszó az új kezdőpontra áll.
+void MainWindow::refreshRowItems()
+{
+    QHash<int, Item> fresh;
+    for (const Row &row : std::as_const(rows_))
+        if (row.item.id > 0 && !fresh.contains(row.item.id)) fresh.insert(row.item.id, db_->item(row.item.id));
+    QSet<int> changedItems;
+    for (Row &row : rows_) {
+        const Item &it = fresh.value(row.item.id);
+        if (it.id != row.item.id) continue;                 // közben törölték: marad, ami volt
+        const Item old = row.item;
+        if (old.title == it.title && old.artist == it.artist && old.cueInMs == it.cueInMs && old.categoryId == it.categoryId
+            && old.introMs == it.introMs && old.durationMs == it.durationMs && old.cueOutMs == it.cueOutMs
+            && old.userMixOutMs == it.userMixOutMs && old.bpm == it.bpm && old.musicKey == it.musicKey && old.vocal == it.vocal
+            && old.energy == it.energy && old.volumeEnv == it.volumeEnv && old.enabled == it.enabled && old.path == it.path)
+            continue;
+        if (row.state == Row::Playing) {
+            // Ami szól, annak a hangja nem változik: csak a felirata és a jellemzői.
+            const QString path = row.item.path;
+            const qint64 cueIn = row.item.cueInMs, cueOut = row.item.cueOutMs, dur = row.item.durationMs;
+            row.item = it;
+            row.item.path = path;
+            row.item.cueInMs = cueIn;
+            row.item.cueOutMs = cueOut;
+            row.item.durationMs = dur;
+        } else {
+            row.item = it;
+        }
+        changedItems.insert(it.id);
+        if (row.state == Row::Cued && row.player >= 0 && players_[row.player]->rowId == row.id && !players_[row.player]->isPlaying()) {
+            PlayerWidget *pl = players_[row.player];
+            if (old.cueInMs != it.cueInMs) pl->cueTo(startFrameFor(row, row.player));
+            if (old.introMs != it.introMs) pl->setIntro(it.introMs * eter::kRate / 1000);
+            if (old.volumeEnv != it.volumeEnv)
+                engine_.source(playerChannel(row.player)).setEnvelope(env::toSource(env::fromString(it.volumeEnv), eter::kRate));
+        }
+        if ((row.state == Row::Cued || row.state == Row::Playing) && row.player >= 0 && players_[row.player]->rowId == row.id
+            && (old.title != it.title || old.artist != it.artist))
+            players_[row.player]->setMeta(it.title, it.artist);
+    }
+    if (changedItems.isEmpty()) return;
+    ++mixVersion_;                       // a mix tervek újraszámolása (cue-in, mix pont)
+    refreshTable();
+}
+
 void MainWindow::onMixSaved(const QVector<int> &itemIds)
 {
     ++mixVersion_;
@@ -3205,9 +3337,18 @@ void MainWindow::onMixSaved(const QVector<int> &itemIds)
         players_[p]->setIntro(row->item.introMs * eter::kRate / 1000);
         // A hangerőgörbe akár szólás közben is frissülhet (a Mix editorban vagy az elemszerkesztőben mentve).
         engine_.source(playerChannel(p)).setEnvelope(env::toSource(env::fromString(row->item.volumeEnv), eter::kRate));
-        if (!players_[p]->isPlaying()) players_[p]->cueTo(row->item.cueInMs * eter::kRate / 1000);
+        if (!players_[p]->isPlaying()) players_[p]->cueTo(startFrameFor(*row, p));
     }
     refreshTable();
+}
+
+// Ahol az elem indul: a megadott kezdőpont; ha nincs, és be van kapcsolva az eleji csend levágása, az első hang
+// (a hullámkép elkészülte után; addig az eleje).
+qint64 MainWindow::startFrameFor(const Row &row, int player) const
+{
+    if (row.item.cueInMs > 0) return row.item.cueInMs * eter::kRate / 1000;
+    if (player < 0 || players_[player]->isStream() || db_->setting("auto_trim_lead", "1") != QLatin1String("1")) return 0;
+    return std::max<qint64>(0, players_[player]->leadInFrame());
 }
 
 void MainWindow::next()
@@ -3221,17 +3362,57 @@ void MainWindow::next()
 }
 
 // Igaz, ha a soron következő elem fix idejű, és még nem jött el az ideje.
+// A készenlétben álló fix idejű elem még nem indulhat. Legfeljebb kFixedEarlyS másodperccel korábban indulhat: ennyi
+// csend helyett inkább korábban szól.
 bool MainWindow::standbyIsEarlyFixed()
 {
     const int p = standbyPlayer();
     if (p < 0) return false;
     const Row *row = rowById(players_[p]->rowId);
-    return row && row->fixedAt.isValid() && row->fixedAt > eter::now();
+    return row && row->fixedAt.isValid() && row->fixedAt > eter::now().addSecs(kFixedEarlyS);
+}
+
+// Fix elem előtt: ha a készenlétben álló elem csak néhány másodpercig szólhatna, mielőtt a fix elem kiúsztatja
+// (a fix elem legfeljebb kFixedEarlyS másodperc múlva jön), kimarad, és a fix elem indul korábban. Igaz, ha kihagyott.
+bool MainWindow::dropShortBeforeFixed()
+{
+    if (mode_ != Auto) return false;
+    const int p = standbyPlayer();
+    if (p < 0) return false;
+    Row *row = rowById(players_[p]->rowId);
+    if (!row || row->fixedAt.isValid() || row->timed) return false;
+    const int index = indexOfRow(row->id);
+    const Row *fixed = nullptr;
+    for (int i = index + 1; i < rows_.size(); ++i) {
+        if (rows_[i].overlay || !rows_[i].live()) continue;
+        fixed = &rows_[i];
+        break;
+    }
+    const QDateTime now = eter::now();
+    if (!fixed || !fixed->fixedAt.isValid() || fixed->fixedAt <= now) return false;
+    const qint64 untilMs = now.msecsTo(fixed->fixedAt);
+    if (untilMs > kFixedEarlyS * 1000 || row->item.airMs() <= untilMs) return false;   // belefér, vagy messze van
+    // Csak ha a fix elem tényleg kiúsztatná („Megvárja” beállításnál végigszólna, és a fix elem várna).
+    if (fixed->timed != 2 && db_->setting("fixed_time_policy", "fade") != QLatin1String("fade")) return false;
+    elog::info(QStringLiteral("Időzítés"), QStringLiteral("„%1” kimaradt: csak %2 mp-ig szólt volna a fix „%3” előtt, az %2 mp-cel korábban indul")
+                                               .arg(row->item.title).arg((untilMs + 500) / 1000).arg(fixed->item.title));
+    players_[p]->eject();
+    if ((row = rowById(row->id))) {
+        row->state = Row::Skipped;
+        row->player = -1;
+        db_->setEntryStatus(row->id, "skipped");
+    }
+    trimHistory();
+    persistOrder();
+    reconcile();
+    refreshTable();
+    return true;
 }
 
 void MainWindow::stopAll()
 {
     waitingForFixed_ = false;
+    stoppedByUser_ = true;
     vtPending_.toRowId = -1;
     if (vtPlaying_) endVoiceTrack("stopped");
     for (int v = 0; v < Engine::kOverlayVoices; ++v) endOverlay(v, "stopped");
@@ -3241,6 +3422,7 @@ void MainWindow::stopAll()
 
 void MainWindow::onPlayerFinished(int player)
 {
+    stallSince_ = 0;
     if (Row *row = rowById(players_[player]->rowId)) {
         db_->logEnd(row->logId, players_[player]->finishReason());
         row->logId = 0;
@@ -3256,8 +3438,9 @@ void MainWindow::onPlayerFinished(int player)
     // Automata: ha a mix pontnál nem volt mit indítani, vagy a hullámforma még nem készült el.
     // (Ami még kiúszik vagy a következő alatt tovább szól, az nem tartja vissza.)
     if (mode_ == Auto && onAirPlayer() < 0) {
+        if (standbyPlayer() >= 0 && !standbyIsEarlyFixed()) dropShortBeforeFixed();
         if (standbyIsEarlyFixed()) {
-            waitingForFixed_ = true;         // a fix idejű elem nem indul a saját időpontja előtt
+            waitingForFixed_ = true;         // a fix idejű elem nem indul a saját időpontja előtt (legfeljebb 20 mp-cel)
             say(TR("Várakozás a fix idejű elemre."), 0);
         } else if (standbyPlayer() >= 0) startStandby(-1, 0);
         else say(TR("A playlist a végére ért."), 0);
@@ -3279,9 +3462,34 @@ void MainWindow::onPlayerEjected(int player)
     refreshTable();
 }
 
+// Sor, amelynek a lejátszójában már másik elem van (vagy üres): a lejátszás véget ért, csak elveszett a jelzése. Lezárja,
+// hogy ne foglalja a lejátszót, és ne induljon újra. Igaz, ha talált ilyet.
+bool MainWindow::releaseStaleRows()
+{
+    bool any = false;
+    for (Row &row : rows_) {
+        if (row.player < 0 || (row.state != Row::Cued && row.state != Row::Playing)) continue;
+        if (players_[row.player]->rowId == row.id && players_[row.player]->isLoaded()) continue;
+        any = true;
+        elog::warning(QStringLiteral("Lejátszás"), QStringLiteral("„%1” már nincs a(z) %2. lejátszóban (%3): lezárva")
+                                                   .arg(row.item.title).arg(row.player + 1)
+                                                   .arg(row.state == Row::Playing ? QStringLiteral("szólt") : QStringLiteral("készenlétben volt")));
+        if (row.state == Row::Playing) {
+            db_->logEnd(row.logId, "finished");
+            row.logId = 0;
+            row.state = Row::Played;
+            db_->setEntryStatus(row.id, "played");
+        } else {
+            row.state = Row::Pending;
+        }
+        row.player = -1;
+    }
+    return any;
+}
+
 void MainWindow::syncRowStates()
 {
-    bool changed = false;
+    bool changed = releaseStaleRows();
     for (Row &row : rows_) {
         if (row.player < 0 || (row.state != Row::Cued && row.state != Row::Playing)) continue;
         PlayerWidget *p = players_[row.player];
@@ -3768,7 +3976,13 @@ bool MainWindow::loadIntoPlayer(Row &row, int player)
         row.state = Row::Failed;
         row.player = -1;
         db_->setEntryStatus(row.id, "skipped");
-        sayError(QStringLiteral("Lejátszás"), TR("Nem tölthető be: %1 – %2").arg(row.item.title, err), 9000);
+        // A fájl megvan, de nem nyitható meg: sérült, kikapcsol. (Ha hiányzik, például nem érhető el a hálózati
+        // meghajtó, nem kapcsol ki: az lehet átmeneti.)
+        if (!row.item.path.contains(QLatin1String("://")) && QFileInfo::exists(row.item.path)) {
+            disableBrokenItem(row.item.id, row.item.title, TR("nem tölthető be: %1").arg(err));
+        } else {
+            sayError(QStringLiteral("Lejátszás"), TR("Nem tölthető be: %1 – %2").arg(row.item.title, err), 9000);
+        }
         return false;
     }
     players_[player]->rowId = row.id;
@@ -3776,11 +3990,21 @@ bool MainWindow::loadIntoPlayer(Row &row, int player)
     if (artistInfo_) artistInfo_->requestForPlayer(row.item.id);   // előadói adatok (TheAudioDB), ha még nincsenek
     if (players_[player]->isStream()) players_[player]->setStreamLength(row.item.durationMs);
     engine_.source(playerChannel(player)).setEnvelope(env::toSource(env::fromString(row.item.volumeEnv), eter::kRate));
-    if (row.item.cueInMs > 0) players_[player]->cueTo(row.item.cueInMs * eter::kRate / 1000);
+    players_[player]->cueTo(startFrameFor(row, player));
     players_[player]->setIntro(row.item.introMs * eter::kRate / 1000);
     row.state = Row::Cued;
     row.player = player;
     return true;
+}
+
+// Sérült hangfájl: az elem kikapcsol (Hangtár → Kikapcsolt elemek), hogy az ütemező ne válassza újra; a hibanaplóba
+// és az állapotsorba is bekerül. A playlistben lévő többi sora betöltéskor ugyanígy kimarad.
+void MainWindow::disableBrokenItem(int itemId, const QString &title, const QString &reason)
+{
+    if (itemId <= 0) return;
+    elog::warning(QStringLiteral("Hangtár"), QStringLiteral("„%1” kikapcsolva: %2").arg(title, reason));
+    sayError(QStringLiteral("Lejátszás"), TR("„%1” kimaradt és kikapcsolva (%2). Hangtár → Kikapcsolt elemek").arg(title, reason), 12000);
+    db_->setItemsEnabled({itemId}, false, reason);
 }
 
 // A készenlétben álló lejátszókban mindig a sorban következő elemek várnak.
@@ -3807,6 +4031,10 @@ void MainWindow::reconcile()
         if (!players_[p]->isLoaded()) continue;
         Row *row = rowById(players_[p]->rowId);
         if (row && want.contains(row->id)) continue;
+        // A lejátszás épp véget ért (a hangszál már leállt), de a 30 ms-os ütem még nem dolgozta fel: ha most
+        // kiürítenénk, a „véget ért” jelzés elveszne, a sor „szól” állapotban ragadna, a napló nyitva maradna, és a
+        // lejátszó két sorhoz tartozna (megállás, kettős lejátszás). A tick() lezárja és üríti.
+        if (row && row->state == Row::Playing && row->player == p) continue;
         if (row && row->state == Row::Cued) {
             row->state = Row::Pending;
             row->player = -1;
@@ -4140,7 +4368,8 @@ void MainWindow::clearList(bool ask)
 }
 
 // A zenei folyam szabályainak ellenőrzése a playlistben: melyik zene nem illik az előtte szóló zenéhez (tempó,
-// hangnem). Csak a bekapcsolt szabályokat nézi; a sor figyelmeztető jelet kap, a súgóban az ok.
+// hangnem). Csak a bekapcsolt szabályokat nézi; a sor figyelmeztető jelet kap, a súgóban az ok. Ha a két zene között
+// nem zenei elem (jingle, hírek) szól, az átmenetet nem nézi: ott nem hallatszik.
 void MainWindow::updateFlowIssues()
 {
     flowIssue_.clear();
@@ -4150,7 +4379,11 @@ void MainWindow::updateFlowIssues()
     const Row *prev = nullptr;
     int vType = 0, vRun = 0;
     for (const Row &row : rows_) {
-        if (row.overlay || row.item.kind != QLatin1String("music") || row.state == Row::Skipped || row.state == Row::Failed) continue;
+        if (row.overlay || row.state == Row::Skipped || row.state == Row::Failed || row.parked) continue;
+        if (row.item.kind != QLatin1String("music")) {
+            prev = nullptr;
+            continue;
+        }
         // Azonos ének sorozata (a nem ismert és az instrumentális nem számít, nem is szakítja meg).
         if (vocal::counts(row.item.vocal)) {
             vRun = row.item.vocal == vType ? vRun + 1 : 1;
@@ -4995,7 +5228,11 @@ void MainWindow::applySchedule()
         }
     }
 
-    // 2. Óraváltás: ha az új órának már van ütemezett anyaga, az előző órák maradéka kimarad.
+    // 2. Óraváltás: ha az új órának már van ütemezett anyaga, az előző órák maradéka kimarad. Az időzített vagy kézzel
+    //    fixált sor is, ha a fix időpontja egy előző órában már 10 percnél régebben elmúlt (elkésett, értelmét vesztette).
+    auto staleFixed = [&](const Row &r) {
+        return !r.scheduled && !r.overlay && r.fixedAt.isValid() && r.fixedAt.secsTo(now) > 600 && Scheduler::keyOf(r.fixedAt) < nowKey;
+    };
     bool currentHourReady = false;
     for (int i = first; i < rows_.size(); ++i)
         if (rows_[i].scheduled && rows_[i].playlistKey == nowKey) { currentHourReady = true; break; }
@@ -5003,10 +5240,10 @@ void MainWindow::applySchedule()
         int end = firstMovable();
         bool any = false;
         while (end < rows_.size() && rows_[end].playlistKey < nowKey) {
-            any = any || (rows_[end].scheduled && rows_[end].id != fixedId);
+            any = any || ((rows_[end].scheduled || staleFixed(rows_[end])) && rows_[end].id != fixedId);
             ++end;
         }
-        if (any) regroup(end, -1, [&](const Row &r) { return r.scheduled && r.id != fixedId; });
+        if (any) regroup(end, -1, [&](const Row &r) { return (r.scheduled || staleFixed(r)) && r.id != fixedId; });
     }
 
     if (changed) {
@@ -5029,7 +5266,12 @@ void MainWindow::applySchedule()
         if (fade && fixed->state == Row::Cued && onAir >= 0 && standbyPlayer() == fixed->player)
             startStandby(onAir, fixed->trans.in == QLatin1String("cut") ? 500 : fadeMs_);
     }
-    // Ha a fix elemre vártunk (előtte elfogyott a műsor), most indul.
+    // Ha a fix elemre vártunk (előtte elfogyott a műsor), és már legfeljebb kFixedEarlyS mp van hátra, most indul.
+    if (fixedId < 0 && waitingForFixed_ && onAirPlayer() < 0 && standbyPlayer() >= 0 && !standbyIsEarlyFixed()) {
+        waitingForFixed_ = false;
+        statusBar()->clearMessage();
+        startStandby(-1, 0);
+    }
     if (fixedId >= 0 && waitingForFixed_ && onAirPlayer() < 0) {
         const Row *fixed = rowById(fixedId);
         if (fixed && fixed->state == Row::Cued && standbyPlayer() == fixed->player) {
@@ -5414,7 +5656,8 @@ QJsonObject MainWindow::remoteLibrary()
 {
     QJsonArray cats, items;
     for (const Category &c : db_->categories()) cats.push_back(remote::categoryToJson(c));
-    for (const Item &it : db_->items()) items.push_back(remote::itemToJson(it));
+    for (const Item &it : db_->items())
+        if (it.enabled) items.push_back(remote::itemToJson(it));   // a kikapcsolt elemek nem
     QJsonObject settings{{"auto_mix_threshold_db", db_->setting("auto_mix_threshold_db", "-24")},
                          {"auto_cue_threshold_db", db_->setting("auto_cue_threshold_db", "-45")},
                          {"default_fade_out_ms", db_->setting("default_fade_out_ms", "2500")}};
