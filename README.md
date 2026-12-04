@@ -208,6 +208,10 @@ keep running, both could be on air: the backup is meant for a main computer that
 - **Command palette** (Ctrl+K): find and add a track, play a cartwall button, open a page or run any menu action from
   one field.
 - **Undo / redo in the playlist** (Ctrl+Z, Ctrl+Shift+Z) and multi-row selection (Ctrl/Shift + click).
+- **Remote control from a browser** (optional, off by default): editors and technicians control the playlist, Next, Auto,
+  the cartwall and Stop from a PC browser on the station network or through the VPN. Éter serves the page itself (no
+  web server needed), only to the networks you allow; every command is signed by the paired browser and checked by
+  Éter, and live commands need the studio's consent. See `docs/remote-control.md`.
 - **Settings export and import** (Tools menu): layouts, audio devices, MIDI mappings, webhooks and connections of this
   computer to a file, for moving to a new machine.
 - **Database export and import** (Settings → Database): a consistent copy of the whole database (library, playlists,
@@ -274,7 +278,7 @@ engine with an audio file), `--help`.
 On Ubuntu 24.04 or newer:
 
     sudo apt install build-essential cmake ninja-build nasm git curl \
-        qt6-base-dev libqt6sql6-sqlite qt6-wayland libgl1-mesa-dev libmp3lame-dev libvorbis-dev
+        qt6-base-dev libqt6sql6-sqlite qt6-wayland libgl1-mesa-dev libmp3lame-dev libvorbis-dev libsodium-dev
     scripts/build_ffmpeg.sh      # small static FFmpeg with audio decoders only, into third_party/ffmpeg
     cmake -S . -B build/release -G Ninja
     cmake --build build/release
@@ -290,7 +294,7 @@ In an [MSYS2](https://www.msys2.org/) **UCRT64** shell:
 
     pacman -S --needed git make diffutils zip mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
         mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-qt6-base \
-        mingw-w64-ucrt-x86_64-lame mingw-w64-ucrt-x86_64-libvorbis
+        mingw-w64-ucrt-x86_64-lame mingw-w64-ucrt-x86_64-libvorbis mingw-w64-ucrt-x86_64-libsodium
     scripts/build_ffmpeg.sh
     scripts/build_windows.sh     # result: build/Eter-<version>-win64.zip
 
@@ -303,7 +307,7 @@ accented letters, for example `C:\eter`.
 
 With [Homebrew](https://brew.sh/):
 
-    brew install cmake ninja qt lame libvorbis libogg mpg123
+    brew install cmake ninja qt lame libvorbis libogg mpg123 libsodium
     sh scripts/build_ffmpeg.sh
     sh scripts/build_macos.sh    # result: build/Eter-<version>-macos-arm64.dmg
 

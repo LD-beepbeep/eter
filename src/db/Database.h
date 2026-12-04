@@ -108,6 +108,7 @@ struct Entry {
     ClockTrans trans;               // az óraséma szerinti átmenet (Ütemező → Óraséma → Átmenet)
     double overlayDuckDb = 0;       // ennyivel halkul alatta a zene
     QString note;                   // felirat a sor előtt (az órasémák „Jegyzet” eleme); üres = nincs
+    bool parked = false;            // kihagyva, de a helyén marad (Delete / Shift+Delete); nem szól, nem számít az időbe
     Item item;
 };
 
@@ -231,7 +232,7 @@ public:
     explicit Database(QObject *parent = nullptr);
     ~Database() override;
 
-    static constexpr int kSchemaVersion = 19;   // a legújabb séma (PRAGMA user_version)
+    static constexpr int kSchemaVersion = 20;   // a legújabb séma (PRAGMA user_version)
     bool open(const QString &path, QString *err = nullptr);
     QString path() const { return path_; }
 
@@ -376,6 +377,7 @@ public:
     void setGrid(int weekday, int hour, int clockId);    // az aktív rácsba; clockId 0 = törlés
     void setGrid(int gridId, int weekday, int hour, int clockId);
     void setEntryStatus(int entryId, const QString &status);
+    void setEntryParked(int entryId, bool parked);   // kihagyva, de a helyén marad
     void deleteEntry(int entryId);
     void saveOrder(const QVector<QPair<int, int>> &entryAndPlaylist);
     QVector<Entry> pendingEntries();

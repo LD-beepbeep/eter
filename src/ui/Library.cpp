@@ -234,6 +234,12 @@ void LibraryModel::apply()
             r = a < b ? -1 : a > b;
             break;
         }
+        case 9: {   // intró nélkül, csak javaslat, megjelölt intró (hossza szerint)
+            auto key = [](const Item &it) { return it.introMs > 0 ? it.introMs : it.autoIntroMs > 0 ? -1 : -2; };
+            const qint64 a = key(x), b = key(y);
+            r = a < b ? -1 : a > b;
+            break;
+        }
         default: r = x.lastPlayedAt < y.lastPlayedAt ? -1 : x.lastPlayedAt > y.lastPlayedAt; break;
         }
         if (r == 0) r = col.compare(x.artist, y.artist);
@@ -273,10 +279,26 @@ QVariant LibraryModel::data(const QModelIndex &index, int role) const
         case 6: return it->bpm > 0 ? QString::number(it->bpm, 'f', 0) : QString();
         case 7: return mkey::display(it->musicKey);
         case 8: return it->vocal ? vocal::name(it->vocal) : QStringLiteral("–");
+        case 9:
+            if (it->introMs > 0) return formatMs(it->introMs);
+            if (it->autoIntroMs > 0) return QStringLiteral("~") + formatMs(it->autoIntroMs);
+            return QStringLiteral("–");
         default: return formatLastPlayed(it->lastPlayedAt);
         }
     }
-    if (role == Qt::TextAlignmentRole && c >= 3) return int((c >= 7 ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter);
+    if (c == 9 && it->introMs <= 0) {
+        // Csak az automatikus felismerés javaslata: halványan, dőlten (a hangtárban vagy a szerkesztőben elfogadható).
+        if (role == Qt::ForegroundRole) return theme::c("#8a93a0");
+        if (role == Qt::FontRole && it->autoIntroMs > 0) {
+            QFont mono("IBM Plex Mono");
+            mono.setPixelSize(12);
+            mono.setItalic(true);
+            return mono;
+        }
+        if (role == Qt::ToolTipRole)
+            return it->autoIntroMs > 0 ? TR("Intró-javaslat (még nincs elfogadva): %1").arg(formatMs(it->autoIntroMs)) : TR("Nincs intró megjelölve");
+    }
+    if (role == Qt::TextAlignmentRole && c >= 3) return int((c >= 7 && c != 9 ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter);
     if (role == Qt::FontRole && c >= 3) {
         QFont mono("IBM Plex Mono");
         mono.setPixelSize(12);
@@ -304,7 +326,7 @@ QVariant LibraryModel::headerData(int section, Qt::Orientation o, int role) cons
 {
     if (o != Qt::Horizontal || role != Qt::DisplayRole) return {};
     static const QString names[] = {TR("Cím"), TR("Előadó"), TR("Kategória"),
-                                    TR("Hossz"), TR("Utoljára adásban"), TR("Energia"), TR("BPM"), TR("Hangnem"), TR("Ének")};
+                                    TR("Hossz"), TR("Utoljára adásban"), TR("Energia"), TR("BPM"), TR("Hangnem"), TR("Ének"), TR("Intró")};
     return names[section];
 }
 
@@ -411,6 +433,8 @@ LibraryPanel::LibraryPanel(Database *db, QWidget *parent) : QFrame(parent), db_(
     hh->setSectionResizeMode(6, QHeaderView::Fixed);
     hh->setSectionResizeMode(7, QHeaderView::Fixed);
     hh->setSectionResizeMode(8, QHeaderView::Fixed);
+    hh->setSectionResizeMode(9, QHeaderView::Fixed);
+    hh->moveSection(9, 4);   // az intró a hossz mellett látszik (a modellben az utolsó oszlop)
     view_->setColumnWidth(2, 150);
     view_->setColumnWidth(3, 64);
     view_->setColumnWidth(4, 130);
@@ -418,6 +442,7 @@ LibraryPanel::LibraryPanel(Database *db, QWidget *parent) : QFrame(parent), db_(
     view_->setColumnWidth(6, 50);
     view_->setColumnWidth(7, 72);
     view_->setColumnWidth(8, 120);
+    view_->setColumnWidth(9, 64);
     makeColumnsResizable(view_, QStringLiteral("library"));
     view_->installEventFilter(this);
     setAcceptDrops(true);

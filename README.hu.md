@@ -264,7 +264,7 @@ hangfájllal), `--help`.
 Ubuntu 24.04-en vagy újabbon:
 
     sudo apt install build-essential cmake ninja-build nasm git curl \
-        qt6-base-dev libqt6sql6-sqlite qt6-wayland libgl1-mesa-dev libmp3lame-dev libvorbis-dev
+        qt6-base-dev libqt6sql6-sqlite qt6-wayland libgl1-mesa-dev libmp3lame-dev libvorbis-dev libsodium-dev
     scripts/build_ffmpeg.sh      # kis, statikus FFmpeg csak hangdekóderekkel, a third_party/ffmpeg alá
     cmake -S . -B build/release -G Ninja
     cmake --build build/release
@@ -280,7 +280,7 @@ AppImage készítése (első alkalommal letölti a linuxdeploy eszközt):
 
     pacman -S --needed git make diffutils zip mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
         mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-qt6-base \
-        mingw-w64-ucrt-x86_64-lame mingw-w64-ucrt-x86_64-libvorbis
+        mingw-w64-ucrt-x86_64-lame mingw-w64-ucrt-x86_64-libvorbis mingw-w64-ucrt-x86_64-libsodium
     scripts/build_ffmpeg.sh
     scripts/build_windows.sh     # eredmény: build/Eter-<verzió>-win64.zip
 
@@ -293,7 +293,7 @@ legyen, amelyben nincs szóköz és ékezetes betű, például `C:\eter`.
 
 [Homebrew](https://brew.sh/)-val:
 
-    brew install cmake ninja qt lame libvorbis libogg mpg123
+    brew install cmake ninja qt lame libvorbis libogg mpg123 libsodium
     sh scripts/build_ffmpeg.sh
     sh scripts/build_macos.sh    # eredmény: build/Eter-<verzió>-macos-arm64.dmg
 

@@ -379,6 +379,14 @@ bool Database::open(const QString &path, QString *err)
         }
         v = 19;
     }
+    if (v == 19) {
+        // 20. séma: a playlist sora kihagyható úgy, hogy a helyén marad (Delete / Shift+Delete, visszaállítható).
+        if (!q.exec("ALTER TABLE playlist_entries ADD COLUMN parked INTEGER NOT NULL DEFAULT 0") || !q.exec("PRAGMA user_version = 20")) {
+            if (err) *err = TR("Az adatbázis frissítése nem sikerült: %1").arg(q.lastError().text());
+            return false;
+        }
+        v = 20;
+    }
     housekeeping();
     return true;
 }
@@ -1248,6 +1256,15 @@ void Database::setEntryStatus(int entryId, const QString &status)
     run(q);
 }
 
+void Database::setEntryParked(int entryId, bool parked)
+{
+    QSqlQuery q;
+    q.prepare("UPDATE playlist_entries SET parked = ? WHERE id = ?");
+    q.addBindValue(parked ? 1 : 0);
+    q.addBindValue(entryId);
+    run(q);
+}
+
 void Database::deleteEntry(int entryId)
 {
     QSqlQuery q;
@@ -1281,7 +1298,7 @@ QVector<Entry> Database::pendingEntries()
     QSqlQuery q(QStringLiteral(
         "SELECT e.id, e.playlist_id, CAST(REPLACE(p.air_date, '-', '') AS INTEGER) * 100 + p.hour, "
         ETER_ITEM_COLS ", e.source, COALESCE(e.fixed_start_s, -1), COALESCE(e.group_id, 0), COALESCE(e.group_name, ''), "
-        "e.overlay_offset_ms, e.overlay_duck_db, e.note, e.trans "
+        "e.overlay_offset_ms, e.overlay_duck_db, e.note, e.trans, e.parked "
         "FROM playlist_entries e JOIN playlists p ON p.id = e.playlist_id "
         "JOIN items i ON i.id = e.item_id JOIN categories c ON c.id = i.category_id "
         "WHERE e.status = 'pending' ORDER BY p.air_date, p.hour, e.position"));
@@ -1300,6 +1317,7 @@ QVector<Entry> Database::pendingEntries()
         e.overlayDuckDb = q.value(8 + kItemColumns).toDouble();
         e.note = q.value(9 + kItemColumns).toString();
         e.trans = ClockTrans::fromString(q.value(10 + kItemColumns).toString());
+        e.parked = q.value(11 + kItemColumns).toInt() != 0;
         out.push_back(e);
     }
     return out;

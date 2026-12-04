@@ -1,6 +1,7 @@
 #pragma once
 #include "core/SmartMixConfig.h"
 #include "net/WebSync.h"
+#include "net/RemoteControl.h"
 #include "audio/SmartMix.h"
 #include "audio/Engine.h"
 #include "db/Database.h"
@@ -9,6 +10,8 @@
 
 #include <QColor>
 #include <QDateTime>
+#include <QElapsedTimer>
+#include <QJsonArray>
 #include <QMainWindow>
 #include <QPointer>
 #include <QHash>
@@ -128,6 +131,8 @@ public:
     // Fejlesztői tesztekhez: a playlist újratöltése az adatbázisból, és ürítése kérdés nélkül.
     void reloadPlaylistForTest() { syncRowsFromDb(); reconcile(); refreshTable(); }
     void clearListForTest() { clearList(false); }
+    void refreshTableForTest() { updateStartTimes(); }
+    void parkSelectedForTest(bool park) { parkSelected(park); }
     QString adjustReportForTest();   // a pontos időre igazítás terve a következő fix pontra (MainWindowTiming.cpp)
     QStringList rowSummaryForTest() const
     {
@@ -136,9 +141,10 @@ public:
         for (const Row &r : rows_)
             out << QStringLiteral("%1[%2%3%4]").arg(r.item.title, QString::fromUtf8(st[std::clamp(int(r.state), 0, 5)]),
                                                  r.fixedAt.isValid() ? " FIX " + r.fixedAt.toString("HH:mm:ss") : QString(),
-                                                 r.timed ? QStringLiteral(" IDŐZ") : QString());
+                                                 QString(r.timed ? QStringLiteral(" IDŐZ") : QString()) + (r.parked ? QStringLiteral(" ~") : QString()));
         return out;
     }
+    QString startTimesForTest() const { return startText_.mid(0, 9).join(' '); }
     QString playersForTest();        // a szóló lejátszók: cím, pozíció (mp), kiúszik-e (MainWindow.cpp)
     // Külső playlistek: a beállítások lapja ezen keresztül éri el; „Beolvasás most” (a jelentés sorai).
     ExternalPlaylists *externalPlaylists() { return &ext_; }
@@ -201,6 +207,8 @@ private:
         int overlayVoice = -1;            // szóló ráfektetett elem csatornája (0 vagy 1), különben −1
         QString note;                     // felirat a sor fölött (az órasémák „Jegyzet” eleme)
         ClockTrans trans;                 // az óraséma szerinti átmenet (belépés, kilépés)
+        bool parked = false;              // kihagyva, de a helyén marad: nem szól, nem számít az időbe (Pending marad)
+        bool live() const { return (state == Pending || state == Cued) && !parked; }
     };
     // A táblázat egy sora: playlist-sor, vagy egy blokk fejléce (row < 0; first/count: a blokk sorai).
     // Item: playlist-sor (row); Header: blokk fejléce (first, count); Hour: óraelválasztó (first: az óra első sora);
@@ -330,6 +338,10 @@ private:
     void onPlayerEjected(int player);
     void syncRowStates();
     void removeSelected();
+    void deleteKey(bool shift);           // Delete / Shift+Delete: a beállítás szerint törlés vagy kihagyás
+    void parkSelected(bool park);         // kihagyás a helyén (park) vagy visszaállítás
+    void parkRows(const QVector<int> &ids, bool park);
+    void sweepParked();                   // a már elhaladt kihagyott sorok lezárása
     void clearList(bool ask = true);
     void startStandby(int fadeOutPlayer, int fadeMs);
     int standbyPlayer() const;
@@ -379,6 +391,24 @@ private:
     PlaylistTable *table_ = nullptr;
     LibraryPanel *library_ = nullptr;
     QAction *paletteAction_ = nullptr;
+
+    // Távoli vezérlés böngészőből (MainWindowRemote.cpp)
+    void setupRemoteControl();
+    void addRemoteKillAction(class QMenu *menu);
+    remotectl::Result remoteExecute(const remotectl::Device &dev, const QString &cmd, const QJsonObject &args);
+    RemoteControl *remoteCtl_ = nullptr;
+    QLabel *remoteCtlStatus_ = nullptr;
+    QPushButton *remoteLiveBtn_ = nullptr;
+    QAction *remoteKill_ = nullptr;
+    QString remoteLastCmd_;
+    QJsonArray remoteCarts_;
+    QElapsedTimer remoteCartsAge_;
+    QPointer<QDialog> remoteStop_;
+public:
+    RemoteControl *remoteControl() const { return remoteCtl_; }
+    void reconfigureRemoteControl();
+    QJsonObject remoteControlState();
+private:
     // Kijelölési sáv (két vagy több kijelölt playlist-sornál)
     QWidget *buildSelectionBar();
     void updateSelectionBar(const QVector<int> &ids);
@@ -402,6 +432,7 @@ private:
         QString note;
         ClockTrans trans;
         bool scheduled = false;
+        bool parked = false;
     };
     struct UndoStep {
         QString label;
@@ -757,3 +788,18 @@ private:
     int topUpBlockedHour_ = -1;      // a lista hossza szerinti pótlás ebben az órában nem talált elemet
     bool waitingForFixed_ = false;
 };
+
+// Egy kézi playlist-módosítás határai a visszavonáshoz (egymásba ágyazva csak a legkülső számít).
+struct PlaylistUndo {
+    MainWindow *w;
+    bool on;
+    PlaylistUndo(MainWindow *win, const QString &label, bool enabled = true) : w(win), on(enabled)
+    {
+        if (on) w->beginUndo(label);
+    }
+    ~PlaylistUndo()
+    {
+        if (on) w->endUndo();
+    }
+};
+

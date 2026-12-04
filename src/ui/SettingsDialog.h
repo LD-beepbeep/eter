@@ -12,11 +12,13 @@ class SettingsDialog : public QDialog {
     Q_OBJECT
 public:
     explicit SettingsDialog(MainWindow *main);
+    bool showPage(const QString &title);    // a lap kiválasztása a nevével (a bal oldali listában)
 
 private:
     void reload();
     void addExternalPage(class QVBoxLayout *root);
     void addWebhooksPage(class QVBoxLayout *root);   // Webhookok (SettingsWebhooks.cpp)
+    void addRemoteControlPage(class QVBoxLayout *root);   // Távoli vezérlés (SettingsRemoteControl.cpp)
     void addMicPage(class QVBoxLayout *root);        // Mikrofon (ON AIR)   // Külső playlistek (SettingsExternal.cpp)
 
     MainWindow *main_;

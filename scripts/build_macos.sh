@@ -1,7 +1,7 @@
 #!/bin/sh
 # macOS (Apple Silicon) csomag: Eter.app egy .dmg lemezképben (build/Eter-<verzió>-macos-arm64.dmg).
 #
-# Előfeltételek (Homebrew):  brew install cmake ninja qt lame libvorbis libogg mpg123
+# Előfeltételek (Homebrew):  brew install cmake ninja qt lame libvorbis libogg mpg123 libsodium
 # (a GitHub Actions a hivatalos Qt-t használja, lásd .github/workflows/build.yml)
 # és a statikus FFmpeg:       sh scripts/build_ffmpeg.sh
 #

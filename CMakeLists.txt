@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(eter VERSION 0.43.0 LANGUAGES C CXX)
+project(eter VERSION 0.44.0 LANGUAGES C CXX)
 if(WIN32)
     enable_language(RC)
 endif()
@@ -56,6 +56,9 @@ add_executable(eter
     src/ui/LibraryTools.cpp
     src/ui/CommandPalette.cpp
     src/ui/SettingsTransfer.cpp
+    src/net/RemoteControl.cpp
+    src/ui/MainWindowRemote.cpp
+    src/ui/SettingsRemoteControl.cpp
     src/ui/InfoWindow.cpp
     src/ui/MixPreview.cpp
     src/midi/MidiIn.cpp
@@ -111,7 +114,14 @@ add_executable(eter
     resources/resources.qrc
 )
 
-target_include_directories(eter PRIVATE src third_party "${FFMPEG_ROOT}/include" "${LAME_INCLUDE_DIR}" "${VORBIS_INCLUDE_DIR}")
+# libsodium: az Ed25519 aláírások a távoli vezérléshez (docs/remote-control.md). Statikusan, ha van.
+find_path(SODIUM_INCLUDE_DIR sodium.h)
+find_library(SODIUM_LIBRARY NAMES libsodium.a sodium)
+if(NOT SODIUM_INCLUDE_DIR OR NOT SODIUM_LIBRARY)
+    message(FATAL_ERROR "libsodium kell (Debian/Ubuntu: libsodium-dev; MSYS2: mingw-w64-ucrt-x86_64-libsodium; Homebrew: libsodium)")
+endif()
+
+target_include_directories(eter PRIVATE src third_party "${FFMPEG_ROOT}/include" "${LAME_INCLUDE_DIR}" "${VORBIS_INCLUDE_DIR}" "${SODIUM_INCLUDE_DIR}")
 target_compile_definitions(eter PRIVATE ETER_VERSION="${PROJECT_VERSION}")
 target_compile_options(eter PRIVATE -Wall -Wextra)
 set_source_files_properties(src/audio/Engine.cpp PROPERTIES COMPILE_OPTIONS "-w")  # miniaudio figyelmeztetései
@@ -126,8 +136,12 @@ target_link_libraries(eter PRIVATE
     "${FFMPEG_ROOT}/lib/libavutil.a"
     "${LAME_LIBRARY}"
     "${VORBISENC_LIBRARY}" "${VORBIS_LIBRARY}" "${OGG_LIBRARY}"
+    "${SODIUM_LIBRARY}"
     Threads::Threads ${CMAKE_DL_LIBS} m
 )
+if(SODIUM_LIBRARY MATCHES "\\.a$")
+    target_compile_definitions(eter PRIVATE SODIUM_STATIC=1)
+endif()
 if(WIN32)
     # Windows: ablakos program (konzol nélkül), ikonnal és verzióadatokkal; a windows.h ne definiáljon min/max makrót.
     set_target_properties(eter PROPERTIES WIN32_EXECUTABLE ON)

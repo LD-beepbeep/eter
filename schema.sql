@@ -186,6 +186,7 @@ CREATE TABLE playlist_entries (
     overlay_duck_db   REAL NOT NULL DEFAULT 0, -- ennyivel halkul alatta a zene
     note          TEXT NOT NULL DEFAULT '',  -- felirat a sor előtt (órasémák „Jegyzet” eleme)
     trans         TEXT NOT NULL DEFAULT '',  -- az óraséma szerinti átmenet (lásd clock_slots.trans)
+    parked        INTEGER NOT NULL DEFAULT 0, -- kihagyva, de a helyén marad (visszaállítható); nem szól, nem számít az időbe
     UNIQUE (playlist_id, position)
 ) STRICT;
 
@@ -336,6 +337,6 @@ INSERT INTO week_grids (id, name, position) VALUES (1, '', 1);
 
 -- Kategóriákat a felhasználó hoz létre, ezért nincs előre feltöltött lista.
 
-PRAGMA user_version = 19;
+PRAGMA user_version = 20;
 
 COMMIT;

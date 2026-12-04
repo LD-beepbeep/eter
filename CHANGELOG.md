@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.44.0
+- **Remote control from a browser** (new; off by default). Editors and technicians control the playout from a PC
+  browser, on the station network or through the VPN: what is playing with a live countdown, the playlist (add from a
+  library search, drag to reorder, play next, move to the end, remove, undo), Next, Auto, the cartwall and Stop. No
+  audio goes through it.
+  - **No web server needed:** Éter serves the control page itself, over plain HTTP (port 8770 by default), only to the
+    networks you allow (by default private and VPN ranges). Meant for the station network and the VPN, not the internet.
+  - **Signed commands** (Ed25519): every browser gets its own key at pairing; every command is signed, and Éter checks
+    the signature, the time (15 s), the sequence number (no replays), the device's rights and a per-minute limit, and
+    accepts only a fixed set of commands with strictly checked arguments. Éter signs the state it sends, and the browser
+    shows nothing else. Tested from a real browser on a network address: replayed, altered and forged commands, a
+    tampered state, foreign `Host` and `Origin` headers, oversized and chunked requests and connections from outside the
+    allowed networks are all refused.
+  - **Pairing** with a one-time 16-character code (valid for 10 minutes) and a nine-digit check number that both screens
+    must show the same.
+  - **Rights per device**: view, playlist, live control, stop (stop is off by default); devices can be blocked or deleted.
+  - **The studio stays in charge**: live commands work only while *Remote live* is on in the status bar (off after every
+    start); a remote Stop plays a signal and gives a 5-second countdown with *Cancel*; *Disable all remote control now*
+    is a button, a menu item (*Tools*) and a keyboard shortcut (Ctrl+Shift+F12 by default). Every remote command and
+    refusal is logged; the status bar shows the devices and the last remote command.
+  - *Settings → Remote control (browser)*; protocol and threat model: `docs/remote-control.md`.
+  - New build dependency: **libsodium** (linked statically; `libsodium-dev`, `mingw-w64-ucrt-x86_64-libsodium`,
+    `brew install libsodium`; the Windows build script installs it if missing). The page uses noble-ed25519 and
+    noble-hashes (MIT), bundled in `resources/remote/eter-crypto.js`.
+- **The Settings window has a side menu**: the pages (now 18) are listed on the left, the open page is on the right, and
+  the window remembers the last page.
+- **Skip a playlist row and keep it in place** (GitHub feedback). A skipped row stays where it was, dimmed like a played
+  row, marked *skipped*: it does not play, is never cued and does not count in the start times. *Restore* (right-click)
+  or Ctrl+Z brings it back. Once a later row goes on air, the skipped rows before it are closed for good.
+  - Keys: **Delete removes the row and Shift+Delete skips it** by default, as before; *Settings → Appearance → Delete key
+    in the playlist* swaps the two. Both work on several selected rows and on a whole block.
+  - Skipped rows are saved (database schema 20; updated automatically), so they survive a restart; the remote control
+    page shows them as skipped.
+- **Intro column in the library** (GitHub feedback): the marked intro length; a suggestion not accepted yet shows in grey
+  with `~`. Sortable.
+- **Letter case in *Fix details*** (GitHub feedback): ALL UPPERCASE, all lowercase, Capitalize Every Word, Sentence case,
+  on title and artist, title only or artist only.
+
 ## 0.43.0
 - **Library maintenance**: a new *Filter* button in the library header with built-in filters and their counts:
   no intro (music), with intro suggestion, not played for 90 days, never played, missing file (checked in the

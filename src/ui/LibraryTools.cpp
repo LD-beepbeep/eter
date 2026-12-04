@@ -5,6 +5,7 @@
 #include "audio/Stream.h"
 #include "core/FileCheck.h"
 
+#include <QActionGroup>
 #include <QCheckBox>
 #include <QDateTime>
 #include <QDialogButtonBox>
@@ -118,6 +119,48 @@ bool fixSpaces(QString &title, QString &artist)
     return changed;
 }
 
+static bool wordStart(QChar c)
+{
+    return c.isSpace() || c == QLatin1Char('(') || c == QLatin1Char('-') || c == QLatin1Char('/') || c == QLatin1Char('"')
+           || c == QLatin1Char('[') || c == QChar(0x201E) || c == QChar(0x201C);
+}
+
+QString changeCase(const QString &s, int kind)
+{
+    switch (kind) {
+    case 0: return s.toUpper();
+    case 1: return s.toLower();
+    case 2: {   // Minden Szó Nagy Kezdőbetűvel
+        QString out = s.toLower();
+        bool start = true;
+        for (int i = 0; i < out.size(); ++i) {
+            if (out[i].isLetter()) {
+                if (start) out[i] = out[i].toUpper();
+                start = false;
+            } else if (wordStart(out[i])) {
+                start = true;
+            }
+        }
+        return out;
+    }
+    default: {   // Mondat eleje nagybetűvel (és zárójel után); az angol „I” nagy marad
+        QString out = s.toLower();
+        bool start = true;
+        for (int i = 0; i < out.size(); ++i) {
+            if (out[i].isLetter()) {
+                const bool loneI = out[i] == QLatin1Char('i') && (i == 0 || !out[i - 1].isLetter())
+                                   && (i + 1 >= out.size() || !out[i + 1].isLetter());
+                if (start || loneI) out[i] = out[i].toUpper();
+                start = false;
+            } else if (out[i] == QLatin1Char('(') || out[i] == QLatin1Char('[')) {
+                start = true;
+            }
+        }
+        return out;
+    }
+    }
+}
+
 static QString capitalWords(const QString &s)
 {
     // Csak a (szinte) csupa kis- vagy nagybetűs szöveget javítja (a „McCartney”, „Lovers in the Night” marad).
@@ -128,18 +171,7 @@ static QString capitalWords(const QString &s)
             if (c.isUpper()) ++upper;
         }
     if (letters == 0 || (upper != 0 && upper * 10 < letters * 8)) return s;
-    QString out = s.toLower();
-    bool start = true;
-    for (int i = 0; i < out.size(); ++i) {
-        if (out[i].isLetter()) {
-            if (start) out[i] = out[i].toUpper();
-            start = false;
-        } else if (out[i].isSpace() || out[i] == QLatin1Char('(') || out[i] == QLatin1Char('-') || out[i] == QLatin1Char('/')
-                   || out[i] == QLatin1Char('"') || out[i] == QLatin1Char('[')) {
-            start = true;
-        }
-    }
-    return out;
+    return changeCase(s, 2);
 }
 
 bool fixCapitals(QString &title, QString &artist)
@@ -452,6 +484,22 @@ QWidget *LibraryPanel::makeToolBars()
     fixMenu->addAction(TR("Nagy kezdőbetűk (a csupa kis- vagy nagybetűs címeknél)"), this, [this] { fixData(1); });
     fixMenu->addAction(TR("„Előadó - Cím” szétválasztása (ha nincs előadó)"), this, [this] { fixData(2); });
     fixMenu->addAction(TR("Előadó és cím felcserélése"), this, [this] { fixData(3); });
+    // Kis- és nagybetűk: a választott mezőkön (cím, előadó vagy mindkettő), előnézettel.
+    QMenu *caseMenu = fixMenu->addMenu(TR("Kis- és nagybetűk"));
+    caseMenu->addAction(TR("CSUPA NAGYBETŰ"), this, [this] { fixData(4); });
+    caseMenu->addAction(TR("csupa kisbetű"), this, [this] { fixData(5); });
+    caseMenu->addAction(TR("Minden Szó Nagy Kezdőbetűvel"), this, [this] { fixData(6); });
+    caseMenu->addAction(TR("Mondat eleje nagybetűvel"), this, [this] { fixData(7); });
+    caseMenu->addSeparator();
+    auto *targets = new QActionGroup(caseMenu);
+    const int target = QSettings().value("library/caseTarget", 0).toInt();
+    const QString names[] = {TR("a címen és az előadón"), TR("csak a címen"), TR("csak az előadón")};
+    for (int i = 0; i < 3; ++i) {
+        QAction *t = caseMenu->addAction(names[i], this, [i] { QSettings().setValue("library/caseTarget", i); });
+        t->setCheckable(true);
+        t->setChecked(i == target);
+        targets->addAction(t);
+    }
     fix->setMenu(fixMenu);
     QPushButton *analyse = mk(TR("Elemzés"));
     auto *anMenu = new QMenu(analyse);
@@ -532,6 +580,16 @@ void LibraryPanel::fixData(int mode)
         case 0: changed = fixSpaces(t, a); break;
         case 1: changed = fixCapitals(t, a); break;
         case 2: changed = fixSplitArtist(t, a); break;
+        case 4:
+        case 5:
+        case 6:
+        case 7: {
+            const int target = QSettings().value("library/caseTarget", 0).toInt();
+            if (target != 2) t = changeCase(t, mode - 4);
+            if (target != 1) a = changeCase(a, mode - 4);
+            changed = t != it->title || a != it->artist;
+            break;
+        }
         default:
             if (!a.trimmed().isEmpty()) {
                 std::swap(t, a);

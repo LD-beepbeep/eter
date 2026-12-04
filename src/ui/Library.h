@@ -47,6 +47,7 @@ QVector<QVector<int>> findDuplicateGroups(const QVector<Item> &items, const Dupl
 bool fixSpaces(QString &title, QString &artist);
 bool fixCapitals(QString &title, QString &artist);
 bool fixSplitArtist(QString &title, QString &artist);   // „Előadó - Cím” a címben, üres előadóval
+QString changeCase(const QString &s, int kind);          // 0 NAGY, 1 kicsi, 2 Minden Szó, 3 Mondat eleje
 
 class LibraryModel : public QAbstractTableModel {
     Q_OBJECT
@@ -69,7 +70,7 @@ public:
     const QVector<Item> &allItems() const { return all_; }
 
     int rowCount(const QModelIndex & = {}) const override { return rows_.size(); }
-    int columnCount(const QModelIndex & = {}) const override { return 9; }
+    int columnCount(const QModelIndex & = {}) const override { return 10; }
     QVariant data(const QModelIndex &index, int role) const override;
     QVariant headerData(int section, Qt::Orientation o, int role) const override;
     void sort(int column, Qt::SortOrder order) override;
@@ -148,7 +149,8 @@ private:
     void saveCurrentFilter();
     void updateFilterBar();
     void updateBulkBar();
-    void fixData(int mode);              // 0 szóközök, 1 nagy kezdőbetűk, 2 „Előadó - Cím” szétválasztása, 3 csere
+    void fixData(int mode);              // 0 szóközök, 1 nagy kezdőbetűk, 2 „Előadó - Cím” szétválasztása, 3 csere,
+                                         // 4–7 kis- és nagybetűk (changeCase), a library/caseTarget mezőin
     void checkMissing();
     void refilterNow();
     class QToolButton *filterBtn_ = nullptr;

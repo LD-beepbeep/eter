@@ -39,7 +39,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFileDialog>
-#include <QTabWidget>
+#include <QListWidget>
+#include <QStackedWidget>
 #include <QMessageBox>
 #include <QFormLayout>
 #include <QHeaderView>
@@ -62,16 +63,46 @@
 SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
 {
     setWindowTitle(TR("Beállítások"));
-    setMinimumWidth(720);
+    setMinimumSize(900, 560);
+    resize(1080, 720);
 
     auto *outer = new QVBoxLayout(this);
-    outer->setContentsMargins(18, 16, 18, 14);
+    outer->setContentsMargins(0, 0, 0, 14);
     outer->setSpacing(10);
-    auto *tabs = new QTabWidget;
-    tabs->setObjectName("settingsTabs");
-    outer->addWidget(tabs, 1);
+    // Bal oldalt a lapok listája, mellette a kiválasztott lap (a sok lap fülként már nem fért el).
+    auto *body = new QHBoxLayout;
+    body->setSpacing(0);
+    auto *nav = new QListWidget;
+    nav->setObjectName("settingsNav");
+    nav->setAccessibleName(TR("Beállítások lapjai"));
+    nav->setFrameShape(QFrame::NoFrame);
+    nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    nav->setUniformItemSizes(true);
+    nav->setFixedWidth(220);
+    auto *tabs = new QStackedWidget;
+    tabs->setObjectName("settingsPages");
+    body->addWidget(nav);
+    auto *navLine = new QFrame;
+    navLine->setObjectName("settingsNavLine");
+    navLine->setFixedWidth(1);
+    body->addWidget(navLine);
+    body->addWidget(tabs, 1);
+    outer->addLayout(body, 1);
+    theme::rawCss(nav);
+    nav->setStyleSheet(QStringLiteral("#settingsNav { background: %1; padding-top: 8px; outline: 0; border: 0; border-radius: 0; }"
+                                      "#settingsNav::item { padding: 7px 16px; border-left: 3px solid transparent; color: %2; }"
+                                      "#settingsNav::item:hover { background: %3; }"
+                                      "#settingsNav::item:selected { background: %4; color: %5; border-left: 3px solid %6; }")
+                           .arg(theme::c("#14171b").name(), theme::c("#c9ced6").name(), theme::c("#1a1e24").name(),
+                                theme::c("#1d2430").name(), theme::c("#ffffff").name(), theme::c("#f5a524").name()));
+    navLine->setStyleSheet(QStringLiteral("background: %1;").arg(theme::c("#23272e").name()));
+    connect(nav, &QListWidget::currentRowChanged, this, [tabs](int row) {
+        if (row < 0) return;
+        tabs->setCurrentIndex(row);
+        QSettings().setValue("ui/settingsPage", row);
+    });
     // Minden lap görgethető (kisebb képernyőn vagy hosszabb lapnál ne nyomódjanak össze a sorok).
-    auto newPage = [tabs](const QString &title) {
+    auto newPage = [tabs, nav](const QString &title) {
         auto *scroll = new QScrollArea;
         scroll->setWidgetResizable(true);
         scroll->setFrameShape(QFrame::NoFrame);
@@ -82,7 +113,8 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
         l->setContentsMargins(14, 14, 14, 10);
         l->setSpacing(10);
         scroll->setWidget(page);
-        tabs->addTab(scroll, title);
+        tabs->addWidget(scroll);
+        nav->addItem(title);
         return l;
     };
     QVBoxLayout *root = newPage(TR("Általános és hang"));
@@ -930,6 +962,17 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
             QSettings().setValue(QStringLiteral("playlist/doubleClick"), dbl->currentData().toString());
         });
         pf->addRow(TR("Dupla kattintás a playlistben"), dbl);
+        auto *del = new QComboBox;
+        del->setObjectName("playlistDeleteMode");
+        del->addItem(TR("törli a sort (Shift+Delete: kihagyja, a helyén marad)"), "remove");
+        del->addItem(TR("kihagyja, a helyén marad (Shift+Delete: törli)"), "park");
+        del->setToolTip(TR("A kihagyott sor halványan a helyén marad, nem szól és nem számít a kezdési időkbe.\n"
+                           "Visszaállítás: jobb gomb → Visszaállítás, vagy Ctrl+Z."));
+        del->setCurrentIndex(std::max(0, del->findData(QSettings().value("playlist/deleteMode", "remove").toString())));
+        connect(del, &QComboBox::activated, this, [del] {
+            QSettings().setValue(QStringLiteral("playlist/deleteMode"), del->currentData().toString());
+        });
+        pf->addRow(TR("Delete billentyű a playlistben"), del);
         auto *cd = new QComboBox;
         cd->setObjectName("countdownSec");
         cd->addItem(TR("ki"), 0);
@@ -2451,6 +2494,8 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
         QSettings().setValue("remote/uploadDir", QDir::fromNativeSeparators(d));
     });
 
+    addRemoteControlPage(newPage(TR("Távoli vezérlés (böngésző)")));
+
     auto *bottom = new QHBoxLayout;
     count_ = new QLabel;
     count_->setObjectName("small");
@@ -2461,7 +2506,9 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
     bottom->addWidget(count_);
     bottom->addStretch(1);
     bottom->addWidget(close);
+    bottom->setContentsMargins(18, 0, 18, 0);
     outer->addLayout(bottom);
+    nav->setCurrentRow(std::clamp(QSettings().value("ui/settingsPage", 0).toInt(), 0, nav->count() - 1));
 
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
     connect(refresh, &QPushButton::clicked, main_, &MainWindow::refreshDeviceLists);
@@ -2511,4 +2558,16 @@ int SettingsDialog::channelOf(int row)
     static const int ch[kRows] = {eter::Engine::Player1, eter::Engine::Player2, eter::Engine::Player3, eter::Engine::Pfl,
                                   MainWindow::kCartRoute};
     return ch[row];
+}
+
+bool SettingsDialog::showPage(const QString &title)
+{
+    auto *nav = findChild<QListWidget *>(QStringLiteral("settingsNav"));
+    if (!nav) return false;
+    for (int i = 0; i < nav->count(); ++i)
+        if (nav->item(i)->text() == title) {
+            nav->setCurrentRow(i);
+            return true;
+        }
+    return false;
 }

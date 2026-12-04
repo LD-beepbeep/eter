@@ -7,6 +7,9 @@
 #include "ui/Library.h"
 #include "ui/CommandPalette.h"
 #include "ui/SettingsTransfer.h"
+#include "net/RemoteControl.h"
+#include <sodium.h>
+#include <QCryptographicHash>
 #include "ui/MainWindow.h"
 #include "core/BadFiles.h"
 #include "stream/StreamManager.h"
@@ -800,6 +803,77 @@ int main(int argc, char **argv)
         std::fflush(stdout);
         return 0;
     }
+    if (qEnvironmentVariableIsSet("ETER_RCTL_UNIT")) {
+        // Fejlesztéshez: a távoli parancsok ellenőrzése (XDG_CONFIG_HOME egy próbamappára állítva).
+        if (sodium_init() < 0) return 1;
+        unsigned char pk[crypto_sign_PUBLICKEYBYTES], sk[crypto_sign_SECRETKEYBYTES], pk2[crypto_sign_PUBLICKEYBYTES], sk2[crypto_sign_SECRETKEYBYTES];
+        crypto_sign_keypair(pk, sk);
+        crypto_sign_keypair(pk2, sk2);
+        auto b64u = [](const QByteArray &b) { return QString::fromLatin1(b.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals)); };
+        const QByteArray pub(reinterpret_cast<char *>(pk), sizeof pk), pub2(reinterpret_cast<char *>(pk2), sizeof pk2);
+        const QString id = QString::fromLatin1(QCryptographicHash::hash(pub, QCryptographicHash::Sha256).toHex().left(12));
+        const QString id2 = QString::fromLatin1(QCryptographicHash::hash(pub2, QCryptographicHash::Sha256).toHex().left(12));
+        QJsonArray devs{QJsonObject{{"id", id}, {"name", "Teljes"}, {"pub", b64u(pub)}, {"rights", 15}},
+                        QJsonObject{{"id", id2}, {"name", "Csak néz"}, {"pub", b64u(pub2)}, {"rights", 1}}};
+        QSettings().setValue("remotectl/devices", QJsonDocument(devs).toJson(QJsonDocument::Compact));
+        QSettings().setValue("remotectl/perMinute", 5);
+        RemoteControl rc;
+        int executed = 0;
+        rc.execute = [&](const remotectl::Device &, const QString &cmd, const QJsonObject &) {
+            ++executed;
+            return remotectl::Result{true, cmd, {}};
+        };
+        qint64 seq = QDateTime::currentMSecsSinceEpoch();
+        auto make = [&](const QString &dev, const QString &cmd, const QJsonObject &args, qint64 s, qint64 ts) {
+            return QString::fromUtf8(QJsonDocument(QJsonObject{{"v", 1}, {"dev", dev}, {"seq", double(s)}, {"ts", double(ts)}, {"cmd", cmd}, {"args", args}})
+                                         .toJson(QJsonDocument::Compact));
+        };
+        auto signWith = [&](const unsigned char *key, const QString &payload) {
+            const QByteArray msg = "ETR1 cmd\n" + payload.toUtf8();
+            QByteArray sig(crypto_sign_BYTES, 0);
+            crypto_sign_detached(reinterpret_cast<unsigned char *>(sig.data()), nullptr, reinterpret_cast<const unsigned char *>(msg.constData()),
+                                 quint64(msg.size()), key);
+            return b64u(sig);
+        };
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        auto run = [&](const char *what, const QString &payload, const QString &sig) {
+            const int before = executed;
+            const remotectl::Result r = rc.handleForTest(payload, sig);
+            std::printf("%-44s %s  %s\n", what, executed > before ? "VÉGREHAJTVA" : "elutasítva ", qPrintable(r.msg));
+        };
+        QString p = make(id, "undo", {}, ++seq, now);
+        run("érvényes parancs (playlist)", p, signWith(sk, p));
+        run("ugyanaz még egyszer (visszajátszás)", p, signWith(sk, p));
+        QString p2 = make(id, "undo", {}, ++seq, now);
+        run("módosított payload, régi aláírás", p2.replace("undo", "next"), signWith(sk, p));
+        p = make(id, "undo", {}, ++seq, now);
+        run("idegen kulccsal aláírva", p, signWith(sk2, p));
+        p = make(id, "undo", {}, ++seq, now - 60000);
+        run("60 mp-es régi parancs", p, signWith(sk, p));
+        p = make(id, "next", {}, ++seq, now);
+        run("élő parancs, Távoli élő ki", p, signWith(sk, p));
+        rc.setLive(true);
+        p = make(id, "next", {}, ++seq, now);
+        run("élő parancs, Távoli élő be", p, signWith(sk, p));
+        p = make(id2, "next", {}, ++seq, now);
+        run("élő parancs, csak nézési joggal", p, signWith(sk2, p));
+        p = make(id, "add", QJsonObject{{"item", 5}, {"where", "end"}, {"path", "/etc/passwd"}}, ++seq, now);
+        run("fölösleges argumentum", p, signWith(sk, p));
+        p = make(id, "add", QJsonObject{{"item", -3}, {"where", "end"}}, ++seq, now);
+        run("hibás argumentum (negatív azonosító)", p, signWith(sk, p));
+        p = make(id, "format_disk", {}, ++seq, now);
+        run("ismeretlen parancs", p, signWith(sk, p));
+        p = make("000000000000", "next", {}, ++seq, now);
+        run("ismeretlen eszköz", p, signWith(sk, p));
+        QString big = make(id, "search", QJsonObject{{"q", QString(5000, 'a')}, {"id", "x"}}, ++seq, now);
+        run("túl hosszú parancs", big, signWith(sk, big));
+        for (int i = 0; i < 4; ++i) {
+            p = make(id, "undo", {}, ++seq, now);
+            run("sorozat (percenkénti korlát: 5)", p, signWith(sk, p));
+        }
+        std::fflush(stdout);
+        return 0;
+    }
     if (qEnvironmentVariableIsSet("ETER_INTRO_TEST")) {
         // Fejlesztéshez: az intró felismerése (ETER_INTRO_TEST = fájlok „;”-vel elválasztva).
         std::atomic<bool> cancel{false};
@@ -1027,9 +1101,7 @@ int main(int argc, char **argv)
             auto *dlg = new SettingsDialog(&window);
             dlg->resize(860, 900);
             dlg->show();
-            if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                for (int i = 0; i < tabs->count(); ++i)
-                    if (tabs->tabText(i) == TR("Automatikus mix")) tabs->setCurrentIndex(i);
+            dlg->showPage(TR("Automatikus mix"));
             // Az űrlapon hosszabb átfedés és lágyabb intró, majd mentés új sablonként.
             QDoubleSpinBox *maxOv = nullptr;
             for (auto *sp : dlg->findChildren<QDoubleSpinBox *>())
@@ -1221,9 +1293,7 @@ int main(int argc, char **argv)
             auto *dlg = new SettingsDialog(&window);
             dlg->resize(860, 700);
             dlg->show();
-            if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                for (int i = 0; i < tabs->count(); ++i)
-                    if (tabs->tabText(i) == TR("Előadói adatok")) tabs->setCurrentIndex(i);
+            dlg->showPage(TR("Előadói adatok"));
             QApplication::processEvents();
             dlg->grab().save(dir + "/settings.png");
             dlg->close();
@@ -1264,9 +1334,7 @@ int main(int argc, char **argv)
                 auto *dlg = new SettingsDialog(&window);
                 dlg->resize(860, 820);
                 dlg->show();
-                if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                    for (int i = 0; i < tabs->count(); ++i)
-                        if (tabs->tabText(i) == TR("SQL szerver")) tabs->setCurrentIndex(i);
+                dlg->showPage(TR("SQL szerver"));
                 const char *names[] = {"sqlHost", "sqlPort", "sqlUser", "sqlPassword", "sqlDatabase"};
                 for (int i = 0; i < 5 && i < p.size(); ++i) {
                     if (auto *e = dlg->findChild<QLineEdit *>(names[i])) {
@@ -1401,9 +1469,7 @@ int main(int argc, char **argv)
             auto *dlg = new SettingsDialog(&window);
             dlg->resize(900, 900);
             dlg->show();
-            if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                for (int i = 0; i < tabs->count(); ++i)
-                    if (tabs->tabText(i) == TR("MIDI")) tabs->setCurrentIndex(i);
+            dlg->showPage(TR("MIDI"));
             MidiControl *mc = window.midiControl();
             auto *dev = dlg->findChild<QComboBox *>("midiDevice");
             QStringList names;
@@ -1504,9 +1570,7 @@ int main(int argc, char **argv)
             auto *dlg = new SettingsDialog(&window);
             dlg->resize(900, 980);
             dlg->show();
-            if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                for (int i = 0; i < tabs->count(); ++i)
-                    if (tabs->tabText(i) == TR("Automatikus mix")) tabs->setCurrentIndex(i);
+            dlg->showPage(TR("Automatikus mix"));
             QApplication::processEvents();
             auto *combo = dlg->findChild<QComboBox *>("mixPreviewScenario");
             auto *pv = dlg->findChild<MixPreview *>("mixPreview");
@@ -1548,9 +1612,7 @@ int main(int argc, char **argv)
             auto *dlg = new SettingsDialog(&window);
             dlg->resize(860, 900);
             dlg->show();
-            if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                for (int i = 0; i < tabs->count(); ++i)
-                    if (tabs->tabText(i) == TR("Megjelenés")) tabs->setCurrentIndex(i);
+            dlg->showPage(TR("Megjelenés"));
             QApplication::processEvents();
             dlg->grab().save(dir + "/settings_look.png");
             std::printf("kiemelő: %s, A: %s\n", qPrintable(theme::amber.name()), qPrintable(theme::playerColor(0).name()));
@@ -1853,14 +1915,10 @@ int main(int argc, char **argv)
             auto *dlg = new SettingsDialog(&window);
             dlg->resize(820, 760);
             dlg->show();
-            if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                for (int i = 0; i < tabs->count(); ++i)
-                    if (tabs->tabText(i) == TR("Lapok")) tabs->setCurrentIndex(i);
+            dlg->showPage(TR("Lapok"));
             QApplication::processEvents();
             dlg->grab().save(dir + "/settings_tabs.png");
-            if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                for (int i = 0; i < tabs->count(); ++i)
-                    if (tabs->tabText(i) == TR("Automatikus mix")) tabs->setCurrentIndex(i);
+            dlg->showPage(TR("Automatikus mix"));
             QApplication::processEvents();
             if (auto *cue = dlg->findChild<QDoubleSpinBox *>("autoCueThreshold")) {
                 std::printf("kezdőpont küszöbe: %.0f dB\n", cue->value());
@@ -2105,9 +2163,7 @@ int main(int argc, char **argv)
                 for (QWidget *w : QApplication::topLevelWidgets())
                     if (w->isVisible() && w->windowTitle() == TR("Számkérések")) w->grab().save(dir + "/web-requests.png");
                 auto *dlg = new SettingsDialog(&window);
-                if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                    for (int i = 0; i < tabs->count(); ++i)
-                        if (tabs->tabText(i) == TR("Weboldal")) tabs->setCurrentIndex(i);
+                dlg->showPage(TR("Weboldal"));
                 dlg->resize(820, 820);
                 dlg->show();
                 QApplication::processEvents();
@@ -2336,9 +2392,7 @@ int main(int argc, char **argv)
                 auto *dlg = new SettingsDialog(&window);
                 dlg->resize(860, 900);
                 dlg->show();
-                if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                    for (int i = 0; i < tabs->count(); ++i)
-                        if (tabs->tabText(i) == TR("Automatikus mix")) tabs->setCurrentIndex(i);
+                dlg->showPage(TR("Automatikus mix"));
                 QTimer::singleShot(600, dlg, [dlg, dir] {
                     dlg->grab().save(dir + "/smart-settings.png");
                     dlg->close();
@@ -2466,15 +2520,12 @@ int main(int argc, char **argv)
                 auto *dlg = new SettingsDialog(&window);
                 dlg->resize(1180, 820);
                 dlg->show();
-                auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs");
-                for (int i = 0; tabs && i < tabs->count(); ++i)
-                    if (tabs->tabText(i) == TR("Webhookok")) tabs->setCurrentIndex(i);
+                dlg->showPage(TR("Webhookok"));
                 QApplication::processEvents();
                 if (auto *l = dlg->findChild<QListWidget *>("webhookList")) l->setCurrentRow(0);
                 QApplication::processEvents();
                 dlg->grab().save(dir + "/webhooks.png");
-                for (int i = 0; tabs && i < tabs->count(); ++i)
-                    if (tabs->tabText(i) == TR("Mikrofon")) tabs->setCurrentIndex(i);
+                dlg->showPage(TR("Mikrofon"));
                 QApplication::processEvents();
                 dlg->grab().save(dir + "/mic-settings.png");
                 dlg->close();
@@ -2747,6 +2798,82 @@ int main(int argc, char **argv)
             QApplication::exit(0);
         });
     }
+    if (qEnvironmentVariableIsSet("ETER_PARK_TEST")) {
+        // Fejlesztéshez: kihagyás a helyén (Shift+Delete), visszaállítás, Ctrl+Z, a beállítás megfordítása (az ETER_TRANS_TEST
+        // playlistjével), és a kis- és nagybetűk cseréje.
+        QTimer::singleShot(5000, &window, [&window] {
+            for (const QString &c : {QStringLiteral("the BEST of “queen” (live)"), QStringLiteral("rock-n-roll / i know")})
+                std::printf("eset: %s | %s | %s | %s\n", qPrintable(changeCase(c, 0)), qPrintable(changeCase(c, 1)),
+                            qPrintable(changeCase(c, 2)), qPrintable(changeCase(c, 3)));
+            PlaylistTable *table = nullptr;
+            for (PlaylistTable *t : window.findChildren<PlaylistTable *>())
+                if (!table || t->rowCount() > table->rowCount()) table = t;
+            auto items = [&] {
+                QVector<int> v;
+                for (int r = 0; r < table->rowCount(); ++r)
+                    if (table->rowHeight(r) == 48) v << r;
+                return v;
+            };
+            auto pick = [&](std::initializer_list<int> which) {
+                const QVector<int> it = items();
+                table->clearSelection();
+                QItemSelection sel;
+                for (int k : which) sel.select(table->model()->index(it[k], 0), table->model()->index(it[k], table->columnCount() - 1));
+                table->setCurrentCell(it[*which.begin()], 0);
+                table->selectionModel()->select(sel, QItemSelectionModel::Select);
+                QApplication::processEvents();
+            };
+            auto key = [&](Qt::KeyboardModifiers m) {
+                QKeyEvent del(QEvent::KeyPress, Qt::Key_Delete, m);
+                QApplication::sendEvent(table, &del);
+                QApplication::processEvents();
+            };
+            auto dump = [&](const char *what) {
+                window.refreshTableForTest();
+                std::printf("%s: %s\n   kezdés: %s\n", what, qPrintable(window.rowSummaryForTest().mid(0, 9).join(" ")),
+                            qPrintable(window.startTimesForTest()));
+            };
+            QSettings().remove("playlist/deleteMode");
+            dump("előtte");
+            pick({3, 4});
+            key(Qt::ShiftModifier);
+            dump("Shift+Delete (3–4.)");
+            QSqlQuery q("SELECT COUNT(*) FROM playlist_entries WHERE parked = 1");
+            q.next();
+            std::printf("kihagyott sor az adatbázisban: %d\n", q.value(0).toInt());
+            window.undoPlaylist();
+            dump("Ctrl+Z");
+            window.redoPlaylist();
+            dump("újra");
+            pick({3});
+            window.parkSelectedForTest(false);
+            dump("visszaállítás (3.)");
+            QSettings().setValue("playlist/deleteMode", "park");
+            pick({5});
+            key(Qt::NoModifier);
+            dump("park módban Delete (5.)");
+            pick({5});
+            key(Qt::ShiftModifier);
+            dump("park módban Shift+Delete (5.)");
+            QSettings().remove("playlist/deleteMode");
+            pick({6});
+            key(Qt::NoModifier);
+            dump("alap módban Delete (6.)");
+            window.reloadPlaylistForTest();
+            dump("újratöltés az adatbázisból");
+            // A kész Dal1 kihagyása (kiveszi a lejátszóból), majd kétszer Következő: a kihagyott sorok elhaladnak.
+            pick({2});
+            key(Qt::ShiftModifier);
+            dump("a kész Dal1 kihagyva");
+            window.next();
+            QApplication::processEvents();
+            window.next();
+            QApplication::processEvents();
+            dump("2× Következő");
+            std::fflush(stdout);
+            QApplication::exit(0);
+        });
+    }
     if (qEnvironmentVariableIsSet("ETER_SELBAR_TEST")) {
         // Fejlesztéshez: a playlist kijelölési sávja (az ETER_TRANS_TEST playlistjével). ETER_SELBAR_TEST = a képek mappája.
         QTimer::singleShot(5000, &window, [&window] {
@@ -2785,11 +2912,79 @@ int main(int argc, char **argv)
                                             QItemSelectionModel::ClearAndSelect);
             QApplication::processEvents();
             for (QPushButton *b : bar->findChildren<QPushButton *>())
-                if (b->toolTip().contains(QStringLiteral("adásban lévő elem után"))) b->click();
+                if (b->toolTip() == TR("A kijelölt sorok az adásban lévő elem után kerülnek, a mostani sorrendjükben")) b->click();
             QApplication::processEvents();
             std::printf("Következőnek (7–8.): %s\n", qPrintable(window.rowSummaryForTest().mid(0, 9).join(" ")));
             std::fflush(stdout);
             QApplication::exit(0);
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_SETTINGS_SHOT")) {
+        // Fejlesztéshez: a Beállítások ablak egy lapja képként (ETER_SHOT_TAB: a lap neve).
+        QTimer::singleShot(3000, &window, [&window] {
+            auto *dlg = new SettingsDialog(&window);
+            dlg->resize(1080, 720);
+            dlg->show();
+            dlg->showPage(qEnvironmentVariable("ETER_SHOT_TAB", TR("Általános és hang")));
+            QTimer::singleShot(800, dlg, [dlg] {
+                dlg->grab().save(qEnvironmentVariable("ETER_SETTINGS_SHOT"));
+                QApplication::exit(0);
+            });
+        });
+    }
+    if (qEnvironmentVariableIsSet("ETER_RCTL_TEST")) {
+        // Fejlesztéshez: távoli vezérlés végponttól végpontig. A kód a code.txt-be, az ellenőrző szám a check.txt-be
+        // kerül; az Éter magától jóváhagyja a párosítást, és bekapcsolja a Távoli élőt. ETER_RCTL_SECONDS után kilép.
+        QTimer::singleShot(4000, &window, [&window] {
+            const QString dir = qEnvironmentVariable("ETER_RCTL_TEST");
+            RemoteControl *rc = window.remoteControl();
+            auto writeFile = [dir](const QString &name, const QString &text) {
+                QFile f(dir + "/" + name);
+                if (f.open(QIODevice::WriteOnly)) f.write(text.toUtf8());
+            };
+            QObject::connect(rc, &RemoteControl::pairingChanged, &window, [rc, writeFile] {
+                if (rc->pairing().state == remotectl::Pairing::Requested) {
+                    writeFile("check.txt", rc->pairing().check);
+                    QTimer::singleShot(1500, rc, [rc] { rc->approvePairing(true); });
+                }
+                if (rc->pairing().state == remotectl::Pairing::Done) {
+                    rc->setLive(true);
+                    std::printf("párosítva, Távoli élő bekapcsolva\n");
+                    std::fflush(stdout);
+                }
+            });
+            QObject::connect(rc, &RemoteControl::commandDone, &window, [dir](const QString &, const QString &what, bool) {
+                if (!what.contains(QStringLiteral("5 mp"))) return;
+                QTimer::singleShot(1200, [dir] {
+                    for (QWidget *w : QApplication::topLevelWidgets())
+                        if (w->objectName() == QLatin1String("remoteStopDialog") && w->isVisible()) w->grab().save(dir + "/stop.png");
+                });
+            });
+            QString err;
+            const QString code = rc->openPairing(QStringLiteral("Teszt PC"), remotectl::View | remotectl::Playlist | remotectl::Live | remotectl::Stop, &err);
+            std::printf("kód: %s %s\n", qPrintable(code), qPrintable(err));
+            std::fflush(stdout);
+            writeFile("code.txt", code);
+            const int secs = qEnvironmentVariableIntValue("ETER_RCTL_SECONDS");
+            QTimer::singleShot((secs > 0 ? secs : 60) * 1000, &window, [&window, rc, dir] {
+                auto *dlg = new SettingsDialog(&window);
+                dlg->resize(1080, 760);
+                dlg->show();
+                dlg->showPage(TR("Távoli vezérlés (böngésző)"));
+                QApplication::processEvents();
+                QTimer::singleShot(600, dlg, [dlg, rc, dir, &window] {
+                    dlg->grab().save(dir + "/settings.png");
+                    window.grab().save(dir + "/main.png");
+                    std::printf("napló:\n");
+                    const auto log = rc->log();
+                    for (int i = log.size() - 1; i >= 0; --i)
+                        std::printf("  %s %-10s %s %s\n", qPrintable(log[i].at.toString("HH:mm:ss")), qPrintable(log[i].device),
+                                    log[i].ok ? "  " : "✕ ", qPrintable(log[i].what));
+                    std::printf("playlist: %s\n", qPrintable(window.rowSummaryForTest().mid(0, 8).join(" ")));
+                    std::fflush(stdout);
+                    QApplication::exit(0);
+                });
+            });
         });
     }
     if (qEnvironmentVariableIsSet("ETER_DBL_TEST")) {
@@ -3460,9 +3655,7 @@ int main(int argc, char **argv)
                     auto *dlg = new SettingsDialog(&window);
                     dlg->resize(820, 760);
                     dlg->show();
-                    if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                        for (int i = 0; i < tabs->count(); ++i)
-                            if (tabs->tabText(i) == TR("Elemzés")) tabs->setCurrentIndex(i);
+                    dlg->showPage(TR("Elemzés"));
                     QTimer::singleShot(800, dlg, [&window, &db, dlg, shots] {
                         dlg->grab().save(shots + "/settings.png");
                         dlg->close();
@@ -5136,9 +5329,7 @@ int main(int argc, char **argv)
                     auto *dlg = new SettingsDialog(&window);
                     dlg->resize(820, 860);
                     dlg->show();
-                    if (auto *tabs = dlg->findChild<QTabWidget *>("settingsTabs"))
-                        for (int i = 0; i < tabs->count(); ++i)
-                            if (tabs->tabText(i) == qEnvironmentVariable("ETER_SHOT_TAB", TR("Most szól"))) tabs->setCurrentIndex(i);
+                    dlg->showPage(qEnvironmentVariable("ETER_SHOT_TAB", TR("Most szól")));
                     QTimer::singleShot(1500, dlg, [dlg] {
                         dlg->grab().save(qEnvironmentVariable("ETER_NOW_SHOT"));
                         dlg->close();
@@ -5700,9 +5891,9 @@ int main(int argc, char **argv)
             for (QWidget *w : QApplication::topLevelWidgets())
                 if (w->isVisible() && w != &window && qobject_cast<QDialog *>(w)) {
                     w->grab().save(QString(out).replace(".png", QStringLiteral("-%1.png").arg(++n)));
-                    if (auto *tabs = w->findChild<QTabWidget *>("settingsTabs"))       // a Beállítások minden lapja
-                        for (int t = 1; t < tabs->count(); ++t) {
-                            tabs->setCurrentIndex(t);
+                    if (auto *nav = w->findChild<QListWidget *>("settingsNav"))       // a Beállítások minden lapja
+                        for (int t = 1; t < nav->count(); ++t) {
+                            nav->setCurrentRow(t);
                             w->grab().save(QString(out).replace(".png", QStringLiteral("-%1-%2.png").arg(n).arg(t)));
                         }
                 }
