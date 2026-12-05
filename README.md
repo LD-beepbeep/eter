@@ -204,7 +204,7 @@ keep running, both could be on air: the backup is meant for a main computer that
 
 ### Other
 
-- English and Hungarian interface (Settings → Language).
+- English, German, Dutch and Hungarian interface (Settings → Language); the browser remote follows the browser's language.
 - **Command palette** (Ctrl+K): find and add a track, play a cartwall button, open a page or run any menu action from
   one field.
 - **Undo / redo in the playlist** (Ctrl+Z, Ctrl+Shift+Z) and multi-row selection (Ctrl/Shift + click).
@@ -338,7 +338,7 @@ of the latest release in the browser, so a new release needs no change to the si
 - `src/db` – SQLite layer and migrations; `schema.sql` – the database schema
 - `src/sched` – playlist generation
 - `packaging` – desktop entry, Windows resources, the libproxy stand-in used in the AppImage
-- `i18n/en.json` – English interface text (see [CONTRIBUTING.md](CONTRIBUTING.md))
+- `i18n/en.json`, `i18n/de.json`, `i18n/nl.json` – English, German and Dutch interface text (see [CONTRIBUTING.md](CONTRIBUTING.md))
 
 Source comments are in Hungarian. The changes of each version are listed in [CHANGELOG.md](CHANGELOG.md); a summary of what is new since 0.18 is in
 [docs/whats-new-since-0.18.md](docs/whats-new-since-0.18.md).

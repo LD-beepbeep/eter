@@ -198,7 +198,7 @@ fut, mindkettő adásba kerülhet: a tartalék a lefagyó vagy áramszünet miat
 
 ### Egyéb
 
-- Angol és magyar felület (Beállítások → Nyelv).
+- Angol, német, holland és magyar felület (Beállítások → Nyelv); a böngészős távvezérlő a böngésző nyelvét követi.
 - **Adatbázis exportálása és importálása** (Beállítások → Adatbázis): a teljes adatbázis (hangtár, playlistek,
   ütemező, mixek, cartwall, beállítások – a hangfájlok nélkül) konzisztens másolata mentéshez vagy másik gépre
   költöztetéshez. Az import ellenőrzi a fájlt, előbb biztonsági mentést készít a mostaniról, majd az importálttal
@@ -324,7 +324,7 @@ Egyszeri beállítás a GitHubon: *Settings → Pages → Build and deployment �
 - `src/db` – SQLite réteg és adatbázis-frissítések; `schema.sql` – az adatbázis sémája
 - `src/sched` – playlist-generálás
 - `packaging` – asztali bejegyzés, windowsos erőforrások, az AppImage-ben használt libproxy-helyettesítő
-- `i18n/en.json` – a felület angol szövegei
+- `i18n/en.json`, `i18n/de.json`, `i18n/nl.json` – a felület angol, német és holland szövegei
 
 A forrás megjegyzései magyarul vannak. Az egyes verziók változásai: [CHANGELOG.md](CHANGELOG.md); a 0.18 óta érkezett újdonságok angol nyelvű
 összefoglalója: [docs/whats-new-since-0.18.md](docs/whats-new-since-0.18.md).
@@ -332,8 +332,9 @@ A forrás megjegyzései magyarul vannak. Az egyes verziók változásai: [CHANGE
 ## Fordítások
 
 A felület szövegei a forrásban magyarul vannak, `TR("magyar szöveg")` alakban; az angol
-megfelelőjük az `i18n/en.json` fájlban van. Módosítás után `python3 scripts/gen_i18n.py`
-generálja újra a táblát.
+megfelelőjük az `i18n/en.json`, a német az `i18n/de.json`, a holland az `i18n/nl.json` fájlban van (ami a német
+vagy a holland fájlból hiányzik, az angolul jelenik meg). Módosítás után `python3 scripts/gen_i18n.py` generálja újra a
+táblákat.
 
 ## Készítők
 

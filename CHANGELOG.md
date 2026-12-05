@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.46.0
+- **German and Dutch interface** (GitHub feedback): Settings → Language now offers Deutsch and Nederlands next to
+  English and Magyar (takes effect after a restart). Dates and numbers follow the language. The Info panel fetches
+  biographies in the chosen language where TheAudioDB or Wikipedia has one (otherwise in English). The browser remote
+  shows German or Dutch when the browser is set to it. Translations live in `i18n/de.json` and `i18n/nl.json`; a missing
+  string shows in English. Corrections by native speakers are welcome.
+- **Quick voice track** (GitHub feedback): a *● Voice track* button in the Playlist header (also Tools → Quick voice
+  track…, Ctrl+R) opens a small recorder: record from the microphone while on air, listen back on the preview output,
+  retake, give it a name, and save. It goes into the library (voice track category) and, as chosen, right after the
+  item on air, after the selected row or at the end of the playlist (or only into the library). Silence is trimmed
+  from both ends.
+- **Auto-save in the Mix editor** (GitHub feedback): a new *Auto-save* option (on by default) under the Save button saves
+  a transition about 1.5 seconds after a change (once the mouse is released), and at once when you open another
+  transition, switch the 3-item view or leave the page. Unsaved changes are no longer lost on switching.
+
+## 0.45.1
+- **Fix: a short item (jingle) could play two or three times with one log row** (GitHub report). When the window was
+  busy for a moment (for example while the library reloaded), a jingle that had already ended but whose end was not yet
+  processed was taken for a paused item and started again, and the log row stayed open until the last replay (so its
+  length was too long). An ended item is now always closed and never restarted; only waiting rows can be loaded again.
+- **No library reload at every item start:** starting an item updated its play count by reloading the whole library
+  and several panels, which on large libraries (hundreds of thousands of items) froze the window for seconds at every
+  start. Now only the played item's row is updated.
+- **Fewer warnings in the error log:** a row that was only waiting in a player no longer produces a "no longer in the
+  player" warning.
+- **MySQL/MariaDB sync:** a column that already exists on the server ("Duplicate column") no longer stops the schema
+  update.
+
 ## 0.45.0
 - **Fix: at a fixed time the playing song was not faded out** (GitHub report). When the transition's fade-out was set
   to 0 ("the outgoing item plays to its end", for example in a category's mix template or on the item), that also
@@ -61,7 +89,8 @@
   its end has been handled.
 - **Stall guard in Auto mode:** if nothing plays for 4 seconds although there is something to start, and nobody
   stopped it (Stop all, or Pause/Stop on a player), and Éter is not waiting for a fixed-time item, the next item starts
-  and the error log says so. (Dead air detection only watches silence inside a playing item.)
+  and the error log says so. Right after Éter starts in Auto mode, this also starts playback by itself (logged as
+  information, not as an error), so the broadcast goes on after the computer restarts. (Dead air detection only watches silence inside a playing item.)
 - A playlist row whose player has already moved on is closed (logged as finished) instead of staying *playing* or
   *ready*; the error log notes it.
 - Remote control page: a notice under the buttons when *Remote live* is off in the studio, and where to turn it on.

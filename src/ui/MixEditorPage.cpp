@@ -33,6 +33,8 @@
 #include <QStandardPaths>
 #include <QTableWidget>
 #include <QTimer>
+#include <QApplication>
+#include <QHideEvent>
 #include <QVBoxLayout>
 #include <cmath>
 
@@ -52,7 +54,7 @@ static void repolish(QWidget *w)
 }
 
 // Mono, 16 bites WAV írása.
-static bool writeWav(const QString &path, const std::vector<float> &samples, int rate)
+bool writeMonoWav(const QString &path, const std::vector<float> &samples, int rate)
 {
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
@@ -1265,7 +1267,11 @@ MixEditorPage::MixEditorPage(Database *db, eter::Engine *engine, QWidget *parent
     auto *actions = new QVBoxLayout;
     actions->setContentsMargins(13, 8, 13, 12);
     actions->setSpacing(7);
+    autoSave_ = new QCheckBox(TR("Automatikus mentés"));
+    autoSave_->setToolTip(TR("A módosítás után néhány másodperccel, és másik átmenet megnyitásakor magától ment (a kijelölt mentési helyre)"));
+    autoSave_->setChecked(QSettings().value("mix/autosave", true).toBool());
     actions->addWidget(save_);
+    actions->addWidget(autoSave_);
     actions->addWidget(reset_);
     rightOuter->addLayout(actions);
 
@@ -1276,6 +1282,22 @@ MixEditorPage::MixEditorPage(Database *db, eter::Engine *engine, QWidget *parent
     timer_->setInterval(25);
     timer_->setTimerType(Qt::PreciseTimer);
     connect(timer_, &QTimer::timeout, this, &MixEditorPage::previewTick);
+    autoSaveTimer_ = new QTimer(this);
+    autoSaveTimer_->setSingleShot(true);
+    autoSaveTimer_->setInterval(1500);
+    connect(autoSaveTimer_, &QTimer::timeout, this, [this] {
+        // Húzás közben még nem: a gomb felengedése után ment.
+        if (QApplication::mouseButtons() != Qt::NoButton) {
+            autoSaveTimer_->start();
+            return;
+        }
+        flushAutoSave();
+    });
+    connect(autoSave_, &QCheckBox::toggled, this, [this](bool on) {
+        QSettings().setValue("mix/autosave", on);
+        if (on) scheduleAutoSave();
+        else autoSaveTimer_->stop();
+    });
 
     auto updateZoom = [this, zoomLabel] { zoomLabel->setText(TR("%1 mp").arg(timeline_->windowMs() / 1000)); };
     connect(zoomOut, &QPushButton::clicked, this, [this, updateZoom] { timeline_->zoomAt(timeline_->windowMs() * 2, timeline_->width() / 2.0); });
@@ -1290,6 +1312,7 @@ MixEditorPage::MixEditorPage(Database *db, eter::Engine *engine, QWidget *parent
         triple_->setProperty("active", on);
         repolish(triple_);
         if (recordMode_) return;
+        flushAutoSave();
         if (anyDirty()) emit message(TR("A nem mentett módosítások elvesztek a nézetváltáskor."));
         stopPreview();
         dirty_[0] = dirty_[1] = false;
@@ -1301,11 +1324,13 @@ MixEditorPage::MixEditorPage(Database *db, eter::Engine *engine, QWidget *parent
         dirty_[j] = true;
         showParams();
         syncScrollBar();
+        scheduleAutoSave();
     });
     connect(timeline_, &MixTimeline::activeChanged, this, [this](int) { showParams(); });
     connect(timeline_, &MixTimeline::envelopeEdited, this, [this](int k) {
         if (k < 0 || k >= 3) return;
         envDirty_[k] = true;
+        scheduleAutoSave();
         // Előhallgatás közben azonnal hallható.
         if (phase_ != 0 && k < pv_.n) engine_->source(kClipCh[k]).setEnvelope(env::toSource(timeline_->envelope(k), eter::kRate));
         showParams();
@@ -1412,6 +1437,7 @@ void MixEditorPage::selectPair(int index)
 {
     if (index < 0 || index >= pairs_.size()) return;
     if (recordMode_) return;
+    flushAutoSave();
     if (anyDirty()) emit message(TR("Az előző átmenet nem mentett módosításai elvesztek."));
     stopPreview();
     dirty_[0] = dirty_[1] = false;
@@ -1754,6 +1780,7 @@ void MixEditorPage::fieldsEdited()
     dirty_[a] = true;
     timeline_->setParams(a, p, false);
     showParams();
+    scheduleAutoSave();
 }
 
 bool MixEditorPage::saveOne(int j, QVector<int> &changedItems)
@@ -1837,6 +1864,40 @@ void MixEditorPage::save()
         showParams();
         refreshTable();
     }
+}
+
+void MixEditorPage::hideEvent(QHideEvent *e)
+{
+    flushAutoSave();                                  // a lap elhagyásakor (és kilépéskor) a függő módosítás is mentődik
+    QWidget::hideEvent(e);
+}
+
+int MixEditorPage::activeToEntryForTest() const
+{
+    return currentIndex() >= 0 ? pairOf(timeline_->active()).toEntry : 0;
+}
+
+void MixEditorPage::nudgeMixForTest(qint64 deltaMs)
+{
+    const int a = timeline_->active();
+    MixParams p = timeline_->params(a);
+    p.mixOutMs = std::max<qint64>(1000, p.mixOutMs + deltaMs);
+    timeline_->setParams(a, p, false);
+    emit timeline_->paramsEdited(a);
+}
+
+void MixEditorPage::setAutoSaveForTest(bool on) { autoSave_->setChecked(on); }
+
+void MixEditorPage::scheduleAutoSave()
+{
+    if (autoSaveTimer_ && autoSave_->isChecked() && anyDirty()) autoSaveTimer_->start();
+}
+
+void MixEditorPage::flushAutoSave()
+{
+    if (autoSaveTimer_) autoSaveTimer_->stop();
+    if (!autoSave_ || !autoSave_->isChecked() || !anyDirty() || recordMode_ || currentIndex() < 0) return;
+    save();
 }
 
 // A módosított hangerőgörbék mentése az elemekhez.
@@ -2054,6 +2115,7 @@ void MixEditorPage::setVtItem(int itemId)
     timeline_->setParams(a, p, false);
     applyVt(a);
     showParams();
+    scheduleAutoSave();
 }
 
 void MixEditorPage::chooseVtFile()
@@ -2170,7 +2232,7 @@ void MixEditorPage::finishRecording()
     QDir().mkpath(dir);
     const QDateTime now = QDateTime::currentDateTime();
     const QString path = dir + QStringLiteral("/vt-%1.wav").arg(now.toString("yyyyMMdd-HHmmss"));
-    if (!writeWav(path, cut, eter::kRate)) {
+    if (!writeMonoWav(path, cut, eter::kRate)) {
         showParams();
         emit message(TR("A felvétel nem menthető ide: %1").arg(path));
         return;
@@ -2198,6 +2260,7 @@ void MixEditorPage::finishRecording()
         timeline_->setParams(j, p, false);
         applyVt(j);
         showParams();
+        scheduleAutoSave();
         emit message(TR("Felvétel kész (%1). Hallgasd vissza, igazítsd a helyét, majd mentsd.").arg(formatMs(durMs)));
     };
     if (vtUploader_) {
@@ -2601,6 +2664,7 @@ void MixEditorPage::quickPreviewToggle(int fromEntry, int toEntry)
     }
     const int i = pairIndex(pairs_, fromEntry, toEntry);
     if (i < 0) return;
+    if (currentIndex() != i) flushAutoSave();
     if (anyDirty() && currentIndex() != i) {
         emit message(TR("A Mix editorban mentetlen módosítás van; előbb mentsd vagy állítsd vissza."));
         return;

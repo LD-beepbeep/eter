@@ -208,7 +208,9 @@ QString stateLabel(State s)
     case State::Error: return TR("HIBA");
     default:
         // A „KI” a keverőben a kimenetet jelenti (angolul OUT); itt a kikapcsolt állapotot.
-        return i18n::language() == QLatin1String("en") ? QStringLiteral("OFF") : QStringLiteral("KI");
+        return i18n::language() == QLatin1String("hu") ? QStringLiteral("KI")
+               : i18n::language() == QLatin1String("de") ? QStringLiteral("AUS")
+               : i18n::language() == QLatin1String("nl") ? QStringLiteral("UIT") : QStringLiteral("OFF");
     }
 }
 

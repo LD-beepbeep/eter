@@ -35,12 +35,15 @@ inline QString adjective(int v)
     default: return QString();
     }
 }
-// Egybetűs jel a playlistben (magyarul F N E V I, angolul M F G X I – ott az F a „female”).
+// Egybetűs jel a playlistben (magyarul F N E V I, angolul M F G X I – ott az F a „female”, németül M W G X I,
+// hollandul M V G X I).
 inline QString letter(int v)
 {
-    static const char *hu[] = {"", "F", "N", "E", "V", "I"}, *en[] = {"", "M", "F", "G", "X", "I"};
+    static const char *hu[] = {"", "F", "N", "E", "V", "I"}, *en[] = {"", "M", "F", "G", "X", "I"},
+                      *de[] = {"", "M", "W", "G", "X", "I"}, *nl[] = {"", "M", "V", "G", "X", "I"};
     if (!valid(v)) return QString();
-    return QString::fromLatin1(i18n::language() == QLatin1String("en") ? en[v] : hu[v]);
+    const QString l = i18n::language();
+    return QString::fromLatin1(l == QLatin1String("hu") ? hu[v] : l == QLatin1String("de") ? de[v] : l == QLatin1String("nl") ? nl[v] : en[v]);
 }
 inline QColor color(int v)
 {

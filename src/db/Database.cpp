@@ -1375,7 +1375,9 @@ int Database::logStart(const Item &item, int entryId, int player, const QString 
     q.addBindValue(now);
     q.addBindValue(item.id);
     run(q);
-    emit itemsChanged();
+    // Nem itemsChanged: az a teljes hangtárat újratöltetné (nagy hangtárnál minden elem indulásakor másodpercekre
+    // megállítva a felületet, és vele a mix pontokat). A lejátszás csak a „Legutóbb adásban” adatot érinti.
+    emit itemPlayed(item.id, now);
     return id;
 }
 

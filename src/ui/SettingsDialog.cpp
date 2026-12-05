@@ -50,6 +50,7 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QGridLayout>
+#include <QHash>
 #include <QLabel>
 #include <QPushButton>
 #include <QSettings>
@@ -127,8 +128,7 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
     auto *language = new QComboBox;
     language->setObjectName("languageCombo");
     language->setAccessibleName(TR("A felület nyelve"));
-    language->addItem(QStringLiteral("English"), QStringLiteral("en"));
-    language->addItem(QStringLiteral("Magyar"), QStringLiteral("hu"));
+    for (const QString &code : i18n::languages()) language->addItem(i18n::languageName(code), code);
     language->setMinimumWidth(220);
     const QString saved = QSettings().value("ui/language", QStringLiteral("en")).toString();
     language->setCurrentIndex(std::max(0, language->findData(saved)));
@@ -137,10 +137,16 @@ SettingsDialog::SettingsDialog(MainWindow *main) : QDialog(main), main_(main)
     auto showNote = [langNote, language] {
         // A megjegyzés mindkét nyelven látszik, hogy annak is érthető legyen, aki épp átváltott.
         const bool pending = language->currentData().toString() != i18n::language();
-        langNote->setText(pending ? QStringLiteral("Restart the program to apply · A váltáshoz indítsd újra a programot")
-                                  : QString());
+        static const QHash<QString, QString> restart{
+            {QStringLiteral("en"), QStringLiteral("Restart the program to apply")},
+            {QStringLiteral("de"), QStringLiteral("Zum Übernehmen das Programm neu starten")},
+            {QStringLiteral("nl"), QStringLiteral("Start het programma opnieuw om toe te passen")},
+            {QStringLiteral("hu"), QStringLiteral("A váltáshoz indítsd újra a programot")}};
+        const QString chosen = language->currentData().toString();
+        langNote->setText(pending ? restart.value(chosen) + QStringLiteral(" · ") + restart.value(i18n::language()) : QString());
     };
-    langRow->addWidget(new QLabel(QStringLiteral("Language · Nyelv")));
+    langRow->addWidget(new QLabel(i18n::language() == QLatin1String("en") ? QStringLiteral("Language")
+                                                                           : QStringLiteral("Language · ") + TR("Nyelv")));
     langRow->addWidget(language);
     langRow->addSpacing(16);
     langRow->addWidget(langNote);

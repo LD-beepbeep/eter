@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(eter VERSION 0.45.0 LANGUAGES C CXX)
+project(eter VERSION 0.46.0 LANGUAGES C CXX)
 if(WIN32)
     enable_language(RC)
 endif()
@@ -41,6 +41,8 @@ add_executable(eter
     src/main.cpp
     src/i18n.cpp
     src/i18n_en.cpp
+    src/i18n_de.cpp
+    src/i18n_nl.cpp
     src/audio/Decoder.cpp
     src/audio/Source.cpp
     src/audio/Stream.cpp
@@ -94,6 +96,7 @@ add_executable(eter
     src/ui/MainWindowFiles.cpp
     src/ui/MainWindowTiming.cpp
     src/ui/MainWindowMic.cpp
+    src/ui/QuickVtDialog.cpp
     src/ui/MainWindowUpdateCheck.cpp
     src/ui/MainWindowRequests.cpp
     src/ui/MainWindowUpload.cpp

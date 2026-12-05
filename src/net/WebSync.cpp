@@ -87,6 +87,7 @@ WebSync::WebSync(Database *db, QObject *parent)
     soon_->setInterval(400);
     connect(soon_, &QTimer::timeout, this, &WebSync::tick);
     connect(db_, &Database::itemsChanged, this, [this] { catalogDirty_ = true; });
+    connect(db_, &Database::itemPlayed, this, [this] { catalogDirty_ = true; });
     status_ = TR("kikapcsolva");
 }
 

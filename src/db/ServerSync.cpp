@@ -242,6 +242,10 @@ static bool ensureServerTable(QSqlDatabase &srv, const Table &t, QString *err)
     for (const Col &c : t.cols) {
         if (have.contains(c.name)) continue;
         if (!q.exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN %2 %3").arg(srvTable(t.name), bq(c.name), mysqlType(c)))) {
+            // Nagy táblán az oszlop hozzáadása tovább tarthat, mint a kapcsolat várakozási ideje: a szerver ilyenkor
+            // befejezi, és a következő próba már „Duplicate column”-t kap. Ez nem hiba: az oszlop megvan.
+            if (q.lastError().nativeErrorCode() == QLatin1String("1060") || sqlErr(q).contains(QLatin1String("Duplicate column"), Qt::CaseInsensitive))
+                continue;
             if (err) *err = QStringLiteral("%1.%2: %3").arg(t.name, c.name, sqlErr(q));
             return false;
         }

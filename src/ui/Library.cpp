@@ -189,6 +189,18 @@ void LibraryModel::reload()
     endResetModel();
 }
 
+void LibraryModel::markPlayed(int itemId, qint64 at)
+{
+    for (int i = 0; i < all_.size(); ++i) {
+        if (all_[i].id != itemId) continue;
+        all_[i].lastPlayedAt = at;
+        ++all_[i].playCount;
+        const int row = int(rows_.indexOf(i));
+        if (row >= 0) emit dataChanged(index(row, 0), index(row, columnCount() - 1));
+        return;
+    }
+}
+
 int LibraryModel::totalCount() const
 {
     return int(std::count_if(all_.begin(), all_.end(), [this](const Item &it) { return it.enabled != disabledView_; }));
@@ -550,6 +562,10 @@ LibraryPanel::LibraryPanel(Database *db, QWidget *parent) : QFrame(parent), db_(
     connect(db_, &Database::itemsChanged, this, [this, refilter] {
         model_->reload();
         refilter();
+        if (logMode()) reloadLog();
+    });
+    connect(db_, &Database::itemPlayed, this, [this](int itemId, qint64 at) {
+        model_->markPlayed(itemId, at);
         if (logMode()) reloadLog();
     });
     connect(db_, &Database::categoriesChanged, this, [this, refilter] {

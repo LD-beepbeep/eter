@@ -1,6 +1,7 @@
 #include "i18n.h"
 #include "MainWindow.h"
 #include "CommandPalette.h"
+#include "QuickVtDialog.h"
 #include "SettingsTransfer.h"
 #include "db/ServerSync.h"
 #include "net/ArtistInfo.h"
@@ -703,12 +704,10 @@ QWidget *MainWindow::buildDeck()
                 const int item = r->item.id, rowId = r->id;
                 const QString title = r->item.title;
                 if (!players_[i]->isPlaying()) {
+                    r->state = Row::Failed;           // előbb a sor zárul, utána ürül a lejátszó
+                    r->player = -1;
+                    db_->setEntryStatus(rowId, "skipped");
                     players_[i]->eject();
-                    if ((r = rowById(rowId))) {
-                        r->state = Row::Failed;
-                        r->player = -1;
-                        db_->setEntryStatus(r->id, "skipped");
-                    }
                 }
                 disableBrokenItem(item, title, TR("sérült fájl: nincs benne lejátszható hang"));
                 reconcile();
@@ -1003,9 +1002,13 @@ QWidget *MainWindow::buildPlaylistPanel()
         plMenu->addSeparator();
         plMenu->addAction(TR("Playlist szerkesztő megnyitása…"), this, [this] { showPage(3); });
     });
+    auto *vtBtn = mk(QStringLiteral("● ") + TR("Voice track"), TR("Gyors voice track: felvétel, név, beillesztés a playlistbe (Ctrl+R)"));
+    vtBtn->setObjectName("quickVtButton");
+    connect(vtBtn, &QPushButton::clicked, this, [this] { openQuickVt(); });
     h->addWidget(title);
     h->addStretch(1);
     h->addWidget(home);
+    h->addWidget(vtBtn);
     h->addWidget(plBtn);
     for (QPushButton *b : toPlayer_) h->addWidget(b);
     h->addWidget(del);
@@ -1309,6 +1312,7 @@ void MainWindow::buildMenus()
     fillWindowsMenu();
     auto *tools = menuBar()->addMenu(TR("&Eszközök"));
     paletteAction_ = tools->addAction(TR("Parancskereső…"), QKeySequence(Qt::CTRL | Qt::Key_K), this, &MainWindow::openCommandPalette);
+    tools->addAction(TR("Gyors voice track…"), QKeySequence(Qt::CTRL | Qt::Key_R), this, [this] { openQuickVt(); });
     tools->addSeparator();
     tools->addAction(TR("Beállítások exportálása…"), this, [this] { settingsx::exportDialog(this); });
     tools->addAction(TR("Beállítások importálása…"), this, [this] { settingsx::importDialog(this); });
@@ -2550,6 +2554,9 @@ int MainWindow::standbyPlayer() const
     for (int i = 0; i < kPlayers; ++i) {
         if (!players_[i]->isLoaded() || players_[i]->isPlaying()) continue;
         int idx = indexOfRow(players_[i]->rowId);
+        // A már lejátszott, vagy épp most véget ért (a hangszálon leállt, de a végét a felület még nem dolgozta fel)
+        // elem lejátszója nem készenléti: ha ezt indítaná, az elem elölről újra szólna (kétszer szóló jingle).
+        if (idx >= 0 && rows_[idx].state != Row::Cued && rows_[idx].state != Row::Pending) continue;
         if (idx < 0) idx = 1 << 29;                       // kézzel, playlist nélkül betöltött
         if (best < 0 || idx < bestIndex) {
             best = i;
@@ -2968,7 +2975,11 @@ void MainWindow::guardStall(float otherPeak)
         anyPlaying = anyPlaying || players_[i]->isPlaying();
         held = held || (players_[i]->isLoaded() && players_[i]->heldByUser);
     }
-    if (anyPlaying) stoppedByUser_ = false;
+    if (anyPlaying) {
+        stoppedByUser_ = false;
+        hadPlayback_ = true;
+    }
+    // Indítás után automata módban is ez indítja a lejátszást (szándékos: a gép újraindulása után megy tovább az adás).
     if (mode_ != Auto || anyPlaying || held || stoppedByUser_ || vtPlaying_ || otherPeak > 0.003f || micOn_) {
         stallSince_ = 0;
         return;
@@ -2987,10 +2998,16 @@ void MainWindow::guardStall(float otherPeak)
         return;                                   // nincs mit indítani, vagy a fix időpontra vár (az indítja)
     }
     const Row *row = rowById(players_[standby]->rowId);
-    elog::warning(QStringLiteral("Lejátszás"), QStringLiteral("Automata módban 4 mp óta nem szólt semmi%1: újraindítás (%2)")
-                                               .arg(waitingForFixed_ ? QStringLiteral(" (fix elemre várt)") : QString(),
-                                                    row ? row->item.title : QStringLiteral("?")));
-    sayError(QStringLiteral("Lejátszás"), TR("A lejátszás elakadt: indul a következő elem."), 8000);
+    const QString title = row ? row->item.title : QStringLiteral("?");
+    if (!hadPlayback_) {
+        // Indítás után, automata módban: nem hiba, a műsor magától indul.
+        elog::info(QStringLiteral("Lejátszás"), QStringLiteral("Indítás után automata módban: a lejátszás elindul (%1)").arg(title));
+        say(TR("Automata mód: a lejátszás elindul."), 6000);
+    } else {
+        elog::warning(QStringLiteral("Lejátszás"), QStringLiteral("Automata módban 4 mp óta nem szólt semmi%1: újraindítás (%2)")
+                                                       .arg(waitingForFixed_ ? QStringLiteral(" (fix elemre várt)") : QString(), title));
+        sayError(QStringLiteral("Lejátszás"), TR("A lejátszás elakadt: indul a következő elem."), 8000);
+    }
     startStandby(-1, 0);
     refreshTable();
 }
@@ -3396,12 +3413,11 @@ bool MainWindow::dropShortBeforeFixed()
     if (fixed->timed != 2 && db_->setting("fixed_time_policy", "fade") != QLatin1String("fade")) return false;
     elog::info(QStringLiteral("Időzítés"), QStringLiteral("„%1” kimaradt: csak %2 mp-ig szólt volna a fix „%3” előtt, az %2 mp-cel korábban indul")
                                                .arg(row->item.title).arg((untilMs + 500) / 1000).arg(fixed->item.title));
+    // Előbb a sor zárul, utána ürül a lejátszó (különben a lejátszó kiürülése „elveszett” sornak látná).
+    row->state = Row::Skipped;
+    row->player = -1;
+    db_->setEntryStatus(row->id, "skipped");
     players_[p]->eject();
-    if ((row = rowById(row->id))) {
-        row->state = Row::Skipped;
-        row->player = -1;
-        db_->setEntryStatus(row->id, "skipped");
-    }
     trimHistory();
     persistOrder();
     reconcile();
@@ -3471,9 +3487,10 @@ bool MainWindow::releaseStaleRows()
         if (row.player < 0 || (row.state != Row::Cued && row.state != Row::Playing)) continue;
         if (players_[row.player]->rowId == row.id && players_[row.player]->isLoaded()) continue;
         any = true;
-        elog::warning(QStringLiteral("Lejátszás"), QStringLiteral("„%1” már nincs a(z) %2. lejátszóban (%3): lezárva")
-                                                   .arg(row.item.title).arg(row.player + 1)
-                                                   .arg(row.state == Row::Playing ? QStringLiteral("szólt") : QStringLiteral("készenlétben volt")));
+        // A készenléti sor lejátszójának kiürítése (kihagyás, törlés, igazítás) szokásos: csak a szóló sor elvesztése hiba.
+        if (row.state == Row::Playing)
+            elog::warning(QStringLiteral("Lejátszás"), QStringLiteral("„%1” már nincs a(z) %2. lejátszóban (szólt): lezárva")
+                                                       .arg(row.item.title).arg(row.player + 1));
         if (row.state == Row::Playing) {
             db_->logEnd(row.logId, "finished");
             row.logId = 0;
@@ -3493,6 +3510,9 @@ void MainWindow::syncRowStates()
     for (Row &row : rows_) {
         if (row.player < 0 || (row.state != Row::Cued && row.state != Row::Playing)) continue;
         PlayerWidget *p = players_[row.player];
+        // A véget ért (de a tick() által még fel nem dolgozott) elem nem „megállított”: szóló marad, a vége majd lezárja.
+        // Ha „készenlétinek” venné, a következő indítás elölről újrajátszaná (kétszer szóló jingle, egy naplósorral).
+        if (row.state == Row::Playing && p->endPending()) continue;
         const Row::State s = p->isPlaying() ? Row::Playing : Row::Cued;
         if (s == row.state) continue;
         row.state = s;
@@ -5994,6 +6014,47 @@ QString MainWindow::countdownText() const
 }
 
 // Parancskereső (Ctrl+K): a menük műveletei, az oldalak, a cartwall gombjai és a hangtár számai egy mezőből.
+QuickVtDialog *MainWindow::openQuickVt()
+{
+    if (quickVt_) {
+        quickVt_->setHasSelection(selectedRowId() >= 0);
+        quickVt_->raise();
+        quickVt_->activateWindow();
+        return quickVt_;
+    }
+    auto *dlg = new QuickVtDialog(db_, &engine_, selectedRowId() >= 0, this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    quickVt_ = dlg;
+    connect(dlg, &QuickVtDialog::saved, this, &MainWindow::placeQuickVt);
+    connect(table_, &QTableWidget::itemSelectionChanged, dlg, [this, dlg] { dlg->setHasSelection(selectedRowId() >= 0); });
+    dlg->show();
+    return dlg;
+}
+
+// A gyors voice track helye a playlistben (QuickVtDialog::Place).
+void MainWindow::placeQuickVt(int itemId, int place)
+{
+    const Item it = db_->item(itemId);
+    const QString title = it.title;
+    int at = -1;
+    switch (place) {
+    case QuickVtDialog::AfterOnAir: at = firstMovable(); break;
+    case QuickVtDialog::AfterSelected: {
+        const int sel = selectedRowId();
+        at = sel >= 0 && indexOfRow(sel) < rows_.size() ? indexOfRow(sel) + 1 : firstMovable();
+        break;
+    }
+    case QuickVtDialog::AtEnd: at = rows_.size(); break;
+    default:
+        say(TR("„%1” bekerült a hangtárba (voice track).").arg(title));
+        elog::info(QStringLiteral("Voice track"), QStringLiteral("Gyors voice track a hangtárba: „%1”").arg(title));
+        return;
+    }
+    appendItems({itemId}, at, 0, QString(), QStringLiteral("manual"));
+    say(TR("„%1” beillesztve a playlistbe.").arg(title));
+    elog::info(QStringLiteral("Voice track"), QStringLiteral("Gyors voice track a playlistbe: „%1”, %2. sor").arg(title).arg(std::min<int>(at, rows_.size() - 1) + 1));
+}
+
 CommandPalette *MainWindow::openCommandPalette()
 {
     QVector<CommandPalette::Entry> fixed;

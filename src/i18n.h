@@ -1,13 +1,17 @@
-// Nyelvkezelés. A felület szövegei magyarul vannak a forrásban; angol nyelvnél a TR() a
-// fordítótáblából (i18n_en.cpp, az i18n/en.json alapján generálva) adja vissza a megfelelőjüket.
+// Nyelvkezelés. A felület szövegei magyarul vannak a forrásban; más nyelvnél a TR() a fordítótáblából
+// (i18n_en.cpp, i18n_de.cpp, i18n_nl.cpp, az i18n/*.json alapján generálva) adja vissza a megfelelőjüket.
+// A német és a holland táblából hiányzó szövegek angolul jelennek meg.
 // A nyelv a program indulásakor dől el; váltás után újra kell indítani.
 #pragma once
 #include <QLocale>
 #include <QString>
+#include <QStringList>
 #include <string>
 
 namespace i18n {
-void setLanguage(const QString &code);      // "en" vagy "hu"
+void setLanguage(const QString &code);      // "en", "de", "nl" vagy "hu" (ismeretlen kód: angol)
+QStringList languages();                    // a választható nyelvek kódjai
+QString languageName(const QString &code);  // a nyelv neve a saját nyelvén (English, Deutsch, …)
 QString language();
 QString text(const char *hungarian);        // a szöveg a beállított nyelven
 std::string textStd(const char *hungarian); // ugyanaz, a Qt nélküli hangmotor hibaüzeneteihez

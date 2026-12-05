@@ -425,6 +425,7 @@ public:
 signals:
     void categoriesChanged();
     void itemsChanged();
+    void itemPlayed(int itemId, qint64 at);   // adásba ment (unix mp): csak a „Legutóbb adásban” és a lejátszásszám változott
     void itemsMerged(const QHash<int, int> &removedToKept);   // duplikátumok összevonása után
     void clocksChanged();
     void savedPlaylistsChanged();

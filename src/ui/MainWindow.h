@@ -101,6 +101,8 @@ public:
     // A hangtárelem szerkesztője; itemId <= 0: a kijelölt elem.
     ItemEditorDialog *openItemEditor(int itemId = 0);
     class CommandPalette *openCommandPalette();          // Ctrl+K
+    class QuickVtDialog *openQuickVt();                  // Ctrl+R: gyors voice track
+    void placeQuickVt(int itemId, int place);
     void showRight(int view);         // 0: hangtár, 1: lejátszott elemek, 2: cartwall
     // A főablak lapjainak (füleinek) elrejtése (Beállítások → Lapok)
     static QVector<std::pair<QString, QString>> tabList();
@@ -484,6 +486,7 @@ private:
     class QAction *infoAction_ = nullptr;
     QPointer<QDialog> logDialog_;
     QPointer<ItemEditorDialog> itemEditor_;
+    QPointer<class QuickVtDialog> quickVt_;
     Scheduler scheduler_;
     ExternalPlaylists ext_;          // külső playlistek (figyelt mappa)
     SchedulerPage *schedPage_ = nullptr;
@@ -798,6 +801,7 @@ private:
     // Őrszem (automata mód): ha semmi sem szól, és nem a kezelő állította meg, néhány másodperc múlva indul a következő.
     qint64 stallSince_ = 0;
     bool stoppedByUser_ = false;          // Mindent leállít / távoli megállítás: az őrszem nem indít
+    bool hadPlayback_ = false;            // ebben a futásban szólt már valami (indításkor az őrszem nem indít)
     void guardStall(float otherPeak);
     bool releaseStaleRows();              // a lejátszóját már elvesztett sorok lezárása
     QTimer *rowItemsTimer_ = nullptr;

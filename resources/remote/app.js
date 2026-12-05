@@ -68,8 +68,72 @@
     rights: { view: 'View', playlist: 'Playlist', live: 'Live control', stop: 'Stop' },
     cmdNames: { next: 'Next', auto: 'Auto', stop: 'Stop', cart: 'Cartwall', add: 'Add', move: 'Move', remove: 'Remove', undo: 'Undo', search: 'Search' },
   });
-  const L = (navigator.language || '').toLowerCase().startsWith('hu') ? HU : EN;
-  document.documentElement.lang = L === HU ? 'hu' : 'en';
+  const DE = Object.assign({}, EN, {
+    title: 'Éter Fernsteuerung',
+    noCrypto: 'Dieser Browser ist zu alt für die Steuerseite (er braucht IndexedDB und sichere Zufallszahlen). Verwende einen aktuellen Chrome, Edge, Firefox oder Safari.',
+    pairTitle: 'Dieser Browser ist noch nicht gekoppelt.',
+    pairHelp: 'In Éter: Einstellungen → Fernsteuerung → Ein neues Gerät koppeln. Gib den dort angezeigten Code ein.',
+    code: 'Kopplungscode', deviceName: 'Name dieses Geräts', pair: 'Koppeln',
+    keyNote: 'Der Browser erzeugt hier einen eigenen Schlüssel, der diesen Browser nie verlässt. Ein anderer Browser oder ein privates Fenster muss neu gekoppelt werden.',
+    badCode: 'Der Code hat 16 Zeichen (zum Beispiel ABCD-EFGH-JKMN-PQRS).',
+    sending: 'Sende…', waitEter: 'Warte auf Éter…',
+    checkTitle: 'Prüfzahl', checkHelp: 'Zeigt Éter genau dasselbe, gib es dort frei. Weicht es ab, gib es nicht frei und informiere deinen Administrator.',
+    badReply: 'Die Antwort kam nicht von Éter (der Code stimmt nicht). Brich ab und informiere deinen Administrator.',
+    rejected: 'Die Kopplung wurde abgelehnt oder ist abgelaufen. Fordere einen neuen Code an.', pairFailed: 'Kopplung fehlgeschlagen: ',
+    connOk: (s) => `Verbunden · Éter hat sich vor ${s} s gemeldet`, connStale: 'Keine aktuellen Daten von Éter',
+    connBad: 'Ungültiger oder gefälschter Zustand – Steuerung gesperrt', connNone: 'Keine Verbindung',
+    clock: (s) => `Die Uhr dieses Computers weicht um ${s} s von der von Éter ab – Befehle können abgelehnt werden`,
+    lock: 'Sperren', unlock: 'Entsperren', locked: 'Gesperrt: die Tasten tun nichts, bis du entsperrst.',
+    forget: 'Dieses Gerät vergessen', forgetAsk: 'Dieses Gerät vergessen? Es muss dann neu gekoppelt werden.',
+    onAir: 'ON AIR', idle: 'Es läuft nichts', next: 'Weiter', auto: (on) => `Automatik: ${on ? 'an' : 'aus'}`,
+    stop: 'Stopp…', stopAsk: 'Alle Player stoppen und auf Sendung ist Stille (das Studio kann es noch 5 s lang abbrechen). Bist du sicher?',
+    stopYes: 'Ja, stoppen', cancel: 'Abbrechen', mixOut: 'Mix out', upNext: 'Als Nächstes',
+    liveOff: 'Fern-Live ist im Studio aus: Live-Befehle funktionieren jetzt nicht.',
+    liveOffHint: 'Weiter, Automatik, Cartwall und Stopp sind jetzt nicht verfügbar: schalte sie im Studio mit der Taste „Fern-Live: AUS“ in der Statusleiste von Éter ein (sie wird bei jedem Start von Éter ausgeschaltet).',
+    noRight: 'Dieses Gerät hat dafür keine Berechtigung.',
+    playlist: 'Playlist', waiting: (n, t) => `${n} wartend · ${t}`, plHelp: 'zum Umsortieren ziehen · Strg/Umschalt + Klick: mehrere Zeilen · Entf: entfernen',
+    selected: (n) => `${n} ausgewählt`, toNext: 'Als nächstes', toEnd: 'Ans Ende', remove: 'Entfernen', undo: 'Rückgängig',
+    cmds: 'BEFEHLE', sent: 'gesendet…', got: 'Éter hat ihn erhalten', done: 'ausgeführt', refused: 'abgelehnt: ', failed: 'nicht gesendet: ',
+    library: 'BIBLIOTHEK', search: 'In der Bibliothek suchen', searching: 'Suche…', noHit: 'Keine Treffer', addEnd: '+ Ans Ende',
+    cartwall: 'CARTWALL', played: 'gespielt', playing: 'ON AIR', cued: 'bereit', skipped: 'übersprungen', fixed: 'fest',
+    rights: { view: 'Ansehen', playlist: 'Playlist', live: 'Live-Steuerung', stop: 'Stopp' },
+    cmdNames: { next: 'Weiter', auto: 'Automatik', stop: 'Stopp', cart: 'Cartwall', add: 'Hinzufügen', move: 'Verschieben', remove: 'Entfernen', undo: 'Rückgängig', search: 'Suche' },
+  });
+  const NL = Object.assign({}, EN, {
+    title: 'Éter bediening op afstand',
+    noCrypto: 'Deze browser is te oud voor de bedieningspagina (er is IndexedDB en een veilige toevalsgenerator nodig). Gebruik een recente Chrome, Edge, Firefox of Safari.',
+    pairTitle: 'Deze browser is nog niet gekoppeld.',
+    pairHelp: 'In Éter: Instellingen → Bediening op afstand → Een nieuw apparaat koppelen. Typ de code die daar staat.',
+    code: 'Koppelcode', deviceName: 'Naam van dit apparaat', pair: 'Koppelen',
+    keyNote: 'De browser maakt hier een eigen sleutel, die deze browser nooit verlaat. Een andere browser of een privévenster moet opnieuw worden gekoppeld.',
+    badCode: 'De code heeft 16 tekens (bijvoorbeeld ABCD-EFGH-JKMN-PQRS).',
+    sending: 'Verzenden…', waitEter: 'Wachten op Éter…',
+    checkTitle: 'Controlegetal', checkHelp: 'Als Éter precies hetzelfde toont, keur het daar goed. Wijkt het af, keur het dan niet goed en waarschuw je beheerder.',
+    badReply: 'Het antwoord kwam niet van Éter (de code klopt niet). Stop en waarschuw je beheerder.',
+    rejected: 'Het koppelen is geweigerd of verlopen. Vraag een nieuwe code aan.', pairFailed: 'Koppelen mislukt: ',
+    connOk: (s) => `Verbonden · Éter meldde zich ${s} s geleden`, connStale: 'Geen recente gegevens van Éter',
+    connBad: 'Ongeldige of vervalste toestand – bediening uitgeschakeld', connNone: 'Geen verbinding',
+    clock: (s) => `De klok van deze computer wijkt ${s} s af van die van Éter – opdrachten kunnen worden geweigerd`,
+    lock: 'Vergrendelen', unlock: 'Ontgrendelen', locked: 'Vergrendeld: de knoppen doen niets tot je ontgrendelt.',
+    forget: 'Dit apparaat vergeten', forgetAsk: 'Dit apparaat vergeten? Het moet dan opnieuw worden gekoppeld.',
+    onAir: 'ON AIR', idle: 'Er speelt niets', next: 'Volgende', auto: (on) => `Automaat: ${on ? 'aan' : 'uit'}`,
+    stop: 'Stop…', stopAsk: 'Alle spelers stoppen en er is stilte in de uitzending (de studio kan het nog 5 s annuleren). Weet je het zeker?',
+    stopYes: 'Ja, stoppen', cancel: 'Annuleren', mixOut: 'Mix out', upNext: 'Hierna',
+    liveOff: 'Live op afstand staat uit in de studio: liveopdrachten werken nu niet.',
+    liveOffHint: 'Volgende, automaat, de cartwall en stop zijn nu niet beschikbaar: zet ze in de studio aan met de knop “Live op afstand: UIT” in de statusbalk van Éter (hij gaat bij elke start van Éter uit).',
+    noRight: 'Dit apparaat heeft hiervoor geen recht.',
+    playlist: 'Playlist', waiting: (n, t) => `${n} wachtend · ${t}`, plHelp: 'slepen om te ordenen · Ctrl/Shift + klik: meerdere rijen · Delete: verwijderen',
+    selected: (n) => `${n} geselecteerd`, toNext: 'Als volgende', toEnd: 'Naar het einde', remove: 'Verwijderen', undo: 'Ongedaan maken',
+    cmds: 'OPDRACHTEN', sent: 'verzonden…', got: 'Éter heeft het ontvangen', done: 'uitgevoerd', refused: 'geweigerd: ', failed: 'niet verzonden: ',
+    library: 'BIBLIOTHEEK', search: 'Zoeken in de bibliotheek', searching: 'Zoeken…', noHit: 'Geen resultaten', addEnd: '+ Naar het einde',
+    cartwall: 'CARTWALL', played: 'gespeeld', playing: 'ON AIR', cued: 'klaar', skipped: 'overgeslagen', fixed: 'vast',
+    rights: { view: 'Bekijken', playlist: 'Playlist', live: 'Livebesturing', stop: 'Stop' },
+    cmdNames: { next: 'Volgende', auto: 'Automaat', stop: 'Stop', cart: 'Cartwall', add: 'Toevoegen', move: 'Verplaatsen', remove: 'Verwijderen', undo: 'Ongedaan maken', search: 'Zoeken' },
+  });
+  const LANGS = { hu: HU, en: EN, de: DE, nl: NL };
+  const langCode = (navigator.language || '').toLowerCase().slice(0, 2);
+  const L = LANGS[langCode] || EN;
+  document.documentElement.lang = LANGS[langCode] ? langCode : 'en';
   document.title = L.title;
 
   const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';

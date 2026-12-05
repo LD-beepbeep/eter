@@ -6,33 +6,54 @@
 struct I18nPair { const char *hu; const char *en; };
 extern const I18nPair kEnglish[];
 extern const int kEnglishCount;
+extern const I18nPair kGerman[];
+extern const int kGermanCount;
+extern const I18nPair kDutch[];
+extern const int kDutchCount;
 
 namespace i18n {
 
-static bool english = true;
+static QString current = QStringLiteral("hu");
 static std::unordered_map<std::string_view, QString> &table()
 {
     static std::unordered_map<std::string_view, QString> t;
     return t;
 }
 
+QStringList languages() { return {QStringLiteral("en"), QStringLiteral("de"), QStringLiteral("nl"), QStringLiteral("hu")}; }
+
+QString languageName(const QString &code)
+{
+    if (code == QLatin1String("en")) return QStringLiteral("English");
+    if (code == QLatin1String("de")) return QStringLiteral("Deutsch");
+    if (code == QLatin1String("nl")) return QStringLiteral("Nederlands");
+    return QStringLiteral("Magyar");
+}
+
 void setLanguage(const QString &code)
 {
-    english = code != QLatin1String("hu");
+    current = languages().contains(code) ? code : QStringLiteral("en");
     auto &t = table();
-    if (english && t.empty()) {
+    t.clear();
+    if (current != QLatin1String("hu")) {
+        // A német és a holland tábla az angolra épül: ami még nincs lefordítva, az angolul jelenik meg.
         t.reserve(static_cast<size_t>(kEnglishCount) * 2);
-        for (int i = 0; i < kEnglishCount; ++i) t.emplace(kEnglish[i].hu, QString::fromUtf8(kEnglish[i].en));
+        auto fill = [&t](const I18nPair *pairs, int n) {
+            for (int i = 0; i < n; ++i) t.insert_or_assign(pairs[i].hu, QString::fromUtf8(pairs[i].en));
+        };
+        fill(kEnglish, kEnglishCount);
+        if (current == QLatin1String("de")) fill(kGerman, kGermanCount);
+        if (current == QLatin1String("nl")) fill(kDutch, kDutchCount);
     }
     QLocale::setDefault(locale());
 }
 
-QString language() { return english ? QStringLiteral("en") : QStringLiteral("hu"); }
+QString language() { return current; }
 
 QString text(const char *hungarian)
 {
-    if (english) {
-        const auto &t = table();
+    const auto &t = table();
+    if (!t.empty()) {
         const auto it = t.find(std::string_view(hungarian));
         if (it != t.end()) return it->second;
     }
@@ -43,7 +64,10 @@ std::string textStd(const char *hungarian) { return text(hungarian).toStdString(
 
 QLocale locale()
 {
-    return english ? QLocale(QLocale::English, QLocale::UnitedKingdom) : QLocale(QLocale::Hungarian, QLocale::Hungary);
+    if (current == QLatin1String("hu")) return QLocale(QLocale::Hungarian, QLocale::Hungary);
+    if (current == QLatin1String("de")) return QLocale(QLocale::German, QLocale::Germany);
+    if (current == QLatin1String("nl")) return QLocale(QLocale::Dutch, QLocale::Netherlands);
+    return QLocale(QLocale::English, QLocale::UnitedKingdom);
 }
 
 } // namespace i18n

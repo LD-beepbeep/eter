@@ -59,6 +59,7 @@ public:
 
     // Igaz, ha a legutóbbi hívás óta a lejátszás a végére ért vagy kiúszott.
     bool takeFinished() { return finished_.exchange(false); }
+    bool finishedPending() const { return finished_.load(); }   // véget ért, de még senki nem dolgozta fel
     void takePeaks(float &l, float &r);
 
     // Hangszálról hívandó: hozzákeveri a saját jelét `out`-hoz.

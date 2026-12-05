@@ -172,6 +172,9 @@ private:
     bool pressed_ = false, moved_ = false;          // lenyomva, és el is mozdult (húzás, nem kattintás)
 };
 
+// Mono, 16 bites WAV írása (a voice track felvételekhez).
+bool writeMonoWav(const QString &path, const std::vector<float> &samples, int rate);
+
 class MixEditorPage : public QWidget {
     Q_OBJECT
 public:
@@ -222,6 +225,10 @@ private:
     };
 public:
     void selectPair(int index);
+    // Tesztekhez: az aktív átmenet bejövő sora, és egy módosítás (a mix pont eltolása) úgy, mintha a felületen történt volna.
+    int activeToEntryForTest() const;
+    void nudgeMixForTest(qint64 deltaMs);
+    void setAutoSaveForTest(bool on);
 private:
     void loadCurrent();
     class QLabel *autoBanner_ = nullptr;
@@ -236,7 +243,10 @@ private:
     void waveReady(int itemId);
     void showParams();
     void fieldsEdited();
+    void hideEvent(QHideEvent *e) override;
     void save();
+    void scheduleAutoSave();          // automatikus mentés: a módosítás után rövid várakozással
+    void flushAutoSave();             // automatikus mentésnél a függő módosítás mentése most (átmenetváltás előtt)
     bool saveOne(int j, QVector<int> &changedItems);
     void resetToAuto();
     void togglePreview();
@@ -289,7 +299,8 @@ private:
     QDoubleSpinBox *ovlOffset_ = nullptr, *ovlDuck_ = nullptr;
     QPushButton *ovlRemove_ = nullptr;
     QWidget *ovlBox_ = nullptr;
-    QCheckBox *loop_;
+    QCheckBox *loop_, *autoSave_;
+    QTimer *autoSaveTimer_ = nullptr;
     QComboBox *curve_;
     QRadioButton *scopePair_, *scopeItems_;
     QPushButton *save_, *reset_;

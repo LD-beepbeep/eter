@@ -25,6 +25,7 @@ public:
     void eject();
     bool isLoaded() const { return src_->loaded(); }
     bool isPlaying() const { return src_->playing(); }
+    bool endPending() const { return src_->finishedPending(); }   // a hangszálon véget ért, a tick() még nem jelezte
     bool heldByUser = false;              // a kezelő állította meg (Szünet / Stop / Cue gomb): az őrszem nem indít helyette
     bool isFading() const { return src_->fading(); }
     QString path() const { return QString::fromStdString(src_->path()); }

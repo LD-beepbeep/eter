@@ -61,6 +61,7 @@ public:
     void setFilter(int categoryId, const QString &text);
     const Item *itemAt(int row) const;
     int totalCount() const;                  // a nézetbe tartozó elemek (bekapcsolt, ill. kikapcsolt) száma
+    void markPlayed(int itemId, qint64 at);  // adásba ment: helyben frissül (nem tölti újra a hangtárat)
     // Kikapcsolt elemek nézete: csak a kikapcsoltak látszanak (a normál nézetben csak a bekapcsoltak).
     void setDisabledView(bool on);
     bool disabledView() const { return disabledView_; }
