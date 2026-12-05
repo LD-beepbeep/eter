@@ -6,6 +6,14 @@ for Icecast and a backup playout in one desktop application.
 
 **Website and downloads: [laczfy001.github.io/eter](https://laczfy001.github.io/eter/)** · *Magyar leírás: [README.hu.md](README.hu.md)*
 
+**User guides:** [Documentation index](docs/README.md) · [Install Éter](#install) ·
+[Remote editing](docs/remote-editing.md) · [Backup playout](docs/backup-playout.md) ·
+[Website integration](docs/website-integration.md) · [Browser remote](docs/browser-remote.md)
+
+**Contents:** [Features](#features) · [Preparation](#preparation) · [Remote editing](#remote-editing) ·
+[Backup playout](#backup-playout) · [Install](#install) · [Build from source](#build-from-source) ·
+[Source layout](#source-layout) · [Licence](#licence)
+
 ![The On air page with the High contrast colour scheme: the player on air with artist info, the playlist with fixed-time items, the mini mixer and the cartwall](docs/screenshots/on-air.png)
 
 ## Features
@@ -165,42 +173,13 @@ for Icecast and a backup playout in one desktop application.
 
 ![The remote editor: the live playlist of the playout computer and the Mix editor](docs/screenshots/remote-editor.png)
 
-The already generated playlist of a playout computer can be edited from another computer on the network:
-order, delete, overlay, and the full Mix editor with preview. Every change is carried out by the playout at
-once, in its own database and on air; every connected editor sees the live state.
-
-1. **On the playout computer**: Tools → Settings → Remote editing. Tick *Enabled*, choose a port
-   (default 7341) and a password (at least 6 characters), then *Apply*. The computer's IP addresses are shown
-   below. Allow the port in the firewall.
-2. **On the editing computer**: File → Remote editor (or start Éter with `--editor`; on Windows run
-   `Eter-szerkeszto.cmd`). Enter the playout's IP address, the port and the password. The audio files are read
-   from a shared network folder: give the folder as the playout sees it (for example `D:\Music`) and as this
-   computer sees it (for example `\\radio\Music`, or on Linux `smb://radio/Music` once the share has been opened in the
-   file manager, or a mounted folder such as `/mnt/music`), or leave both empty if the paths are the same.
-
-The playout's library is shown in the editor too: drag or double-click items into the playlist. Audio files can be
-uploaded from the editing computer (button, or drop them onto the library or the playlist), and voice tracks can be
-recorded or loaded from file in the editor's Mix editor; they are uploaded to the playout.
-
-Besides the main password, users with their own password and rights (order, delete, insert, mix and overlay, upload,
-backup playout) can be added under Settings → Network; they log in with their name.
-
-The editor does not play anything on air and does not touch its own database. The password never travels
-over the network (challenge–response with HMAC-SHA256), and the playout stores only a key derived from it.
-The editor reconnects by itself if the connection drops or the playout restarts.
+An already generated playlist can be edited from another Éter computer. Changes are applied by the playout, and
+connected editors see the live state. See the [remote editing guide](docs/remote-editing.md) for setup, shared audio
+paths and user permissions.
 
 ### Backup playout
 
-A second computer can stand by as a backup: File → Restart as backup playout (or start Éter with `--backup`; on Windows
-`Eter-tartalek.cmd`), then enter the main playout's address, a user with the *backup playout* right (or the main
-password) and, if needed, where the shared audio folder is on both computers. The backup keeps a copy of the main
-computer's whole database and follows what is on air. If the main computer stops answering while something is playing,
-the backup takes over after the set time (default 10 seconds), or only when *Take over now* is pressed, as set. It
-continues the item that was playing. When the main computer is back, *Hand back to the main playout* returns the
-programme there at the same point. A normal shutdown of the main computer never triggers a takeover.
-
-Both computers need to reach the audio files (the same shared folder). If the network between them fails but both
-keep running, both could be on air: the backup is meant for a main computer that crashes or loses power.
+See the [backup playout guide](docs/backup-playout.md) for setup, takeover behavior, and the shared-audio requirement.
 
 ### Other
 
@@ -208,10 +187,9 @@ keep running, both could be on air: the backup is meant for a main computer that
 - **Command palette** (Ctrl+K): find and add a track, play a cartwall button, open a page or run any menu action from
   one field.
 - **Undo / redo in the playlist** (Ctrl+Z, Ctrl+Shift+Z) and multi-row selection (Ctrl/Shift + click).
-- **Remote control from a browser** (optional, off by default): editors and technicians control the playlist, Next, Auto,
-  the cartwall and Stop from a PC browser on the station network or through the VPN. Éter serves the page itself (no
-  web server needed), only to the networks you allow; every command is signed by the paired browser and checked by
-  Éter, and live commands need the studio's consent. See `docs/remote-control.md`.
+- **Remote control from a browser** (optional, off by default): Éter serves a browser page for viewing and permitted
+  playlist or live controls. Use the [browser remote guide](docs/browser-remote.md) for setup and pairing; the
+  [protocol specification](docs/remote-control.md) describes its protections.
 - **Settings export and import** (Tools menu): layouts, audio devices, MIDI mappings, webhooks and connections of this
   computer to a file, for moving to a new machine.
 - **Database export and import** (Settings → Database): a consistent copy of the whole database (library, playlists,
