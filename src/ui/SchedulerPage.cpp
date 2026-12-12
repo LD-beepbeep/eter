@@ -5,6 +5,7 @@
 #include <QMessageBox>
 #include "Library.h"
 #include "core/ArtistSplit.h"
+#include "ArtistGroupsDialog.h"
 #include "Theme.h"
 
 #include <QApplication>
@@ -688,7 +689,8 @@ void SchedulerPage::reportGenerated(const GenerateResult &r, int firstKey)
     const int bpmPct = db_->setting("rule_bpm_jump_pct", "0").toInt();
     const int keyRule = db_->setting("rule_key", "0").toInt();
     const int vocalMax = db_->setting("rule_vocal_max", "0").toInt();
-    const FlowStats st = Scheduler::flowStats(made, bpmPct, keyRule, vocalMax);
+    const int genreMax = db_->setting("rule_genre_max", "0").toInt();
+    const FlowStats st = Scheduler::flowStats(made, bpmPct, keyRule, vocalMax, genreMax);
     if (bpmPct > 0)
         parts << (st.tempoKnown ? TR("tempó: %1 / %2 átmenet a szabályon belül").arg(st.tempoOk).arg(st.tempoKnown)
                                 : TR("tempó: nincs ismert tempójú számpár"));
@@ -698,6 +700,9 @@ void SchedulerPage::reportGenerated(const GenerateResult &r, int firstKey)
     if (vocalMax > 0)
         parts << (st.vocalKnown ? TR("ének: %1 / %2 szám a szabályon belül").arg(st.vocalOk).arg(st.vocalKnown)
                                 : TR("ének: nincs megadott énekű szám"));
+    if (genreMax > 0)
+        parts << (st.genreKnown ? TR("műfaj: %1 / %2 szám a szabályon belül").arg(st.genreOk).arg(st.genreKnown)
+                                : TR("műfaj: nincs megadott műfajú szám"));
     if (r.relaxed) {
         QStringList why;
         if (r.relaxedBy[1]) why << TR("zenei folyam (tempó, hangnem, energia, ének) %1×").arg(r.relaxedBy[1]);
@@ -1105,6 +1110,12 @@ QWidget *SchedulerPage::buildClockPanel()
         sepRow->addWidget(l);
         sepRow->addWidget(e, 1);
         sepRow->addWidget(reset);
+        auto *groupsBtn = new QToolButton;
+        groupsBtn->setText(TR("Előadócsoportok…"));
+        groupsBtn->setObjectName("artistGroupsButton");
+        groupsBtn->setToolTip(TR("Zenekar és tagjai szólóban: egy csoport minden neve egy előadónak számít az „Előadó újra” időnél."));
+        connect(groupsBtn, &QToolButton::clicked, this, [this] { ArtistGroupsDialog(db_, this).exec(); });
+        sepRow->addWidget(groupsBtn);
         rl->addLayout(sepRow);
         connect(e, &QLineEdit::editingFinished, this, [this, e] {
             db_->setSetting("artist_separators", e->text().simplified());
@@ -1195,6 +1206,22 @@ QWidget *SchedulerPage::buildClockPanel()
         rrv->addWidget(l);
         rrv->addWidget(vocalMax);
         connect(vocalMax, &QComboBox::activated, this, [this, vocalMax] { db_->setSetting("rule_vocal_max", vocalMax->currentData().toString()); });
+    }
+    {
+        rrv->addSpacing(24);
+        auto *l = new QLabel(TR("Azonos műfaj egymás után"));
+        auto *genreMax = new QComboBox;
+        genreMax->setObjectName("genreRule");
+        genreMax->addItem(TR("nincs szabály"), 0);
+        for (int n = 1; n <= 6; ++n) genreMax->addItem(TR("legfeljebb %1").arg(n), n);
+        genreMax->setCurrentIndex(std::max(0, genreMax->findData(db_->setting("rule_genre_max", "0").toInt())));
+        genreMax->setToolTip(TR("Legfeljebb ennyi azonos műfajú zene jön egymás után. A műfaj nélküli szám nem számít bele, és nem is "
+                                "szakítja meg a sorozatot. A műfaj a fájl címkéjéből jön az importáláskor, és az elemszerkesztőben vagy a "
+                                "hangtár jobb klikkes menüjében (Műfaj beállítása…) állítható."));
+        l->setBuddy(genreMax);
+        rrv->addWidget(l);
+        rrv->addWidget(genreMax);
+        connect(genreMax, &QComboBox::activated, this, [this, genreMax] { db_->setSetting("rule_genre_max", genreMax->currentData().toString()); });
     }
     rrv->addStretch(1);
     rl->addLayout(rrv);
@@ -1455,7 +1482,7 @@ void SchedulerPage::reloadSlots(int selectSlotId)
     qint64 total = 0;
     bool hasFill = false;
     int selectRow = -1;
-    QFont mono("IBM Plex Mono");
+    QFont mono(theme::baseFamily());
     mono.setPixelSize(12);
     for (int r = 0; r < slots_.size(); ++r) {
         const ClockSlot &s = slots_[r];

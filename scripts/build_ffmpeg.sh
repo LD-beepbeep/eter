@@ -8,7 +8,13 @@ cd "$SRC"
 # Egy korábbi fordítás maradékai (más fordítóval készült objektumfájlok) ne kerüljenek az új könyvtárakba.
 [ -f config.h ] && make distclean >/dev/null 2>&1 || true
 rm -rf "$ROOT/third_party/ffmpeg"
-./configure --prefix="$ROOT/third_party/ffmpeg" \
+# x86-64-en az FFmpeg x86 assemblyjéhez nasm kell (macOS Intel: brew install nasm). Nélküle assembly nélkül épül
+# (lassabb dekódolás, de működik), nem áll meg a configure.
+EXTRA=""
+case "$(uname -m)" in
+  x86_64|amd64) command -v nasm >/dev/null 2>&1 || command -v yasm >/dev/null 2>&1 || { echo "Figyelem: nincs nasm, az FFmpeg x86 assembly nélkül épül." >&2; EXTRA="--disable-x86asm"; } ;;
+esac
+./configure --prefix="$ROOT/third_party/ffmpeg" $EXTRA \
   --disable-everything --disable-programs --disable-doc --disable-network --disable-autodetect \
   --disable-avdevice --disable-avfilter --disable-swscale --disable-postproc \
   --enable-static --disable-shared --enable-pic \

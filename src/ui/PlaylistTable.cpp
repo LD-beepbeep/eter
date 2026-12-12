@@ -1,4 +1,5 @@
 #include "PlaylistTable.h"
+#include "Shortcuts.h"
 
 #include <QMetaMethod>
 #include "Library.h"
@@ -107,12 +108,18 @@ void PlaylistTable::keyPressEvent(QKeyEvent *e)
     if (e->key() == Qt::Key_Delete && (e->modifiers() & Qt::ShiftModifier)
         && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::shiftDeletePressed)))
         emit shiftDeletePressed();
-    else if (e->key() == Qt::Key_Delete) emit deletePressed();
+    else if (Shortcuts::matches(e, deleteKey_)) emit deletePressed();
     else if (e->key() == Qt::Key_Escape && e->modifiers() == Qt::NoModifier && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::escapePressed)))
         emit escapePressed();
     else if (e->matches(QKeySequence::SelectAll) && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::selectAllPressed)))
         emit selectAllPressed();
-    else if (e->key() == Qt::Key_Home && e->modifiers() == Qt::NoModifier && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::homePressed)))
+    else if (e->matches(QKeySequence::Copy) && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::copyPressed)))
+        emit copyPressed();
+    else if (e->matches(QKeySequence::Cut) && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::cutPressed)))
+        emit cutPressed();
+    else if (e->matches(QKeySequence::Paste) && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::pastePressed)))
+        emit pastePressed();
+    else if (Shortcuts::matches(e, homeKey_) && isSignalConnected(QMetaMethod::fromSignal(&PlaylistTable::homePressed)))
         emit homePressed();
     else QTableWidget::keyPressEvent(e);
 }

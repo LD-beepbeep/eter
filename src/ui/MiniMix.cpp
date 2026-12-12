@@ -109,12 +109,18 @@ void MiniMixCanvas::paintEvent(QPaintEvent *)
     const QRectF inLane = inRect();
 
     // Időskála a kimenő elem idejében
-    QFont mono("IBM Plex Mono");
+    QFont mono(theme::baseFamily());
     mono.setPixelSize(10);
     p.setFont(mono);
     p.setPen(theme::c("#4a5160"));
-    const qint64 first = (viewStart_ / 5000) * 5000;
-    for (qint64 t = first; t < viewStart_ + window_; t += 5000) {
+    // A jelölések közti lépés a nagyításhoz igazodik (legalább ~60 képpont jusson egy jelölésre).
+    qint64 tickStep = 5000;
+    for (const qint64 s : {5000, 10000, 15000, 30000, 60000}) {
+        tickStep = s;
+        if (double(s) * pxPerMs >= 60.0) break;
+    }
+    const qint64 first = (viewStart_ / tickStep) * tickStep;
+    for (qint64 t = first; t < viewStart_ + window_; t += tickStep) {
         if (t < 0) continue;
         const double x = xOf(t);
         p.drawLine(QPointF(x, 0), QPointF(x, 6));
@@ -211,7 +217,11 @@ void MiniMixCanvas::paintEvent(QPaintEvent *)
 void MiniMixCanvas::mousePressEvent(QMouseEvent *e)
 {
     if (e->button() != Qt::LeftButton) return;
-    if (!inRect().adjusted(-4, -4, 4, 4).contains(e->position())) return;
+    if (!inRect().adjusted(-4, -4, 4, 4).contains(e->position())) {
+        // A bejövő elemen kívül: az előhallgatás onnan indul, ahova kattintottak.
+        emit timeClicked(std::max<qint64>(0, viewStart_ + qint64(e->position().x() / std::max(1, width()) * window_)));
+        return;
+    }
     drag_ = true;
     dragX_ = e->position().x();
     dragMix_ = mix_;
@@ -234,20 +244,22 @@ void MiniMixCanvas::mouseMoveEvent(QMouseEvent *e)
     }
 }
 
-void MiniMixCanvas::mouseReleaseEvent(QMouseEvent *)
+void MiniMixCanvas::mouseReleaseEvent(QMouseEvent *e)
 {
     if (!drag_) return;
     drag_ = false;
     update();
     if (mix_ != dragMix_) emit mixChanged(mix_);
+    else if (std::abs(e->position().x() - dragX_) < 3)   // a bejövő elemen is: kattintás (húzás nélkül) = előhallgatás onnan
+        emit timeClicked(std::max<qint64>(0, viewStart_ + qint64(e->position().x() / std::max(1, width()) * window_)));
 }
 
 void MiniMixCanvas::wheelEvent(QWheelEvent *e)
 {
-    // Görgő: nagyítás a kurzor körül, 6 és 96 másodperc között.
+    // Görgő: nagyítás a kurzor körül, 6 és 300 másodperc között (kifelé is nagyítható a teljes átmenet áttekintéséhez).
     const int dy = e->angleDelta().y();
     if (!dy) return;
-    const qint64 w = std::clamp<qint64>(dy > 0 ? window_ / 2 : window_ * 2, 6000, 96000);
+    const qint64 w = std::clamp<qint64>(dy > 0 ? window_ / 2 : window_ * 2, 6000, 300000);
     const double frac = e->position().x() / std::max(1, width());
     const double anchor = viewStart_ + frac * window_;
     window_ = w;
@@ -286,6 +298,7 @@ MiniMix::MiniMix(QWidget *parent) : QWidget(parent)
 
     connect(canvas_, &MiniMixCanvas::dragging, this, &MiniMix::updateInfo);
     connect(canvas_, &MiniMixCanvas::mixChanged, this, &MiniMix::mixChanged);
+    connect(canvas_, &MiniMixCanvas::timeClicked, this, &MiniMix::previewFromRequested);
     connect(preview_, &QPushButton::clicked, this, &MiniMix::previewRequested);
     connect(reset_, &QPushButton::clicked, this, &MiniMix::resetRequested);
     connect(editor_, &QPushButton::clicked, this, &MiniMix::editorRequested);
@@ -318,5 +331,5 @@ void MiniMix::updateInfo(qint64 mix)
     const qint64 overlap = std::max<qint64>(0, p_.outEndMs - mix);
     info_->setText(TR("mix pont %1 · átfedés %2 mp · %3")
                        .arg(clockMs(mix), i18n::locale().toString(overlap / 1000.0, 'f', 1), kind));
-    info_->setToolTip(TR("Húzd a következő elemet a kimenő végére vagy beljebb; görgő: nagyítás"));
+    info_->setToolTip(TR("Húzd a következő elemet a kimenő végére vagy beljebb; kattintás: előhallgatás onnan; görgő: nagyítás"));
 }

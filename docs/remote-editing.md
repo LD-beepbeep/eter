@@ -6,7 +6,7 @@ modify its own database.
 
 ## Set up the playout computer
 
-1. Open **Tools → Settings → Remote editing**.
+1. Open **Tools → Settings → Network** and find the **Remote editing** section.
 2. Enable remote editing, choose a port (the default is `7341`) and set a password of at least six characters.
 3. Apply the settings and note one of the playout computer's IP addresses shown on the settings page.
 4. Allow the chosen port through the playout computer's firewall for the studio network.

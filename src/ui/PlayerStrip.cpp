@@ -79,7 +79,7 @@ void PlayerStrip::paintEvent(QPaintEvent *)
     QFont badge = font();
     badge.setPixelSize(14);
     badge.setWeight(QFont::Bold);
-    QFont mono("IBM Plex Mono");
+    QFont mono(theme::baseFamily());
     mono.setPixelSize(13);
 
     auto drawTile = [&](const QRect &r, const QString &letter, const QColor &c, bool lit, bool shown, const QString &state,
@@ -97,7 +97,7 @@ void PlayerStrip::paintEvent(QPaintEvent *)
         }
         p.drawRoundedRect(QRectF(b).adjusted(0.5, 0.5, -0.5, -0.5), 5, 5);
         p.setFont(badge);
-        p.setPen(lit ? theme::c("#10131a") : c);
+        p.setPen(lit ? theme::onColor(c) : c);
         p.drawText(b, Qt::AlignCenter, letter);
         const int tx = b.right() + 10;
         p.setFont(mono);

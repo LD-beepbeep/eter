@@ -103,6 +103,7 @@ public:
     class CommandPalette *openCommandPalette();          // Ctrl+K
     class QuickVtDialog *openQuickVt();                  // Ctrl+R: gyors voice track
     void placeQuickVt(int itemId, int place);
+    void cleanupTempVoiceTracksForTest() { cleanupTempVoiceTracks(); }
     void showRight(int view);         // 0: hangtár, 1: lejátszott elemek, 2: cartwall
     // A főablak lapjainak (füleinek) elrejtése (Beállítások → Lapok)
     static QVector<std::pair<QString, QString>> tabList();
@@ -129,11 +130,18 @@ public:
     bool dockingEnabled() const { return docking_; }
     static bool dockingSetting();
     bool layoutLocked() const { return layoutLocked_; }
+    // Letisztult főablak (Elrendezés menü, Beállítások → Megjelenés): a menüsor a ☰ gomb alatt, a fejléc egy sor,
+    // az Átmenetek és az Üzemmód az Adásvezérlésben, tömör keverő, zárolva címsor nélküli panelek, jobb szélső sáv a
+    // Számkérések, Jegyzetek és Infó panelhez. Kikapcsolva a klasszikus főablak.
+    void setCleanUi(bool on, bool fromUser = true);   // fromUser: zárolás és méretek az alaphoz (induláskor nem)
+    bool cleanUi() const { return cleanUi_; }
+    static bool cleanUiSetting();
     QDockWidget *dock(const QString &key) const { return docks_.value(key); }
     // Fejlesztői tesztekhez: a playlist újratöltése az adatbázisból, és ürítése kérdés nélkül.
     void reloadPlaylistForTest() { syncRowsFromDb(); reconcile(); refreshTable(); }
     void setAutoMixForTest(bool on) { autoMix_ = on; }
     void clearListForTest() { clearList(false); }
+    QString noteTestForTest();      // jegyzetsor: kijelölés, kivágás, beillesztés, áthúzás, törlés
     void refreshTableForTest() { updateStartTimes(); }
     void parkSelectedForTest(bool park) { parkSelected(park); }
     QString adjustReportForTest();   // a pontos időre igazítás terve a következő fix pontra (MainWindowTiming.cpp)
@@ -147,6 +155,15 @@ public:
                                                  QString(r.timed ? QStringLiteral(" IDŐZ") : QString()) + (r.parked ? QStringLiteral(" ~") : QString()));
         return out;
     }
+    int requestIndexForTest(int itemId, bool *moved) const { return requestInsertIndex(db_->item(itemId), moved); }
+    int rowCountForTest() const { return int(rows_.size()); }
+    int rowPlayerForTest(int index) const { return index >= 0 && index < rows_.size() ? rows_[index].player : -2; }
+    int rowStateForTest(int index) const { return index >= 0 && index < rows_.size() ? int(rows_[index].state) : -1; }
+    int rowIdForTest(int index) const { return index >= 0 && index < rows_.size() ? rows_[index].id : -1; }
+    void toggleStopAfterForTest(int rowId) { toggleStopAfter(rowId); }
+    bool stopAfterForTest(int rowId) const { return stopAfter_.contains(rowId); }
+    void setPlaylistViewForTest(int view) { setPlaylistView(view); }
+    void toggleMiniForTest(int rowId) { toggleMini(rowId); }
     QString startTimesForTest() const { return startText_.mid(0, 9).join(' '); }
     QString playersForTest();
     void reconcileForTest() { reconcile(); }
@@ -274,6 +291,9 @@ private:
     int autoMixMode(const Row *from, const Row *to, bool hasSaved) const;
     MixPlan planForBase(int outPlayer, int inPlayer);
     void applyClockTrans(MixPlan &plan, int outPlayer, int inPlayer);
+    ClockTrans effTrans(const Row &row) const;   // a sor érvényes átmenete (óraséma, elem, kategória)
+    void reloadCatTrans();
+    QHash<int, ClockTrans> catTrans_;            // a kategóriák alapértelmezett kilépése (csak a nem automatikusak)
     qint64 audibleEndFrame(int player);
     qint64 transAdvanceMs(int row, qint64 baseMs) const;
     void guardDeadAir(const float *playerPeak, float otherPeak);
@@ -282,6 +302,11 @@ private:
     qint64 deadSince_ = 0;
     bool autoMixApplies(const Row *from, const Row *to) const;   // automatikus mix érvényes erre a párra
     QSet<int> mixOff_;                    // ezekből a sorokból a mentett mix most nem érvényes (automatikus mix)
+    QSet<int> stopAfter_;                 // „Megállás ez után”: ezek után a következő elem nem indul magától
+    bool holdAfter(int player) const;     // a lejátszó szóló eleme után megáll a lejátszás
+    void toggleStopAfter(int rowId);
+    void saveStopAfter();
+    bool canStopAfter(int index) const;
     void updateMixPairs();
     void onMixSaved(const QVector<int> &itemIds);
 
@@ -322,6 +347,20 @@ private:
     QWidget *ctlPanel_ = nullptr, *clockPanel_ = nullptr, *mixerPanel_ = nullptr;
     class QMenu *windowsMenu_ = nullptr;
     QToolButton *layoutBtn_ = nullptr;
+    bool cleanUi_ = false;
+    QToolButton *burgerBtn_ = nullptr, *cleanLayoutBtn_ = nullptr, *cleanPresenterBtn_ = nullptr, *gearBtn_ = nullptr;
+    QToolButton *mixerToggle_ = nullptr;
+    class QLabel *brandLabel_ = nullptr, *mixLabel_ = nullptr, *modeLabel_ = nullptr;
+    class QBoxLayout *switchesLayout_ = nullptr, *mixSwLayout_ = nullptr, *modeSwLayout_ = nullptr;
+    class QHBoxLayout *tabsLayout_ = nullptr;
+    class QVBoxLayout *ctlLayout_ = nullptr;
+    QWidget *switchesBox_ = nullptr;
+    class QToolBar *rail_ = nullptr;
+    QPushButton *plDel_ = nullptr, *plClear_ = nullptr, *plMore_ = nullptr;
+    QList<class QShortcut *> altShortcuts_;
+    void buildBurgerMenu(class QMenu *m);
+    void updateDbStatus();
+    void placeSwitches();
     QWidget *buildPflBar();
 
     void startAudio();
@@ -348,6 +387,14 @@ private:
     void onPlayerEjected(int player);
     void syncRowStates();
     void removeSelected();
+    // Jegyzetsor: az alatta álló elem felirata; mozgatható, törölhető, kivágható, másolható.
+    int selectedNoteRowId() const;                       // a kijelölt jegyzetsor elemének azonosítója, vagy -1
+    void copyNote(bool cut);
+    void pasteNote();
+    void setRowNote(int rowId, const QString &note);
+    bool noteTargetOk(int rowIndex) const;
+    void moveNoteTo(int rowId, int toView);
+    QString noteClip_;
     void deleteKey(bool shift);           // Delete / Shift+Delete: a beállítás szerint törlés vagy kihagyás
     void parkSelected(bool park);         // kihagyás a helyén (park) vagy visszaállítás
     void parkRows(const QVector<int> &ids, bool park);
@@ -382,6 +429,16 @@ private:
     qint64 pinnedAt_ = 0;
     void updatePlayerView();
     QPushButton *toPlayer_[kPlayers] = {nullptr, nullptr, nullptr};
+    int activePlayers_ = kPlayers;
+    class PresenterView *presenter_ = nullptr;
+    QAction *presenterAction_ = nullptr;
+    // Testreszabható gyorsbillentyűk (Shortcuts.h): a műveletek, amelyekre a beállított billentyű kerül.
+    QAction *emergencyAction_ = nullptr;
+    QHash<QString, QPointer<QAction>> scActions_;   // a menük újraépülhetnek: a törölt művelet kimarad
+    void bindShortcut(const QString &id, QAction *a);
+    void setupControlShortcuts();   // A/B/C indítás, kiúsztatás, cartwall gombok (menüpont nélküli műveletek)
+    QList<QPointer<QDockWidget>> presenterHiddenDocks_;   // a nézet idejére elrejtett lebegő panelek
+    bool askPresenterPin();
     bool autoMix_ = true;
     eter::SmartMixSettings smart_;
     mutable MixSettingsCache mixCache_;   // kategóriánként a mix sablon szerinti beállítások
@@ -465,6 +522,7 @@ public:
     int undoCount() const { return int(undo_.size()); }   // fejlesztői ellenőrzéshez
 private:
     QLabel *listInfo_ = nullptr, *listHint_ = nullptr;
+    class StudioClock *studio_ = nullptr;
     QLabel *clock_ = nullptr, *date_ = nullptr, *toHour_ = nullptr, *masterDb_ = nullptr;
     MeterWidget *master_ = nullptr;
     QPushButton *nextBtn_ = nullptr, *pflBtn_ = nullptr;
@@ -529,8 +587,29 @@ private:
     void updateMini();
     void placeMini();                                      // a mini szerkesztő a lenyitott sor helyére
     QSet<int> customFrom_, vtFrom_;       // azok a sorok, amelyekből egyedi mix (illetve voice track) visz a következőbe
+    QHash<int, int> customPairs_;         // kézzel beállított átmenetek: a bejövő sor → a kimenő sor
+    // Asszisztált módban a kézzel beállított átmenet (Mix editor, mini mix editor) a mix pontnál magától indítja a
+    // következő elemet (Beállítások → Automatikus mix; alapból ki). A többi elem továbbra is a műsorvezetőre vár.
+    bool assistAutoTrans_ = false;
+    bool assistAutoGo(int fromRowId) const { return assistAutoTrans_ && mode_ != Auto && customFrom_.contains(fromRowId); }
 public:
     void paintPlaylistRow(QPainter *p, const QStyleOptionViewItem &opt, int v) const;
+    void paintPlaylistRowAt(QPainter *p, const QStyleOptionViewItem &opt, int v) const;   // a fenti, már méretezett rajzolása
+    double playlistScale() const { return plPx_ / 13.0; }
+    QString plFont_;                                   // a playlist betűcsaládja (üres: az alkalmazásé)
+    int plPx_ = 13;                                    // a playlist betűmérete (px); a sormagasságok ezzel arányosak
+    int playlistView() const { return playlistView_; }
+    void setPlaylistView(int view);               // 0: normál, 1: tömör, 2: kártya
+private:
+    int playlistView_ = 0;
+    QPushButton *viewBtn_[3] = {nullptr, nullptr, nullptr};
+    int playlistRowHeight(ViewRow::Kind kind) const;
+    void applyRowHeights();
+public:
+    // A playlist betűtípusa és mérete (Beállítások → Megjelenés, gépenként): azonnal érvényesül.
+    void applyPlaylistFont();
+    static QString playlistFontFamily();
+    static int playlistFontPx();
 private:
     MixEditorPage *mixPage_ = nullptr;
     PlaylistEditorPage *plPage_ = nullptr;
@@ -619,6 +698,8 @@ private:
     // Fix pontonként az automatikus igazítás állapota: hányszor igazított, mikor próbálta utoljára, és a fix pont
     // előtti sorok „lenyomata” – ha a playlist megváltozik (pl. kézzel törölnek belőle), azonnal újra megnézi.
     QHash<int, qint64> removedByHand_;   // elem → mikor vették ki kézzel a playlistből (a kitöltés ne tegye vissza)
+    void cleanupTempVoiceTracks();       // az egyszer használatos gyors voice trackek törlése lejátszás után
+    int tempVtTick_ = 0;
     bool autoRemoving_ = false;          // az automatikus igazítás töröl (nem kézi)
     struct AutoFixState { int applied = 0; qint64 lastTry = 0, lastGapTry = 0; size_t sig = 0; qint64 sigAt = 0; };
     QHash<int, AutoFixState> autoFixed_;
@@ -646,7 +727,7 @@ public:
     bool adjustAcceptable(qint64 diffMs) const;        // a tűrésen belül van-e
     void applyAdjust(int fixRowId, const AdjustPlan &plan);
     QVector<Item> fillPool(int fixRowId, int categoryId, const QSet<int> &avoidItems = {}) const;   // beszúrható számok
-    bool gapFillOne(int fixRowId, qint64 gapMs);       // hiány: egy szám, amely kitölti (kicsit túllóghat)
+    bool gapFillOne(int fixRowId, qint64 gapMs, qint64 *left = nullptr, const QSet<int> &avoid = {}, int *picked = nullptr);       // hiány: egy szám, amely kitölti (kicsit túllóghat)
     QHash<int, QDateTime> plannedStart_;               // a várakozó sorok becsült kezdése
     int defaultFillCategory(int fixRowId) const;
     void openFixDialog();
@@ -664,6 +745,12 @@ public:
 private:
     // Adásrögzítés (logger)
     std::unique_ptr<ProgramLogger> logger_;
+    QString talkInput_;                                  // a beszédfelvétel megnyitott hangkártya-bemenete (null: nincs)
+    bool talkPrevMic_ = false;
+    std::unique_ptr<class TalkRecorder> talk_;           // a beszéd automatikus felvétele (alapból kikapcsolva)
+    int keepPlayed_ = 30;                                // ennyi lejátszott elem marad a playlistben
+    QHash<QString, int> playerMap_;                      // elemfajta → lejátszó (üres: ki van kapcsolva)
+    bool musicPlaying() const;                           // szól-e most zenei elem (a beszédfelvétel feltételéhez)
     class NowPlaying *nowPlaying_ = nullptr;
     class LibraryAnalyzer *analyzer_ = nullptr;
     qint64 nowIdleSince_ = 0;              // mióta nem szól semmi (a rövid szünetek nem számítanak)
@@ -674,7 +761,12 @@ private:
 public:
     void configureLogger();                            // a beállítások szerint indítja vagy leállítja
     QString loggerStatus() const;
+    static QString loggerWhen(const QDateTime &t);
     ProgramLogger *logger() const { return logger_.get(); }
+    void applyClockStyle();                              // az Óra panel kinézete (Beállítások → Óra: clock/…)
+    void configureTalk();                                // a beszédfelvétel beállításainak (talk/…) betöltése
+    QString talkStatus() const;
+    bool anyPlaying() const;
     // „Most szól” kiírás (fájl, Icecast): a beállítások mentése után újraolvassa őket.
     void configureNowPlaying();
     // Adatbázis exportálása (konzisztens másolat) és importálása (ellenőrzés, biztonsági mentés, újraindítás).
@@ -690,6 +782,21 @@ public:
     void toggleInfoWindow();
     class MidiControl *midiControl() const { return midi_; }
     PlayerWidget *playerWidget(int i) const { return i >= 0 && i < kPlayers ? players_[i] : nullptr; }   // fejlesztéshez
+    // A használt lejátszók száma (2: A, B; 3: A, B, C). Gépenkénti beállítás (players/count), alapból 3.
+    // Két lejátszónál a C nem kap elemet, és eltűnik a felületről, amint elhallgatott.
+    int playerCount() const { return activePlayers_; }
+    void setPlayerCount(int n);
+    bool playerUsable(int i) const { return i >= 0 && i < activePlayers_; }
+    // Első beállítás varázsló (FirstStartWizard): új telepítéskor magától, különben az Eszközök menüből.
+    void openFirstStartWizard();
+    void maybeRunFirstStartWizard();
+    void afterFirstStartWizard(const QStringList &folders, bool openStream);
+    // Műsorvezetői nézet (PresenterView): F11, Ablakok menü, a menüsor jobb oldali gombja.
+    void setPresenterMode(bool on);
+    bool presenterMode() const;
+    struct PresenterState presenterState();
+    void reloadPresenterSettings();
+    class PresenterView *presenterView() const { return presenter_; }
     InfoWindow *infoWindow(bool create = true);
     void refreshPlayersArtistInfo();     // a lejátszók előadói adatai újra (be- vagy kikapcsolás után)
     // A program indulásakor: ha importálásra váró fájl van, az lép az adatbázis helyére. Üres: rendben (vagy nem volt).
@@ -714,6 +821,8 @@ public:
     void setMic(bool on, const QString &reason = QString());
     void toggleMic() { setMic(!micOn_); }
     void reloadMicSettings();
+    void applyShortcuts();   // a beállított billentyűk a műveletekre (a Gyorsbillentyűk oldal változásakor is)
+    void runControl(const QString &id);   // MIDI-gomb vagy gyorsbillentyű: next, play_a, fade_b, cart_3…
     void openRequestsDialog();
     void approveRequest(int requestId);            // web_requests.id
     void rejectRequest(int requestId);
@@ -753,7 +862,7 @@ private:
     void updateWeb();
     void onWebRequests(const QVector<std::pair<int, int>> &remoteAndItem);
     bool queueRequest(const WebRequest &r);
-    int requestInsertIndex() const;
+    int requestInsertIndex(const Item &item, bool *moved = nullptr) const;
     void checkRequests();
     void updateRequestsButton();
     void refreshRequestsDialog();

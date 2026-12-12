@@ -75,6 +75,8 @@ CREATE TABLE items (
     enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),   -- 0: kikapcsolva (az ütemező nem választja)
     disabled_reason TEXT,                                                -- miért kapcsolták ki (kézzel / sérült fájl …)
     disabled_at   INTEGER,                                               -- mikor (unix mp)
+    trans         TEXT NOT NULL DEFAULT '',                              -- kilépés a következő elemre (ClockTrans; üres: a kategória szerint)
+    genre         TEXT NOT NULL DEFAULT '',                              -- műfaj (szabad szöveg, a fájl címkéjéből vagy kézzel); üres = nincs megadva
     valid_from    TEXT,
     valid_until   TEXT,
 
@@ -247,7 +249,9 @@ CREATE TABLE cartwalls (
     id       INTEGER PRIMARY KEY,
     name     TEXT NOT NULL,
     color    TEXT,
-    position INTEGER NOT NULL DEFAULT 0
+    position INTEGER NOT NULL DEFAULT 0,
+    cols     INTEGER NOT NULL DEFAULT 4,        -- a rács mérete (24. séma)
+    rows     INTEGER NOT NULL DEFAULT 4
 ) STRICT;
 
 CREATE TABLE carts (
@@ -257,6 +261,9 @@ CREATE TABLE carts (
     file_path   TEXT,
     label       TEXT NOT NULL DEFAULT '',
     duration_ms INTEGER NOT NULL DEFAULT 0,
+    color       TEXT NOT NULL DEFAULT '',          -- a gomb saját színe, üres: a fal színe (24. séma)
+    span_w      INTEGER NOT NULL DEFAULT 1,        -- a gomb mérete rácshelyekben
+    span_h      INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (wall_id, slot)
 ) STRICT, WITHOUT ROWID;
 
@@ -339,6 +346,15 @@ INSERT INTO week_grids (id, name, position) VALUES (1, '', 1);
 
 -- Kategóriákat a felhasználó hoz létre, ezért nincs előre feltöltött lista.
 
-PRAGMA user_version = 21;
+-- Egy elem több kategóriában (25. séma): a fő kategória (items.category_id) mellett további kategóriák.
+CREATE TABLE item_categories (
+    id          INTEGER PRIMARY KEY,
+    item_id     INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+    UNIQUE (item_id, category_id)
+) STRICT;
+CREATE INDEX idx_item_categories_cat ON item_categories(category_id);
+
+PRAGMA user_version = 25;
 
 COMMIT;

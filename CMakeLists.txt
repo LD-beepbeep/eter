@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(eter VERSION 0.46.0 LANGUAGES C CXX)
+project(eter VERSION 0.80.0 LANGUAGES C CXX)
 if(WIN32)
     enable_language(RC)
 endif()
@@ -43,6 +43,7 @@ add_executable(eter
     src/i18n_en.cpp
     src/i18n_de.cpp
     src/i18n_nl.cpp
+    src/i18n_pt.cpp
     src/audio/Decoder.cpp
     src/audio/Source.cpp
     src/audio/Stream.cpp
@@ -55,7 +56,15 @@ add_executable(eter
     src/db/ServerSync.cpp
     src/ui/MainWindow.cpp
     src/ui/Library.cpp
+    src/ui/ListImportDialog.cpp
+    src/core/ListImport.cpp
     src/ui/LibraryTools.cpp
+    src/ui/LibraryTree.cpp
+    src/ui/LoggerWeekGrid.cpp
+    src/ui/StudioClock.cpp
+    src/ui/Shortcuts.cpp
+    src/ui/MainWindowShortcuts.cpp
+    src/ui/SettingsShortcuts.cpp
     src/ui/CommandPalette.cpp
     src/ui/SettingsTransfer.cpp
     src/net/RemoteControl.cpp
@@ -68,6 +77,10 @@ add_executable(eter
     src/midi/MidiControl.cpp
     src/ui/PlaylistTable.cpp
     src/ui/SchedulerPage.cpp
+    src/ui/ArtistGroupsDialog.cpp
+    src/ui/FirstStartWizard.cpp
+    src/ui/PresenterView.cpp
+    src/ui/SettingsPresenter.cpp
     src/ui/MixEditorPage.cpp
     src/ui/PlaylistEditorPage.cpp
     src/ui/CartwallPanel.cpp
@@ -97,6 +110,7 @@ add_executable(eter
     src/ui/MainWindowTiming.cpp
     src/ui/MainWindowMic.cpp
     src/ui/QuickVtDialog.cpp
+    src/ui/TransOutEdit.cpp
     src/ui/MainWindowUpdateCheck.cpp
     src/ui/MainWindowRequests.cpp
     src/ui/MainWindowUpload.cpp
@@ -104,6 +118,7 @@ add_executable(eter
     src/ui/MainWindowDatabase.cpp
     src/ui/BackupWindow.cpp
     src/audio/ProgramLogger.cpp
+    src/audio/TalkRecorder.cpp
     src/audio/Analysis.cpp
     src/audio/SmartMix.cpp
     src/stream/StreamEncoder.cpp
@@ -160,7 +175,7 @@ if(WIN32)
         target_link_libraries(eter PRIVATE "${MPG123_LIBRARY}" shlwapi)
     endif()
 elseif(APPLE)
-    # macOS (Apple Silicon): alkalmazáscsomag (Eter.app); a miniaudio a CoreAudio-t használja.
+    # macOS (Apple Silicon és Intel): alkalmazáscsomag (Eter.app); a miniaudio a CoreAudio-t használja.
     set_target_properties(eter PROPERTIES
         MACOSX_BUNDLE ON
         MACOSX_BUNDLE_BUNDLE_NAME "Éter"

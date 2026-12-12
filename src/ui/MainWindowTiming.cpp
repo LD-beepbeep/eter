@@ -86,7 +86,7 @@ void MainWindow::updateFixBar()
             note = TR("a túllógást magától nem javítja");
             tip = TR("A túllógást csak az „automatikus kitöltés, rövidítés és csere” beállítás javítja magától (Ütemező → Fix "
                      "pontok igazítása).");
-        } else if (secs > 30 * 60) {
+        } else if (secs > 30 * 60 && !(f->diffMs > 0 && now.secsTo(f->arrive) < 180)) {
             note = TR("magától igazít %1-tól").arg(f->fixedAt.addSecs(-30 * 60).toString(QStringLiteral("HH:mm")));
             tip = TR("Az automatikus igazítás a fix pont előtt legfeljebb 30 perccel indul, amikor a becslés már pontos.");
         } else {
@@ -168,6 +168,7 @@ QVector<Item> MainWindow::fillPool(int fixRowId, int categoryId, const QSet<int>
         QHash<int, QVector<qint64>> times;   // elem → mikor szól (mp)
         QSet<QString> nearArtists;
         const QString seps = db_->setting("artist_separators", artists::defaultSeparators());
+        const QString groups = db_->setting("artist_groups", "");
         for (int i = 0; i < rows_.size(); ++i) {
             const Row &r = rows_[i];
             if (r.state == Row::Playing) times[r.item.id] << (r.startedAt.isValid() ? r.startedAt : now).toSecsSinceEpoch();
@@ -175,14 +176,14 @@ QVector<Item> MainWindow::fillPool(int fixRowId, int categoryId, const QSet<int>
             else if (r.state == Row::Pending || r.state == Row::Cued)
                 times[r.item.id] << plannedStart_.value(r.id, fixRow ? fixRow->fixedAt : now).toSecsSinceEpoch();
             if (i < at && i >= at - 4)
-                for (const QString &a : artists::split(r.item.artist, seps)) nearArtists.insert(a);
+                for (const QString &a : artists::split(r.item.artist, seps, groups)) nearArtists.insert(a);
         }
         struct Cand { Item item; qint64 nearest; };
         QVector<Cand> all;
         for (const Item &it : const_cast<Database *>(db_)->items()) {
-            if (it.categoryId != categoryId || !it.enabled || it.airMs() <= 0 || missingItems_.contains(it.id) || avoidItems.contains(it.id)) continue;
+            if (!it.inCategory(categoryId) || !it.enabled || it.airMs() <= 0 || missingItems_.contains(it.id) || avoidItems.contains(it.id)) continue;
             if (const qint64 t = removedByHand_.value(it.id); t && QDateTime::currentMSecsSinceEpoch() - t < 2 * 3600 * 1000LL) continue;
-            if (const QStringList names = artists::split(it.artist, seps);
+            if (const QStringList names = artists::split(it.artist, seps, groups);
                 std::any_of(names.begin(), names.end(), [&](const QString &a) { return nearArtists.contains(a); }))
                 continue;
             qint64 nearest = std::numeric_limits<qint64>::max();
@@ -262,8 +263,9 @@ MainWindow::AdjustPlan MainWindow::planAdjust(int fixRowId, qint64 diffMs, int c
     const QVector<Item> pool = fillPool(fixRowId, categoryId, avoidItems);
     const int n = int(pool.size()), n3 = std::min(n, 40);
     const QString seps = db_->setting("artist_separators", artists::defaultSeparators());
+    const QString groups = db_->setting("artist_groups", "");
     QVector<QStringList> poolArtists;
-    for (const Item &it : pool) poolArtists << artists::split(it.artist, seps);
+    for (const Item &it : pool) poolArtists << artists::split(it.artist, seps, groups);
     auto distinct = [&](int a, int b) { return !artists::shareAny(poolArtists[a], poolArtists[b]); };
 
     // A zenei folyam szabályai (tempó, hangnem, energia): a kivétel és a beszúrás által keletkező új szomszédságokra.
@@ -402,8 +404,16 @@ void MainWindow::autoAdjustFixes()
     if (how == QLatin1String("manual") && !gapFill) return;
     const FixInfo *f = nextFix();
     if (!f) return;
+    // Egymás után álló fix elemek közt (például negyedóránként egy azonosító) a következő fix pont előtti hiány már akkor
+    // látszik, amikor az előző fix elem még csak vár: ezt is előre tölti, hogy a fix elem lejátszása után ne maradjon csend.
+    for (const FixInfo &g : fixes_) {
+        if (g.diffMs > 0 && eter::now().secsTo(g.arrive) < 180 && !adjustAcceptable(g.diffMs)) { f = &g; break; }
+    }
     const qint64 secs = eter::now().secsTo(f->fixedAt);
-    if (secs > 30 * 60 || secs < 45) return;              // elég közel, hogy a becslés pontos legyen, de legyen idő
+    // Elég közel, hogy a becslés pontos legyen, de legyen idő. Kivétel: ha a lista hamarabb elfogy (a fix pont előtt
+    // csend lenne, és a szóló elemek nem érnek el odáig), akkor már most kitölt, nem várja ki a 30 percet.
+    const bool runningOut = f->diffMs > 0 && eter::now().secsTo(f->arrive) < 180;
+    if ((secs > 30 * 60 && !runningOut) || secs < 45) return;
     const int rowId = f->rowId;
     const qint64 diff = f->diffMs;
     if (adjustAcceptable(diff)) return;
@@ -457,14 +467,23 @@ void MainWindow::autoAdjustFixes()
     if (gapFill && diff > 0) {
         if (st.lastGapTry && nowMs - st.lastGapTry < 60000) return;
         st.lastGapTry = nowMs;
-        if (st.applied < 20 && gapFillOne(rowId, diff)) ++st.applied;
+        // Egy körben több számot is betesz (a hiány nagy lehet, például két fix elem közt negyedóra), hogy a fix elem
+        // elérésekor ne hiányozzon még a lista.
+        qint64 left = diff;
+        QSet<int> used;
+        for (int n = 0; n < 8 && left > 5000 && st.applied < 20; ++n) {
+            int picked = 0;
+            if (!gapFillOne(rowId, left, &left, used, &picked)) break;
+            used.insert(picked);
+            ++st.applied;
+        }
     }
 }
 
-bool MainWindow::gapFillOne(int fixRowId, qint64 gapMs)
+bool MainWindow::gapFillOne(int fixRowId, qint64 gapMs, qint64 *left, const QSet<int> &avoid, int *picked)
 {
     const qint64 maxOver = std::clamp(db_->setting("fix_gap_over_s", "20").toLongLong(), 0LL, 600LL) * 1000;
-    const QVector<Item> pool = fillPool(fixRowId, defaultFillCategory(fixRowId));
+    const QVector<Item> pool = fillPool(fixRowId, defaultFillCategory(fixRowId), avoid);
     // A zenei folyam: a beszúrt szám az előtte szóló és a fix pont utáni zenéhez illeszkedjen (tempó, hangnem,
     // energia). Előbb az illők között keres; ha ott nincs a hiányt jól kitöltő, a tempóban illők, végül bármi.
     const FlowRules flow = FlowRules::load(db_);
@@ -512,6 +531,8 @@ bool MainWindow::gapFillOne(int fixRowId, qint64 gapMs)
     const int at = indexOfRow(fixRowId);
     if (at < 0) return false;
     appendItems({it.id}, at, 0, {}, QStringLiteral("scheduler"));
+    if (left) *left = std::max<qint64>(0, gapMs - it.airMs());
+    if (picked) *picked = it.id;
     say(over >= 0 ? TR("Kitöltés: %1 hiányzott, bekerült „%2” (%3); %4-vel túllóg, a fix időpontban kiúszik.")
                         .arg(mmssText(gapMs), it.title, mmssText(it.airMs()), mmssText(over))
                   : TR("Kitöltés: %1 hiányzott, bekerült „%2” (%3); még %4 hiányzik.")

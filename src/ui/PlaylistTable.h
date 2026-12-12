@@ -6,6 +6,12 @@ class PlaylistTable : public QTableWidget {
     Q_OBJECT
 public:
     explicit PlaylistTable(QWidget *parent = nullptr);
+    // A törlés és a „vissza az adásban lévőhöz” billentyűje (Beállítások → Gyorsbillentyűk; alap: Del, Home).
+    void setKeys(const QString &deleteKey, const QString &homeKey)
+    {
+        deleteKey_ = deleteKey;
+        homeKey_ = homeKey;
+    }
 
 signals:
     void rowMoved(int from, int to);                       // `to`: beszúrási hely a mozgatás előtti számozásban
@@ -17,6 +23,9 @@ signals:
     void escapePressed();                                  // Esc: a kijelölés megszüntetése (ha van, aki kezeli)
     void selectAllPressed();                               // Ctrl+A: a várakozó sorok kijelölése (ha van, aki kezeli)
     void spacePressed();
+    void copyPressed();                                    // Ctrl+C / Ctrl+X / Ctrl+V (ha van, aki kezeli)
+    void cutPressed();
+    void pastePressed();
     void viewGeometryChanged();                            // görgetés, átméretezés: a ráhelyezett elemek igazítása
 
 protected:
@@ -35,4 +44,5 @@ private:
     bool accepts(const QMimeData *mime) const;
     int insertionRow(const QPoint &pos) const;
     int dropRow_ = -1;
+    QString deleteKey_ = QStringLiteral("Del"), homeKey_ = QStringLiteral("Home");
 };

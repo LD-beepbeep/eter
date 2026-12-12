@@ -1,5 +1,7 @@
 # Éter
 
+> ## 🌐 Official website: **[eter.co.hu](https://eter.co.hu)**
+
 Radio playout and automation for Linux, Windows and macOS: three players (A, B, C) with automatic or hand-made mixing,
 a cartwall, a music library, a scheduler, a mix editor, remote playlist editing, a program logger, now playing output
 for Icecast and a backup playout in one desktop application.
@@ -22,13 +24,23 @@ for Icecast and a backup playout in one desktop application.
 
 ![The player on air: artist photo and details, the waveform with the automatic mix point to player B](docs/screenshots/player.png)
 
+- **First-time setup wizard**: on a new installation Éter walks you through language and look, two or three players,
+  outputs and mic ducking, music folders and basic categories, stream and logger. Every step can be skipped; start it
+  again any time from *Tools → First-time setup wizard...*
+- **Presenter view** (F11, *Windows* menu or the button on the right of the menu bar): one screen with large type for
+  whoever just presents the show: what is playing and how long is left (with intro countdown and mix point), the next item
+  with a big start button, the next fixed time, the items after that, a big mic button, the notes and six quick buttons
+  from the cartwall. Blocks, text size and the cartwall wall are set in *Settings → Presenter view*; it can open at
+  start-up, and in locked mode the full view needs a PIN.
 - **Three players (A, B, C)**, of which the main window shows one: the one on air. A strip under it shows all three
   (ON AIR / FADING / STANDBY, title, time, output) and, while one plays, the voice track; click a player in the strip
   to look at it. With three players a song, a jingle and the next song can all sound at once (the next song starting
-  under the jingle while the previous one is still fading), in automatic and in assisted mode alike.
+  under the jingle while the previous one is still fading), in automatic and in assisted mode alike. If you prefer,
+  work with **two players (A, B)** instead (*Settings → General and audio → Players*): C then disappears.
   Waveform, intro countdown, mix point on the waveform, automatic or assisted crossfading. In the last
   10 seconds of the item on air a red countdown appears at the bottom of the window (in automatic mode it counts
-  to the mix point); it never takes clicks.
+  to the mix point); it never takes clicks. Optionally, a transition you set by hand (Mix editor or the mini mix
+  editor in the playlist) starts the next item by itself even in assisted mode (*Settings → Automatic mix*).
   Every channel (players A, B and C, preview, cartwall) can go to its own sound card.
 - **Mixdown**: build a sequence of items with voice tracks on its own timeline (transitions set by the smart mix,
   then freely adjustable; voice tracks are recorded where you click on the timeline) and render it to one MP3 or WAV file, which also goes into the library's "Mixdown"
@@ -37,6 +49,8 @@ for Icecast and a backup playout in one desktop application.
   the main output, with mute.
 - **Vocal rule**: tag tracks as male, female, group, mixed or instrumental (one by one or many at once from the
   library), and limit how many of the same vocal play in a row.
+- **Genre**: every item has a genre (read from the file tag, a CSV column or set by hand, one by one or many at once), and a
+  rule limits how many tracks of the same genre play in a row.
 - **Smart automatic mix**: recognises fade-out and sudden endings, soft and strong intros, and (optionally) shortens the
   overlap when tempos or keys clash; every threshold is adjustable in *Settings → Automatic mix* (with a live
   diagram of how two example items are mixed), and the Mix editor shows the plan for each transition. Jingles, ads,
@@ -76,14 +90,18 @@ for Icecast and a backup playout in one desktop application.
   Non-music items are filled with their category colour; the item on air and the one on standby stand out,
   with a progress bar on the item on air.
 - **The playlist follows the item on air** unless you scroll away; scrolling back turns following on again.
-- **Mini mix editor in the playlist**: the arrow at the end of a row opens the transition to the next item.
+- **Mini mix editor in the playlist**: the crossfade icon at the end of a row opens the transition to the next item.
   Drag the next item onto the end of the outgoing one, listen to the transition, reset it, or open it in the
   full Mix editor.
+- **Stop after this item**: the stop button next to the crossfade icon (or right-click → "Stop after this") holds
+  playback after that item, even in Automatic mode: the next item waits for Next. A red line marks the stop; it
+  applies once and is kept across restarts. Fixed-time items still start at their time.
 - **Overlay**: an item can be laid over the transition between the items before and after it, so all three
   play at once (for example a jingle over a crossfade). It plays on its own channel; right-click a waiting
   item → "Overlay on the transition", or drag in the Mix editor (see below).
 - **Cartwall** in place of the library (the view selector above the library): coloured walls of instant-start buttons, filled from the library or
-  from files, with its own output (by default it follows player A).
+  from files, with its own output (by default it follows player A). Each wall has its own grid (up to 8 × 8), and each
+  button can have its own colour and size (normal, wide, tall or large).
 - **Artist info** from MusicBrainz (free), Wikipedia and TheAudioDB (*Settings → Artist info*, each optional): photo,
   country, years, genre and biography in the player; empty album and year filled in. The **Info panel**
   (library header *Info* button, *Windows → Info*, Ctrl+I) shows everything known about the selected or the
@@ -107,15 +125,18 @@ for Icecast and a backup playout in one desktop application.
 
   ![The Stream tab: encoder cards, the outgoing bandwidth and the settings of the selected encoder](docs/screenshots/stream-encoders.png)
 - **MIDI control** (*Settings → MIDI*): a MIDI mixer such as the RØDECaster Pro, or any controller, with learn mode:
-  buttons start and stop players, *Next*, fade-out and cartwall; faders set volumes or work as fader start.
+  buttons start and stop players, *Next*, fade-out and cartwall; faders set volumes or work as fader start, and a
+  mic fader can switch the Mic (ON AIR) on when raised and off when pulled down.
 - **External SQL server** (MySQL / MariaDB, *Settings → SQL server*): the server is the main store, with a local
   copy as a reserve so the broadcast never depends on the network; migration of the existing database included.
 - **Your layout**: hide the tabs you do not use (*Settings → Tabs*); every list's columns can be resized, and the
   widths are remembered. Interface size is set under *Settings → Appearance*.
 - **Colour schemes** (*Settings → Appearance*): five built-in schemes (Éter dark, Graphite, Midnight blue, High
   contrast, Light) and a theme editor for the base colours (background, panels, buttons, borders, text, secondary
-  text, accent, information, OK, error, the three players). Changes show at once; your own schemes are saved by name
-  and can be exported to and imported from a JSON file.
+  text, accent, information, OK, error, the three players, the three level meter colours). Changes show at once; your
+  own schemes are saved by name and can be exported to and imported from a JSON file. "Keep text readable" (on by
+  default) adjusts text that is too close to its background, and text on coloured surfaces follows the fill. The web
+  remote page follows the scheme too.
 - **On time**: before every fixed-time item (the news at the top of the hour, say) the playlist shows how much is
   missing or over, and suggests a fix: tracks to add, or scheduler-placed tracks to drop or swap for better fitting ones,
   so the fixed item arrives within a few seconds (a small overrun is faded out rather than leaving silence). In
@@ -123,6 +144,15 @@ for Icecast and a backup playout in one desktop application.
 - **Missing files** are found in the background: rows whose file cannot be reached turn red well before they would go on
   air, and the whole library can be checked as well.
 - **Program logger**: what goes on air is recorded into hourly MP3 files, old ones are deleted after a set time.
+  It records continuously or only in the hours of a weekly schedule (a 7 × 24 grid, the same every week); outside
+  them the status bar shows when the next slot starts.
+- **Clock** (Settings → Clock): a digital clock with per-element font, size, colour and weight, or a studio clock
+  (a dot ring with segment digits) that follows the colour scheme.
+- **Playlist options** (Settings → Playlist): played items can vanish from the playlist automatically, and each item
+  kind can be assigned to a player (for example music on B, jingles on A). Both are off by default.
+- **Automatic speech recording**: saves speech into separate MP3 files, only while playback has stopped and/or the
+  microphone is on (F8, MIDI, button), and only while there is sound. It records the broadcast or a chosen sound card
+  input (for example just the microphone, without the music).
 - **Play log** with CSV export.
 - **Error log:** every error and warning (unexpected exit, crash, interface, database, audio, stream, website, SQL
   server, MIDI, …) in daily text files in the program folder (`logs/`); *Help → Error log folder…*.
@@ -137,16 +167,24 @@ for Icecast and a backup playout in one desktop application.
 
 ### Preparation
 
-- **Library** in SQLite with user-defined categories, import of files and whole folders, and an item editor
+- **Library** in SQLite with user-defined categories (an item can also be in additional categories, e.g. a song in Music and in Christmas), import of files, whole folders and lists (CSV, TXT, M3U; e.g. from StationPlaylist), and an item editor
   for title, artist, album, year, category, cue-in, intro and outro markers (markers can be nudged from the keyboard:
   1–3 to pick, ← → with Shift/Alt for 1 s / 10 ms steps, times typed as 1:23.45).
+- **Customisable keyboard shortcuts** for every action (Settings > Keyboard shortcuts): conflict check, per-key reset,
+  export/import; Next and Mic can be a right-hand modifier on its own; the cartwall's first nine buttons on 1–9.
+- **Clean main window** (the default on new installations; Layout menu or Settings → Appearance): one header row with a ☰ menu, the on-air switches in the On-air control
+  panel, a compact mixer, a side rail for requests, notes and info, and panels without title bars while the layout is
+  locked. The classic main window stays available; an existing installation keeps the look it had until you switch.
+- **Category tree** on the left of the library: types (Music, Jingle, Ad…) with their categories and item counts, the
+  maintenance filters, saved searches and disabled items; click to filter, drag items onto a category to add it as an
+  extra category (Shift: move). On a narrow panel it folds into a drop-down button.
 - **Library maintenance**: built-in filters with counts (no intro, not played for 90 days, never played, missing file,
   no tempo/key, no artist, short/long, possible duplicate, recently imported), saved searches, bulk actions for the
   selected items (category, fixing spaces/capitals, splitting "Artist - Title", analysis, delete) and a **duplicates**
   window that merges copies into one item while keeping their play history and playlist rows.
 - **Automatic intro detection** (optional, off by default): the background analysis suggests where the vocals come in
   for music without an intro; suggestions are accepted in the item editor or in bulk.
-- **Scheduler** (on screens below 1920×1080 it opens in its own window): clocks built from categories, fixed-time elements and fills, note rows, per-row sweepers and per-element transition styles (back to back, over the previous end, over the next intro, hard fade),
+- **Scheduler** (on screens below 1920×1080 it opens in its own window): clocks built from categories, fixed-time elements and fills, note rows, per-row sweepers and per-element transition styles (back to back, over the previous end, over the next intro, hard fade; “over the next intro” can also be set on an item or a whole category, for example sweepers),
   several week grids switched by hand or by date period, artist (“A and B” counts as two) and title separation, automatic generation ahead of time. Items can have an energy (1–5), a tempo (estimated
   from the audio or tapped in), a musical key and dayparts; rules keep slow songs apart, limit energy jumps and tempo
   changes, and a clock slot can ask for an energy band. Fills end close to the next fixed point (the last 1–3 tracks
@@ -183,7 +221,7 @@ See the [backup playout guide](docs/backup-playout.md) for setup, takeover behav
 
 ### Other
 
-- English, German, Dutch and Hungarian interface (Settings → Language); the browser remote follows the browser's language.
+- English, German, Dutch, Brazilian Portuguese and Hungarian interface (Settings → Language); the browser remote follows the browser's language.
 - **Command palette** (Ctrl+K): find and add a track, play a cartwall button, open a page or run any menu action from
   one field.
 - **Undo / redo in the playlist** (Ctrl+Z, Ctrl+Shift+Z) and multi-row selection (Ctrl/Shift + click).
@@ -226,10 +264,10 @@ stored in `%LOCALAPPDATA%\eter\library.sqlite`, the settings in the registry und
 
 The Windows build has been tested far less than the Linux one.
 
-### macOS (Apple Silicon)
+### macOS (Apple Silicon and Intel)
 
-Download `Eter-…-macos-arm64.dmg` from the Releases page, open it and drag `Eter.app` into Applications (macOS 14 or
-newer on an M1/M2/M3/M4 Mac). The app is not signed with an Apple developer certificate, so the first time macOS
+Download `Eter-…-macos-arm64.dmg` (M1/M2/M3/M4 Macs) or `Eter-…-macos-x86_64.dmg` (Intel Macs) from the Releases
+page, open it and drag `Eter.app` into Applications (macOS 14 or newer; on Intel that means a 2018 or newer Mac). The app is not signed with an Apple developer certificate, so the first time macOS
 refuses to open it: right-click `Eter.app` → Open → Open (or System Settings → Privacy & Security → Open Anyway); the
 `Read me` file in the disk image has the details. The remote editor: File → Remote editor, or
 `/Applications/Eter.app/Contents/MacOS/eter --editor`. The library is stored in
@@ -281,13 +319,15 @@ Terminal → Run Task… and run the tasks named “Éter: 1 … 4” in order (
 Afterwards Ctrl+Shift+B rebuilds the package. Keep the project in a path without spaces or
 accented letters, for example `C:\eter`.
 
-### macOS (Apple Silicon)
+### macOS (Apple Silicon and Intel)
 
 With [Homebrew](https://brew.sh/):
 
-    brew install cmake ninja qt lame libvorbis libogg mpg123 libsodium
+    brew install cmake ninja qt lame libvorbis libogg mpg123 libsodium nasm
     sh scripts/build_ffmpeg.sh
-    sh scripts/build_macos.sh    # result: build/Eter-<version>-macos-arm64.dmg
+    sh scripts/build_macos.sh    # result: build/Eter-<version>-macos-<arm64|x86_64>.dmg
+
+The script builds for the architecture of the Mac it runs on (`nasm` is only needed on Intel).
 
 ### Releases
 
@@ -316,7 +356,7 @@ of the latest release in the browser, so a new release needs no change to the si
 - `src/db` – SQLite layer and migrations; `schema.sql` – the database schema
 - `src/sched` – playlist generation
 - `packaging` – desktop entry, Windows resources, the libproxy stand-in used in the AppImage
-- `i18n/en.json`, `i18n/de.json`, `i18n/nl.json` – English, German and Dutch interface text (see [CONTRIBUTING.md](CONTRIBUTING.md))
+- `i18n/en.json`, `i18n/de.json`, `i18n/nl.json`, `i18n/pt.json` – English, German, Dutch and Brazilian Portuguese interface text (see [CONTRIBUTING.md](CONTRIBUTING.md))
 
 Source comments are in Hungarian. The changes of each version are listed in [CHANGELOG.md](CHANGELOG.md); a summary of what is new since 0.18 is in
 [docs/whats-new-since-0.18.md](docs/whats-new-since-0.18.md).

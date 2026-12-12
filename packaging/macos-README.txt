@@ -1,5 +1,5 @@
-Éter – macOS (Apple Silicon: M1, M2, M3, M4…)
-=============================================
+Éter – macOS (Apple Silicon és Intel)
+=====================================
 
 TELEPÍTÉS
 1. Húzd az Eter.app-ot az Applications (Alkalmazások) mappába.
@@ -22,7 +22,7 @@ A MIDI vezérlés macOS-en egyelőre nem érhető el.
 
 -----------------------------------------------------------------------------------------------------------------
 
-Éter – macOS (Apple Silicon: M1, M2, M3, M4…)
+Éter – macOS (Apple Silicon and Intel)
 
 INSTALLING
 1. Drag Eter.app into the Applications folder.

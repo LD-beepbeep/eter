@@ -109,6 +109,7 @@ LibraryAnalyzer::~LibraryAnalyzer()
 void LibraryAnalyzer::configure(const Config &c)
 {
     cfg_ = c;
+    batch_.clear();
     mkey::camelotNotation() = c.camelot;
     refreshCounts();
     timer_->start(busy_ ? 3000 : 1500);
@@ -127,6 +128,7 @@ void LibraryAnalyzer::setPaused(bool on)
 void LibraryAnalyzer::restart()
 {
     db_->resetAnalysis();
+    batch_.clear();
     skip_.clear();
     lastError_.clear();
     refreshCounts();
@@ -156,17 +158,28 @@ void LibraryAnalyzer::tick()
         timer_->start(3000);
         return;
     }
-    const QVector<AnalysisJob> jobs = db_->analysisJobs(kVersion, 64 + skip_.size(), cfg_.intro);
-    for (const AnalysisJob &j : jobs) {
+    // A teendőket 64-esével kéri le (a lekérdezés nagy hangtáron másodpercekig is tarthat, és ez a főszálon fut).
+    bool fetched = false;
+    for (;;) {
+        if (batch_.empty()) {
+            if (fetched) break;
+            fetched = true;
+            const QVector<AnalysisJob> jobs = db_->analysisJobs(kVersion, 64 + skip_.size(), cfg_.intro);
+            for (const AnalysisJob &j : jobs)
+                batch_.push_back({j.id, j.path.toStdString(), j.needBpm, j.needKey, j.needIntro, j.bpm});
+            if (batch_.empty()) break;
+        }
+        const Job j = batch_.front();
+        batch_.pop_front();
         if (skip_.contains(j.id)) continue;
-        if (!QFileInfo::exists(j.path)) {
+        if (!QFileInfo::exists(QString::fromStdString(j.path))) {
             skip_.insert(j.id);   // most nem érhető el; a következő indításkor (vagy újraelemzéskor) újra megpróbálja
             continue;
         }
         {
             std::lock_guard<std::mutex> lk(mtx_);
             cancel_.store(false);
-            queue_.push_back({j.id, j.path.toStdString(), j.needBpm, j.needKey, j.needIntro, j.bpm});
+            queue_.push_back(j);
         }
         busy_ = true;
         cv_.notify_one();
@@ -176,7 +189,7 @@ void LibraryAnalyzer::tick()
     }
     // Nincs több teendő: ritkán nézünk rá (az új importokat így is felveszi).
     refreshCounts();
-    timer_->start(20000);
+    timer_->start(60000);
     emit statusChanged();
 }
 
@@ -220,14 +233,16 @@ void LibraryAnalyzer::finished(int id, double bpm, int key, qint64 ms, bool didI
     if (didIntro) db_->setItemAutoIntro(id, introMs, cfg_.introApply);
     ++doneSession_;
     spentMs_ += ms;
-    refreshCounts();
-    // A hangtár nézete nem frissül minden egyes elem után (nagy hangtárnál az is terhelés lenne).
-    static qint64 lastNotify = 0;
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (pending_ == 0 || now - lastNotify > 15000) {
-        lastNotify = now;
-        db_->notifyItemsChanged();
+    // A darabszám lekérdezése a teljes hangtáron fut: nem minden elem után, csak időnként (közben csökkentjük).
+    if (pending_ > 0) --pending_;
+    if (pending_ == 0 || ++sinceCount_ >= 200) {
+        sinceCount_ = 0;
+        refreshCounts();
     }
+    // A hangtár nézete csak az érintett sort frissíti (a teljes újratöltés nagy hangtárnál másodpercekre megállítaná
+    // a felületet); a végén egyszer minden nézet frissül.
+    db_->notifyItemAnalyzed(id);
+    if (pending_ == 0) db_->notifyItemsChanged();
     timer_->start(2000);   // szünet két elem között
     emit statusChanged();
 }

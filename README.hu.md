@@ -1,5 +1,7 @@
 # Éter
 
+> ## 🌐 Hivatalos weboldal: **[eter.co.hu](https://eter.co.hu)**
+
 Rádiós adáslebonyolító Linuxra, Windowsra és macOS-re: három lejátszó (A, B, C) automatikus vagy kézzel beállított keveréssel,
 cartwall, hangtár, ütemező, mix editor, távoli playlist-szerkesztés, adásrögzítés, „most szól” kiírás Icecasthoz és
 tartalék playout egyetlen asztali alkalmazásban.
@@ -14,13 +16,23 @@ tartalék playout egyetlen asztali alkalmazásban.
 
 ![Az adásban lévő lejátszó: az előadó fotója és adatai, a hullámforma az automatikus mix pontjával (→ B)](docs/screenshots/player.png)
 
+- **Első beállítás varázsló**: új telepítéskor lépésenként végigvezet a nyelven és a megjelenésen, a lejátszók számán
+  (kettő vagy három), a kimeneteken és a mikrofon-lehalkításon, a zenemappákon és az alap kategóriákon, a streamen és az
+  adásrögzítésen. Minden lépés kihagyható; később az *Eszközök → Első beállítás varázsló…* menüből újra indítható.
+- **Műsorvezetői nézet** (F11, *Ablakok* menü vagy a menüsor jobb oldali gombja): egyetlen, nagy betűs képernyő annak, aki
+  csak műsort vezet: mi szól és mennyi van hátra (intró-visszaszámlálással, mix ponttal), a következő elem nagy
+  indítógombbal, a következő fix pont, az utána jövő elemek, nagy mikrofongomb, a jegyzetek és hat gyorsgomb a cartwallból.
+  A blokkok, a szövegméret és a gyorsgombok fala a *Beállítások → Műsorvezetői nézet* lapon állítható; indításkor is
+  megnyílhat, zárolt módban a teljes nézethez PIN-kód kell.
 - **Három lejátszó (A, B, C)**, ebből a főablakban egy látszik: az, amelyik adásban van. Alatta egy sáv mutatja
   mindhármat (ADÁSBAN / KIÚSZIK / KÉSZENLÉT, cím, idő, kimenet), és amíg szól, a voice trackot is; a sávon egy
   lejátszóra kattintva az látszik. Három lejátszóval egy zene, egy jingle és a következő zene egyszerre is szólhat
   (a következő dal már a jingle alatt indul, miközben az előző még kiúszik), automata és asszisztált módban is.
+  Ha kevesebb kell, **két lejátszóval (A, B)** is lehet dolgozni (*Beállítások → Általános és hang → Lejátszók*): a C ekkor eltűnik.
   Hullámforma, intro-visszaszámláló, mix pont a hullámformán, automata vagy asszisztált átúsztatás. Az adásban
   lévő elem utolsó 10 másodpercében piros visszaszámláló jelenik meg az ablak alján (automata módban a mix pontig
-  számol); nem kattintható.
+  számol); nem kattintható. Ha kéred, a kézzel beállított átmenet (Mix editor, a playlist mini mix editora)
+  asszisztált módban is magától indítja a következő elemet (*Beállítások → Automatikus mix*).
   Minden csatorna (A, B és C lejátszó, előhallgatás, cartwall) külön hangkártyára tehető.
 - **Mixdown**: elemek sorozata voice trackekkel, saját idővonalon (az átmenetek az okos mix szerint állnak be, utána
   szabadon állíthatók; a voice track oda kerül, ahová az idővonalon kattintottál), és kikeverés egyetlen MP3 vagy WAV fájlba, amely a hangtár „Mixdown” kategóriájába is bekerül.
@@ -74,7 +86,8 @@ tartalék playout egyetlen asztali alkalmazásban.
   (például egy szignál egy átúsztatás fölött). A saját csatornáján szól; várakozó elemen jobb gomb →
   „Ráfektetés az átmenetre”, vagy húzással a Mix editorban (lásd lent).
 - **Cartwall** a hangtár helyén (a hangtár fölötti nézetváltóval): színes gombfalak azonnal induló hangokkal, a hangtárból vagy fájlból
-  feltöltve, saját kimenettel (alapból az A lejátszóét követi).
+  feltöltve, saját kimenettel (alapból az A lejátszóét követi). Falanként állítható rács (legfeljebb 8 × 8), gombonként
+  saját szín és méret (normál, széles, magas vagy nagy).
 - **Előadói adatok** a MusicBrainzből (ingyenes), a Wikipédiából és a TheAudioDB-ből (*Beállítások → Előadói
   adatok*, mind kikapcsolható): fotó, ország, évek, műfaj és életrajz a lejátszóban; az üres album és év kitöltése.
   Az **Infó panel** (a hangtár fejlécének *Infó* gombja, *Ablakok → Infó*, Ctrl+I) a kijelölt vagy az
@@ -99,7 +112,8 @@ tartalék playout egyetlen asztali alkalmazásban.
   ![A Stream fül: az enkóderek kártyái, a kifelé menő sávszél és a kijelölt enkóder beállításai](docs/screenshots/stream-encoders.png)
 - **MIDI-vezérlés** (*Beállítások → MIDI*): MIDI-keverőpult (például RØDECaster Pro) vagy kontroller, tanuló móddal: a
   gombok indítják és leállítják a lejátszókat, a Következő, a kiúsztatás és a cartwall gombjai; a faderek hangerőt
-  állítanak, vagy fader-indításként működnek.
+  állítanak, vagy fader-indításként működnek; a mikrofon fadere felhúzva bekapcsolja, lehúzva kikapcsolja a
+  Mikrofon (ON AIR) gombot.
 - **Külső SQL szerver** (MySQL / MariaDB, *Beállítások → SQL szerver*): a szerver a fő tároló, helyi tartalékkal,
   így az adás sosem függ a hálózattól; a meglévő adatbázis átvihető (migrálás).
 - **Saját elrendezés**: a nem használt lapok elrejthetők (*Beállítások → Lapok*); minden lista oszlopai
@@ -129,9 +143,9 @@ tartalék playout egyetlen asztali alkalmazásban.
 
 ### Előkészítés
 
-- **Hangtár** SQLite adatbázisban, saját kategóriákkal, fájlok és egész mappák importálásával,
+- **Hangtár** SQLite adatbázisban, saját kategóriákkal (egy elem további kategóriákban is lehet, például egy dal a Zenében és az Ünnepiben is), fájlok és egész mappák importálásával,
   elemszerkesztővel (cím, előadó, album, év, kategória, kezdőpont, intro és outro jelölő).
-- **Ütemező** (1920×1080-nál kisebb képernyőn külön ablakban nyílik): órasémák kategóriákból, fix idejű elemekkel, kitöltéssel, jegyzet sorokkal, soronkénti sweeperrel és elemenkénti átmenettel (egymás után, az előző végére, a következő intrójára, kiúsztatás),
+- **Ütemező** (1920×1080-nál kisebb képernyőn külön ablakban nyílik): órasémák kategóriákból, fix idejű elemekkel, kitöltéssel, jegyzet sorokkal, soronkénti sweeperrel és elemenkénti átmenettel (egymás után, az előző végére, a következő intrójára, kiúsztatás; „a következő szám intrójára” egy elemre vagy egy egész kategóriára, például a sweeperekre is beállítható),
   több heti rács kézi vagy időszak szerinti váltással, előadó- (az „A and B” két előadó) és számismétlési szabályok, automatikus előre generálás. Az elemeknek energiája (1–5), tempója (a hangból
   becsülve vagy kopogtatva), hangneme és napszakai lehetnek; a szabályok szétválasztják a lassú számokat, korlátozzák
   az energiaugrást és a tempóváltást, és egy séma-hely energiasávot is kérhet. A kitöltés a következő fix pont közelében
@@ -163,7 +177,7 @@ Egy playout gép már legenerált playlistje egy másik gépről szerkeszthető 
 ráfektetés és a teljes Mix editor előhallgatással. Minden módosítást a playout hajt végre azonnal, a saját
 adatbázisában és az adásban; minden csatlakozott szerkesztő az élő állapotot látja.
 
-1. **A playout gépen**: Eszközök → Beállítások → Távoli szerkesztés. Pipáld be az *Engedélyezve*
+1. **A playout gépen**: Eszközök → Beállítások → Hálózat, Távoli szerkesztés rész. Pipáld be az *Engedélyezve*
    lehetőséget, adj meg portot (alapból 7341) és jelszót (legalább 6 karakter), majd *Alkalmazás*. Alatta
    látszanak a gép IP-címei. A tűzfalon engedélyezd a portot.
 2. **A szerkesztő gépen**: Fájl → Távoli szerkesztő (vagy az Éter indítása `--editor` kapcsolóval; Windowson
@@ -234,10 +248,11 @@ adatbázisban vannak (`HKEY_CURRENT_USER\Software\Eter`).
 
 A windowsos változat jóval kevesebb tesztelést kapott, mint a linuxos.
 
-### macOS (Apple Silicon)
+### macOS (Apple Silicon és Intel)
 
-Töltsd le az `Eter-…-macos-arm64.dmg` fájlt a Releases oldalról, nyisd meg, és húzd az `Eter.app`-ot az Alkalmazások
-mappába (macOS 14 vagy újabb, M1/M2/M3/M4 processzoros Mac). A program nincs Apple fejlesztői tanúsítvánnyal
+Töltsd le az `Eter-…-macos-arm64.dmg` (M1/M2/M3/M4 Mac) vagy az `Eter-…-macos-x86_64.dmg` (Intel Mac) fájlt a Releases
+oldalról, nyisd meg, és húzd az `Eter.app`-ot az Alkalmazások mappába (macOS 14 vagy újabb; Intelen ez a 2018-as vagy
+újabb Mac). A program nincs Apple fejlesztői tanúsítvánnyal
 aláírva, ezért az első indításkor a macOS nem engedi megnyitni: jobb klikk az `Eter.app`-on → Megnyitás → Megnyitás
 (vagy Rendszerbeállítások → Adatvédelem és biztonság → Megnyitás mégis); a lemezkép `Olvass el` fájlja részletesen
 leírja. A távoli szerkesztő: Fájl → Távoli szerkesztő, vagy `/Applications/Eter.app/Contents/MacOS/eter --editor`. A
@@ -289,13 +304,15 @@ mappáját, majd Terminal → Run Task…, és futtasd sorban az „Éter: 1 …
 kettőt csak egyszer kell). Utána a Ctrl+Shift+B újraépíti a csomagot. A projekt olyan útvonalon
 legyen, amelyben nincs szóköz és ékezetes betű, például `C:\eter`.
 
-### macOS (Apple Silicon)
+### macOS (Apple Silicon és Intel)
 
 [Homebrew](https://brew.sh/)-val:
 
-    brew install cmake ninja qt lame libvorbis libogg mpg123 libsodium
+    brew install cmake ninja qt lame libvorbis libogg mpg123 libsodium nasm
     sh scripts/build_ffmpeg.sh
-    sh scripts/build_macos.sh    # eredmény: build/Eter-<verzió>-macos-arm64.dmg
+    sh scripts/build_macos.sh    # eredmény: build/Eter-<verzió>-macos-<arm64|x86_64>.dmg
+
+A szkript arra az architektúrára fordít, amelyiken fut (a `nasm` csak Intelen kell).
 
 ### Kiadások
 

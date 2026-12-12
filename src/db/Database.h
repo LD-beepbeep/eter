@@ -17,57 +17,6 @@ struct Category {
     int itemCount = 0;
 };
 
-struct Item {
-    int id = 0;
-    int categoryId = 0;
-    QString categoryName, kind, color;
-    QString title, artist, path;
-    qint64 durationMs = 0;
-    qint64 lastPlayedAt = 0;        // Unix idő, 0 = még nem szólt
-    qint64 mixOutMs = 0;            // ahol a következő elem indul; 0 = még nem ismert
-    qint64 userMixOutMs = 0;        // a Mix editorban a számhoz mentett mix pont; 0 = nincs
-    qint64 cueInMs = 0;             // innen indul a lejátszás
-    qint64 fadeOutMs = -1;          // a számhoz mentett kiúsztatás; −1 = alapértelmezett
-    QString fadeCurve;              // "linear", "log", "scurve" vagy üres
-    qint64 introMs = 0;             // az intro vége (az ének kezdete); 0 = nincs megadva
-    qint64 cueOutMs = 0;            // a számhoz mentett vég (itt hallgat el); 0 = nincs megadva
-    int energy = 0;                 // 1 nagyon nyugodt … 5 nagyon pörgős; 0 = nincs megadva
-    double bpm = 0;                 // tempó; 0 = nem ismert
-    int musicKey = 0;               // hangnem 1..24 (core/MusicKey.h); 0 = nem ismert
-    int analysisVer = 0;            // a háttérelemzés verziója, amellyel már megnézte
-    int vocal = 0;                  // ének (core/Vocal.h); 0 = nem ismert
-    int dayparts = 0;               // napszakok bitmaszkja (lásd daypartOf); 0 = bármikor szólhat
-    QString volumeEnv;              // hangerőgörbe (core/VolumeEnvelope.h: "ms:dB;…"); üres = változatlan hangerő
-    qint64 autoIntroMs = -1;        // az intró-felismerés javaslata; −1 = nem nézte, 0 = nem talált
-    qint64 addedAt = 0;             // mikor került a hangtárba (unix mp)
-    int playCount = 0;
-    qint64 fileSize = 0;
-    bool enabled = true;            // kikapcsolt elem: az ütemező és a kitöltés nem választja (Hangtár → Kikapcsolt elemek)
-    QString disabledReason;
-    qint64 disabledAt = 0;          // unix mp
-    // Ennyi ideig tölti ki az adást: a mix pontig, ennek híján a teljes hossz egy becsült átfedéssel.
-    qint64 airMs() const { return mixOutMs > 0 ? mixOutMs : std::max<qint64>(0, durationMs - (durationMs > 30000 ? 3000 : 0)); }
-};
-
-struct AnalysisJob {
-    int id = 0;
-    QString path;
-    bool needBpm = false, needKey = false;
-    bool needIntro = false;
-    double bpm = 0;                 // a már ismert tempó (az intró végének ütemhez igazításához)
-};
-
-// Számkérés a weboldalról (Beállítások → Weboldal).
-struct WebRequest {
-    int id = 0;
-    int remoteId = 0;               // az azonosítója a weboldalon
-    int itemId = 0;
-    QString title, artist;
-    qint64 requestedAt = 0;         // unix mp
-    QString status;                 // pending, queued, played, rejected, invalid, removed
-    int entryId = 0;                // a playlist sora, amíg benne van
-};
-
 // Az óraséma elemének átmenete (Ütemező → Óraséma → Átmenet), a playlist sorában is: hogyan jön az elem az előző
 // után (in), és hogyan jön utána a következő (out). Tárolva egy szövegként: „in:out:igazítás:halkítás”.
 //   in:  auto (az automatikus mix), after (egymás után, átfedés nélkül), outro (az előző szám végére fekszik, az alatta
@@ -97,6 +46,62 @@ struct ClockTrans {
         return t;
     }
 };
+
+struct Item {
+    int id = 0;
+    int categoryId = 0;             // a fő kategória (ez látszik a hangtárban, ez szól a mix sablonnál)
+    QVector<int> extraCategories;   // további kategóriák (25. séma): az ütemező és a szűrők ezekben is megtalálják
+    bool inCategory(int c) const { return c && (categoryId == c || extraCategories.contains(c)); }
+    QString categoryName, kind, color;
+    QString title, artist, path;
+    qint64 durationMs = 0;
+    qint64 lastPlayedAt = 0;        // Unix idő, 0 = még nem szólt
+    qint64 mixOutMs = 0;            // ahol a következő elem indul; 0 = még nem ismert
+    qint64 userMixOutMs = 0;        // a Mix editorban a számhoz mentett mix pont; 0 = nincs
+    qint64 cueInMs = 0;             // innen indul a lejátszás
+    qint64 fadeOutMs = -1;          // a számhoz mentett kiúsztatás; −1 = alapértelmezett
+    QString fadeCurve;              // "linear", "log", "scurve" vagy üres
+    qint64 introMs = 0;             // az intro vége (az ének kezdete); 0 = nincs megadva
+    qint64 cueOutMs = 0;            // a számhoz mentett vég (itt hallgat el); 0 = nincs megadva
+    int energy = 0;                 // 1 nagyon nyugodt … 5 nagyon pörgős; 0 = nincs megadva
+    double bpm = 0;                 // tempó; 0 = nem ismert
+    int musicKey = 0;               // hangnem 1..24 (core/MusicKey.h); 0 = nem ismert
+    int analysisVer = 0;            // a háttérelemzés verziója, amellyel már megnézte
+    int vocal = 0;                  // ének (core/Vocal.h); 0 = nem ismert
+    QString genre;                  // műfaj (szabad szöveg); üres = nincs megadva
+    int dayparts = 0;               // napszakok bitmaszkja (lásd daypartOf); 0 = bármikor szólhat
+    QString volumeEnv;              // hangerőgörbe (core/VolumeEnvelope.h: "ms:dB;…"); üres = változatlan hangerő
+    qint64 autoIntroMs = -1;        // az intró-felismerés javaslata; −1 = nem nézte, 0 = nem talált
+    qint64 addedAt = 0;             // mikor került a hangtárba (unix mp)
+    int playCount = 0;
+    qint64 fileSize = 0;
+    bool enabled = true;            // kikapcsolt elem: az ütemező és a kitöltés nem választja (Hangtár → Kikapcsolt elemek)
+    QString disabledReason;
+    qint64 disabledAt = 0;          // unix mp
+    ClockTrans trans;               // kilépés a következő elemre (például a következő szám intrójára); auto = a kategória szerint
+    // Ennyi ideig tölti ki az adást: a mix pontig, ennek híján a teljes hossz egy becsült átfedéssel.
+    qint64 airMs() const { return mixOutMs > 0 ? mixOutMs : std::max<qint64>(0, durationMs - (durationMs > 30000 ? 3000 : 0)); }
+};
+
+struct AnalysisJob {
+    int id = 0;
+    QString path;
+    bool needBpm = false, needKey = false;
+    bool needIntro = false;
+    double bpm = 0;                 // a már ismert tempó (az intró végének ütemhez igazításához)
+};
+
+// Számkérés a weboldalról (Beállítások → Weboldal).
+struct WebRequest {
+    int id = 0;
+    int remoteId = 0;               // az azonosítója a weboldalon
+    int itemId = 0;
+    QString title, artist;
+    qint64 requestedAt = 0;         // unix mp
+    QString status;                 // pending, queued, played, rejected, invalid, removed
+    int entryId = 0;                // a playlist sora, amíg benne van
+};
+
 
 struct Entry {
     int id = 0;
@@ -188,6 +193,7 @@ struct ClockSlot {
 struct Cartwall {
     int id = 0;
     QString name, color;
+    int cols = 4, rows = 4;         // a rács mérete (oszlop × sor), legfeljebb 8 × 8
 };
 
 struct Cart {
@@ -195,6 +201,8 @@ struct Cart {
     int itemId = 0;                 // hangtárelem; 0 = tallózott fájl
     QString path, label;
     qint64 durationMs = 0;
+    QString color;                  // a gomb saját színe; üres: a fal színe
+    int spanW = 1, spanH = 1;       // a gomb mérete rácshelyekben (széles: 2 × 1, magas: 1 × 2, nagy: 2 × 2)
 };
 
 // Időzített esemény: egy hangtárelem vagy egy mentett playlist adott időpontban bekerül a playlistbe,
@@ -235,7 +243,7 @@ public:
     explicit Database(QObject *parent = nullptr);
     ~Database() override;
 
-    static constexpr int kSchemaVersion = 21;   // a legújabb séma (PRAGMA user_version)
+    static constexpr int kSchemaVersion = 25;   // a legújabb séma (PRAGMA user_version)
     bool open(const QString &path, QString *err = nullptr);
     QString path() const { return path_; }
 
@@ -254,10 +262,21 @@ public:
     int itemIdByPath(const QString &path);              // 0 = nincs
     QHash<QString, int> itemPathIds();                  // minden elem fájlútja → azonosító (az importáláshoz)
     int addItem(const Item &item, QString *err = nullptr);
+    // A teljes hangtár. Gyorsítótárból jön, amíg az adatbázis nem változott (az SQLite total_changes() ennél a
+    // kapcsolatnál, a data_version a más kapcsolatok változásainál nő): nagy hangtárnál az indulás és az oldalak így
+    // nem olvassák be többször ugyanazt.
     QVector<Item> items();
+    // A gyorsítótár elengedése: a hangtár saját példánya így helyben módosítható, másolat nélkül (különben egy
+    // nagy hangtár kétszer lenne a memóriában). A következő items() újra beolvas.
+    void dropItemsCache();
     Item item(int id);
     int itemCount();
     void setItemsCategory(const QVector<int> &ids, int categoryId);
+    // További kategóriák (egy fájl több kategóriában): hozzáadás / elvétel; a fő kategóriát nem érinti.
+    void addItemsToCategory(const QVector<int> &ids, int categoryId);
+    void removeItemsFromCategory(const QVector<int> &ids, int categoryId);
+    void setItemExtraCategories(int id, const QVector<int> &categoryIds);
+    QHash<int, int> extraCategoryCounts();          // kategória → hány elem van benne további kategóriaként
     // Az elem szerkesztőjéhez: album és év (ezek nincsenek az Item-ben), az adatok és a jelölőpontok mentése.
     void itemExtra(int id, QString *album, int *year);
     void updateItemDetails(int id, int categoryId, const QString &title, const QString &artist, const QString &album, int year);
@@ -266,6 +285,9 @@ public:
     void setItemFlow(const QVector<int> &ids, int energy, double bpm, int dayparts);
     void setItemKey(const QVector<int> &ids, int key);   // 0 = nincs megadva
     void setItemVocal(const QVector<int> &ids, int vocal);   // core/Vocal.h; 0 = nem ismert
+    void setItemGenre(const QVector<int> &ids, const QString &genre);   // üres = nincs megadva
+    QStringList genres();                                    // a hangtárban használt műfajok (ábécében)
+    void setItemTrans(const QVector<int> &ids, const ClockTrans &trans);   // kilépés a következő elemre; auto = a kategória szerint
     // Online adatok gyorsítótára (TheAudioDB). found: 1 megvan, 0 nincs ilyen; fetchedAt: unix mp.
     struct OnlineMeta {
         bool known = false, found = false;
@@ -291,6 +313,7 @@ public:
     int acceptAutoIntros(const QVector<int> &ids);        // a javaslatok elfogadása, ahol még nincs intró; hány lett
     // introMs: 0 = nincs; outroMs (az outro kezdete, vagyis a mix pont): 0 = automatikus.
     void setItemMarkers(int id, qint64 cueInMs, qint64 introMs, qint64 outroMs);
+    void setItemLastPlayed(int id, qint64 unixSecs);      // csak előre viszi (átköltözéskor a régi rendszer adata)
     bool deleteItem(int id, QString *err = nullptr);
     // Duplikátumok összevonása: a removeIds elemek minden hivatkozása a keepId-re kerül, utána törlődnek a hangtárból
     // (a fájlok maradnak). Hány elemet vont össze.
@@ -302,6 +325,7 @@ public:
     void beginBatch();
     void endBatch();
     void notifyItemsChanged() { emit itemsChanged(); }
+    void notifyItemAnalyzed(int itemId) { emit itemAnalyzed(itemId); }
     // Elemek ki- és visszakapcsolása (reason: miért; visszakapcsoláskor nem számít). Jelzi az itemsChanged-et.
     void setItemsEnabled(const QVector<int> &ids, bool enabled, const QString &reason = QString());
 
@@ -325,6 +349,7 @@ public:
     QVector<Cartwall> cartwalls();
     int addCartwall(const QString &name, const QString &color);
     void updateCartwall(int id, const QString &name, const QString &color);
+    void setCartwallGrid(int id, int cols, int rows);
     void deleteCartwall(int id);
     QVector<Cart> carts(int wallId);
     void setCart(int wallId, const Cart &cart);
@@ -384,6 +409,8 @@ public:
     void setEntryStatus(int entryId, const QString &status);
     void setEntryParked(int entryId, bool parked);   // kihagyva, de a helyén marad
     void deleteEntry(int entryId);
+    int openEntriesForItem(int itemId);          // hány playlist-sor vár még erre az elemre vagy szól éppen (nem lejátszott, nem kihagyott)
+    void deleteDoneEntriesForItem(int itemId);   // az elem lejátszott és kihagyott sorai a playlistekből
     void saveOrder(const QVector<QPair<int, int>> &entryAndPlaylist);
     QVector<Entry> pendingEntries();
     bool itemInPlaylist(int itemId);
@@ -425,6 +452,7 @@ public:
 signals:
     void categoriesChanged();
     void itemsChanged();
+    void itemAnalyzed(int itemId);            // a háttérelemzés kitöltötte az elem tempóját, hangnemét vagy intróját (csak a sora frissül)
     void itemPlayed(int itemId, qint64 at);   // adásba ment (unix mp): csak a „Legutóbb adásban” és a lejátszásszám változott
     void itemsMerged(const QHash<int, int> &removedToKept);   // duplikátumok összevonása után
     void clocksChanged();
@@ -436,4 +464,6 @@ private:
     bool createSchema(QString *err);
     void housekeeping();
     QString path_;
+    QVector<Item> itemsCache_;
+    qint64 itemsCacheChanges_ = -1, itemsCacheVersion_ = -1;
 };

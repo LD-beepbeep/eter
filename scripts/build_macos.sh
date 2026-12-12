@@ -1,7 +1,9 @@
 #!/bin/sh
-# macOS (Apple Silicon) csomag: Eter.app egy .dmg lemezképben (build/Eter-<verzió>-macos-arm64.dmg).
+# macOS csomag (Apple Silicon és Intel): Eter.app egy .dmg lemezképben (build/Eter-<verzió>-macos-<arm64|x86_64>.dmg).
+# A gép saját architektúrájára fordít (uname -m).
 #
-# Előfeltételek (Homebrew):  brew install cmake ninja qt lame libvorbis libogg mpg123 libsodium
+# Előfeltételek (Homebrew):  brew install cmake ninja qt lame libvorbis libogg mpg123 libsodium nasm
+# (a nasm csak Intelen kell az FFmpeghez)
 # (a GitHub Actions a hivatalos Qt-t használja, lásd .github/workflows/build.yml)
 # és a statikus FFmpeg:       sh scripts/build_ffmpeg.sh
 #
@@ -10,6 +12,8 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/build/mac"
+ARCH="$(uname -m)"   # arm64 (Apple Silicon) vagy x86_64 (Intel)
+case "$ARCH" in arm64|x86_64) ;; *) echo "Ismeretlen architektúra: $ARCH" >&2; exit 1 ;; esac
 # A Qt helye: QT_PREFIX, vagy a GitHub Actions Qt-telepítőjéé (QT_ROOT_DIR), vagy a Homebrew-é.
 QT_PREFIX="${QT_PREFIX:-${QT_ROOT_DIR:-$(brew --prefix qt)}}"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-14.0}"   # macOS 14 (Sonoma) vagy újabb
@@ -20,7 +24,7 @@ mkdir -p "$BUILD"
 if [ ! -f "$BUILD/eter.icns" ]; then
     # Először ikon nélkül kell egy futtatható program, ami az ikont kirajzolja.
     cmake -S "$ROOT" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX" \
-          -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
+          -DCMAKE_OSX_ARCHITECTURES="$ARCH" -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
     cmake --build "$BUILD"
     ICONSET="$BUILD/eter.iconset"
     rm -rf "$ICONSET"
@@ -33,7 +37,7 @@ if [ ! -f "$BUILD/eter.icns" ]; then
     iconutil -c icns "$ICONSET" -o "$BUILD/eter.icns"
 fi
 
-cmake -S "$ROOT" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX" -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
+cmake -S "$ROOT" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX" -DCMAKE_OSX_ARCHITECTURES="$ARCH" -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
 cmake --build "$BUILD"
 
 # A csomag: Eter.app a Qt könyvtáraival és bővítményeivel (macdeployqt), helyi aláírással.
@@ -42,13 +46,13 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE"
 cp -R "$BUILD/eter.app" "$STAGE/Eter.app"
 "$QT_PREFIX/bin/macdeployqt" "$STAGE/Eter.app" -always-overwrite
-# Apple Siliconon minden programnak aláírtnak kell lennie: tanúsítvány nélkül „ad-hoc” aláírás (-s -).
+# Apple Siliconon (és újabb macOS-en Intelen is) minden programnak aláírtnak kell lennie: tanúsítvány nélkül „ad-hoc” aláírás (-s -).
 codesign --force --deep --sign - "$STAGE/Eter.app"
 codesign --verify --deep --strict "$STAGE/Eter.app"
 ln -s /Applications "$STAGE/Applications"
 cp "$ROOT/packaging/macos-README.txt" "$STAGE/Olvass el - Read me.txt"
 
-DMG="$ROOT/build/Eter-$VERSION-macos-arm64.dmg"
+DMG="$ROOT/build/Eter-$VERSION-macos-$ARCH.dmg"
 rm -f "$DMG"
 hdiutil create -volname "Éter $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
 echo "Kész: $DMG"

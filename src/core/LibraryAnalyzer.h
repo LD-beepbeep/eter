@@ -72,6 +72,8 @@ private:
         bool bpm, key, intro;
         double knownBpm;
     };
+    std::deque<Job> batch_;       // egyszerre lekért teendők: nem kell minden elemnél újra végigfutni a nagy hangtáron
+    int sinceCount_ = 0;          // az utolsó teljes darabszám-lekérdezés óta elemzett elemek
     std::thread thread_;
     std::mutex mtx_;
     std::condition_variable cv_;

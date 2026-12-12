@@ -20,8 +20,9 @@ computers, provide the path as seen by the main playout and by the backup.
 
 ## Takeover and hand-back
 
-By default, the backup takes over after the main playout has stopped responding for 10 seconds. The takeover behavior
-can be configured to require **Take over now** instead. When the main playout is available again, use **Hand back to
+By default, the backup takes over after the main playout has stopped responding for 10 seconds, but only if something
+was playing on the main playout at that moment. If nothing was on air there, the backup does not take over by itself.
+The takeover behavior can be configured to require **Take over now** instead. When the main playout is available again, use **Hand back to
 the main playout** to return playback at the corresponding point.
 
 A normal shutdown of the main computer does not trigger a takeover. Both computers must be able to access the audio

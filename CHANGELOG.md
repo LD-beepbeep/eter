@@ -1,5 +1,498 @@
 # Changelog
 
+## 0.80.0
+
+### Added
+- Brazilian Portuguese interface (Settings → Language → Português (Brasil)), complete: all 3309 texts translated.
+  Restart the program after changing the language. Translation corrections are welcome (see CONTRIBUTING.md).
+
+## 0.79.0
+
+### Added
+- Settings → Clock: the clock panel can be switched between the digital clock and a new studio clock. The digital
+  clock is customisable per element (time, time to the next hour, date): shown or hidden, font, size, colour and
+  weight. The studio clock is a ring of 60 dots (the seconds of the minute, or the minutes left to the end of the
+  hour) around segment-style digits, with the seconds below.
+- The studio clock follows the colour scheme (light, dark, custom) by default; its dot and digit colours can also be
+  set by hand. Faint "8" segments and the seconds can be switched off.
+
+## 0.78.0
+
+### Added
+- Settings → Playlist: played items can disappear from the playlist automatically (they stay in the library). A
+  number sets how many played items remain visible (0 = none). By default the last 30 stay visible, as before.
+- Settings → Playlist: items can be assigned to a player by kind, for example music on B and jingles on A. It is off by
+  default. When the chosen player is busy the item goes to the next free player, so nothing gets stuck.
+- The waveform of the mini mix editor can be zoomed out further (up to 5 minutes, it was 96 seconds); the time marks
+  follow the zoom.
+
+## 0.77.0
+
+### Changed
+- Automatic speech recording: the single "when to start" list is replaced by two independent conditions: when playback
+  stops (no player is playing) and/or when the microphone is on (F8, a MIDI button or the Mic button). Non-music items
+  such as a news bed or a jingle no longer start a recording on their own. When the microphone is switched on, the
+  recording starts at once, even if nothing is audible yet.
+- New "Record from" choice: the broadcast (program output) or a sound card input, for example only the microphone
+  without the music or the bed. An existing "when to start" setting is carried over.
+
+### Fixed
+- The artist biography popup of a player could run off the right edge of the screen when the window was wide. It now
+  stays inside the screen (it opens to the left of the button or above it when there is no room).
+- Categories dialog: the list rows could overlap (cut-off text, uneven swatches) on some systems and display scales.
+  The rows now have a fixed height computed from the font.
+
+## 0.76.0
+
+### Changed
+- The clean main window is the default on new installations. An existing installation with a saved layout keeps the
+  classic main window until it is switched on (Layout menu or Settings → Appearance).
+
+## 0.75.1
+
+### Fixed
+- The player's transport buttons kept the icon colours of the previous colour scheme after switching (light icons on
+  the Light scheme); they are redrawn on every scheme change, and the lit Play button's icon is readable on the accent.
+- The playlist view switcher (normal / compact / card) had fixed dark colours that did not follow the colour scheme,
+  and its buttons were misaligned. It is now a segmented switch like the mode switches, in the scheme's colours.
+
+## 0.75.0
+
+### Added
+- **Keep text readable** (Settings → Appearance, on by default): text and secondary text that are too close to their
+  background are made lighter or darker automatically; if the background or button colour clashes with the text (for
+  example a light background with dark panels), its lightness is adjusted. Text on coloured surfaces (player letters,
+  chips, buttons, category boxes, cart buttons, the presenter view) is dark or white, whichever reads better. Contrast
+  badges next to Text and Secondary text show the ratio on the panels. Built-in schemes are not changed by it.
+- **Level meter colours**: three new scheme colours (low below −12 dB, medium −12…−3 dB, peak above −3 dB and clip)
+  used by the mixer, the player meters and the mic meter, with a preview bar and a Default button. They no longer come
+  from the accent and error colours. Built-in schemes keep the meter colours they showed before; exported schemes
+  include them.
+
+### Changed
+- While on air, the player's border, the remaining time and the ON AIR pill use the player's own colour instead of the
+  accent colour.
+- The mixer's OUT strip is set off only slightly (derived from the panel colour) instead of using the button colour.
+- The web remote page follows the colour scheme.
+
+### Fixed
+- Custom colour schemes: several fixed dark text colours on coloured fills became unreadable; widget style sheets in
+  the presenter view were colour-mapped twice.
+
+## 0.74.0
+
+### Added
+- **Weekly schedule for the program logger**: Settings → Program logger → "When to record?" can be set to
+  Continuously (as before) or By weekly schedule. A 7 × 24 grid selects the hours (click or drag; click a day name
+  for the whole day), with presets (weekdays 6–10, weekdays, weekend, all, clear). Recording stops exactly at the
+  end of a slot (the hour file is closed) and starts a new file when the next slot begins. The page shows the weekly
+  hours, what it is doing now and the disk space estimate for the selected hours; outside the schedule the status
+  bar shows a grey "○ Recording: <next start>".
+
+## 0.73.0
+
+### Added
+- **Stop after this item** in the main playlist: every waiting or playing item has a stop button at the right end of its
+  row (all three playlist views), and the same toggle is in the right-click menu. When the item ends, the next one does
+  not start on its own – not at the mix point in Automatic mode, not by an assisted-mode auto transition, not by the
+  dead-air or stall guards, and no voice track before the mix point. Next starts it as usual. The stop is marked with a
+  red button and a red line under the row, applies once, and is kept across restarts. Fixed-time items still start at
+  their time.
+
+### Changed
+- The mini mix editor in the playlist is opened by a crossfade icon instead of the arrow.
+
+## 0.72.0
+
+### Changed
+- The simplified presenter view now uses the clean main-window look: amber Éter brand in a one-line header, a clickable Automatic/Assisted mode switch (same as on the main window), a neutral "now playing" card with the player chip and amber ON AIR pill, title above the artist, a waveform-style progress bar with the blue gradient and mix marker, and an amber primary "▶ Start now" button for the next item.
+
+## 0.71.0
+- **Remote control page in the new look**: the browser control page now looks like Éter's clean main window.
+  - One header row with the Éter name, the station, a connection dot, the device and its rights, Lock and Forget.
+  - An "On air" card like the main window's on-air strip: the player's letter in its colour, the ON AIR badge, title and
+    artist, the time remaining in large amber digits, a progress bar with the mix-out point marked, and on the right a
+    large Next button with the next item's title, Stop, and an Automatic / Assisted switch.
+  - Playlist rows show title and artist on two lines with a category dot, and the status in the player's colour
+    (A amber, B blue, C teal); rounded cards, buttons and fields, IBM Plex Sans throughout. Phones get the same layout
+    stacked.
+- Remote control page: the cartwall buttons were never shown (the page looked for a field the playout did not send).
+  They now appear, in the button's (or the wall's) colour, and only the buttons that fit the wall's grid.
+
+## 0.70.0
+- **Customisable keyboard shortcuts** (roadmap): *Settings > Keyboard shortcuts* lists every action with its key, grouped
+  (Playback, Playlist, Cartwall, Library and database, Tools and windows, Presenter view, Remote control), with a search
+  that matches action names and keys and an All / Changed / No key filter.
+  - Click a key and press the new one; Esc cancels, Backspace clears. A key can belong to one action only: choosing a
+    taken key asks whether to move it. Changed keys are marked, with the default shown and a ↺ button to restore it;
+    *Reset all*, *Export…* and *Import…* (a .json file, to give several studio machines the same keys) are at the bottom.
+  - Next and Mic can also be set to a right-hand modifier on its own (right Ctrl, right Shift, right Alt / AltGr); Next
+    stays on right Ctrl by default.
+  - New actions with keys: start/stop player A, B or C, fade out player A, B or C, cartwall buttons 1–16 of the visible
+    wall (buttons 1–9 get the number keys by default; an empty button only shows a note), stop all carts.
+  - The key to leave the locked presenter view can be changed but not cleared, so there is always a way out.
+  - The Mic key (Settings > Mic) and the remote-control kill key (Settings > Remote control) are now set on the new page;
+    the old pages show the current key with a link. Existing settings are kept.
+  - The new keys show in the menus, in the command palette and in tooltips. In a text field, keys without a modifier
+    (letters, numbers, Space) keep typing.
+- Clean main window: menu shortcuts (for example F9, Ctrl+P, Ctrl+Q) work while the menu bar is hidden, and the
+  Transitions and Mode switches on the On-air control panel show which option is on again.
+- The Next button and the presenter view's Start now button show the key that is set for Next.
+
+## 0.69.2
+- Clean main window: the Layout button in the header shows when the layout is locked (lock icon, "Layout locked"),
+  like the classic one.
+- Library: when an item's played time or data changes (playing it, editing it, background analysis), the row moves to
+  its place in the current sort order; the selection moves with it. Before, it stayed where it was until the list was
+  sorted again.
+- Presenter view: the quick buttons only show carts that are visible in the cartwall's grid (after making the grid
+  smaller, the carts that no longer fit were still offered there).
+- Library category tree: the counts of the Maintenance filters are worked out in one pass, and only when the library
+  changed, instead of going through the whole library once per filter on every refresh (noticeable with very large
+  libraries).
+
+## 0.69.1
+- Menus: no two menus share the same Alt letter any more (Hungarian: *Ablakok* is now Alt+B, *Súgó* Alt+G; German:
+  *Bibliothek* Alt+L, *Werkzeuge* Alt+K; Dutch: *Bibliotheek* Alt+L). In the clean main window an Alt+letter shared by
+  two menus did nothing; if a translation ever repeats a letter again, pressing it again opens the next menu.
+- Memory: the library is no longer held twice in memory. After the first play or background analysis the library list
+  made its own full copy next to the database's cache; with a large library this could be hundreds of megabytes.
+- Memory: waveforms loaded for the Mix editor and the playlist's mini mix editor no longer pile up for the whole run;
+  above 400 the ones not in the playlist are dropped (they are reloaded when needed).
+- A waveform that could not be read once (for example a network drive that was briefly unavailable) is tried again
+  later instead of staying empty until restart (Mix editor and Mixdown).
+- Presenter view: it no longer re-applies its styles ten times a second, which kept the CPU busy while it was shown.
+- Clean main window: the Transitions and Mode switches move to the header while the On-air control panel is closed
+  or hidden (for example on other pages with "hide the player panels" on), so they are always reachable.
+- Deleting a category that items had as an additional category now refreshes the library at once (the "+1" and the
+  filters no longer show the deleted category).
+
+## 0.69.0
+- **Clean main window** (optional): *Layout > Clean main window*, or *Settings > Appearance > Clean main window*. The classic
+  main window stays the default and can be switched back at any time; every function is kept, with the same shortcuts.
+  - One header row instead of two: the menu bar is under the ☰ button (Alt+letter still opens the menus), the pages are
+    next to it, and Layout, Presenter view and Settings (⚙) are on the right. Song requests and the stream badge stay in
+    the header.
+  - The Transitions (Automatic mix / Mix editor) and Mode (Automatic / Assisted) switches move to the On-air control panel,
+    under the Next, Mic and Stop buttons.
+  - The mixer is compact (level bars only); "Mixer ▸" expands the full mixer with faders and mute, and collapses it again.
+  - A side rail on the right opens and closes the Song requests, Notes and Info panels.
+  - The playlist toolbar keeps the view switch, On air, Voice track, Insert playlist and →A/→B/→C; Delete and Clear list
+    move to the ⋯ menu (Delete and the context menu work as before).
+  - With a locked layout the panels have no title bars; switching it on locks the layout, and turning off *Lock the
+    layout* brings back the title bars, so panels can be moved, floated, maximised and closed as before. Going back to
+    the classic window restores the previous lock state.
+  - The status bar shows the database item count only; the path is in its tooltip.
+
+## 0.68.0
+- The mini mix editor that opens inside the main playlist now previews from wherever you click: a click on the waveforms
+  starts the preview from that point (if it is already playing, it jumps there). A click on the incoming item without
+  dragging it does the same; dragging still moves the mix point. The "▶ Transition" button still starts 5 seconds before
+  the mix point.
+
+## 0.67.0
+- **Category tree in the library** (roadmap): the category drop-down is replaced by a tree on the left of the library.
+  It lists *All items*, then each type (Music, Jingle, Ad, News, Voice track…) with its categories under it, each with an
+  item count; items that are in a category only as an additional category are shown as "+N" (for example "120 +30").
+  Clicking a type shows all of its categories together, clicking a category shows that category. Below them are the
+  *Maintenance* filters (no intro, not played for 90 days, missing file, possible duplicate…; counts appear when the
+  branch is open), *Saved searches* and *Disabled items*.
+- Library items can be dragged onto a category in the tree: dropping adds the category as an additional category (the
+  main category stays), holding Shift moves the items (it becomes their main category). A tooltip shows which one will
+  happen.
+- Right-click on a category in the tree: new category of the same type, rename, colour, manage categories, and delete
+  (only when the category is empty). Right-click on a type: new category, expand or collapse all types.
+- The button at the left of the library header hides or shows the tree; the tree's width and its open branches are
+  remembered. When the library panel is narrower than 520 px, the tree folds into a button showing the current selection,
+  and the same tree opens from it.
+- Saved searches now also remember a selected type.
+
+## 0.66.0
+- **One file in several categories** (roadmap): an item keeps its main category and can now also be in any number of
+  additional categories. In the library, right-click → *Also add to another category* (several items at once too), and
+  *Remove from additional category*; in the item editor the new "+ category" button next to the category does the same.
+  The item stays one item (one play history, one analysis, one set of markers), but the scheduler picks it for clock slots
+  of its additional categories too, the library's category filter and the Mixdown library list it there, gap filling
+  before a fixed time and the website's request list (when limited to categories) see it as well. The Category column
+  shows "Music +2" with the additional categories in the tooltip, and the category filter shows how many items are in a
+  category as additional ones. Making an additional category the main one removes it from the additional ones; deleting
+  a category only removes it from the items' additional categories.
+- Database schema 25 (new table `item_categories`, also mirrored to the SQL server).
+
+## 0.65.0
+- **Presenter view** (roadmap): F11, *Windows > Presenter view* or the new "Presenter view" button on the right of the menu
+  bar switches the main window to one screen with large type for whoever just presents the show. It shows what is on air
+  and how long is left (with intro countdown, a progress bar with the mix point and when the next item starts), the next
+  item with a big "Start now" button (right Ctrl works as always), the next fixed time with a countdown, the next four
+  items (playlist notes included), a big Mic (ON AIR) button with the time the mic has been on, the notes of the Notes
+  panel, and six quick buttons from the cartwall. Playback carries on unchanged; floating panels are hidden while it is
+  shown. "Full view" (or F11) goes back.
+- *Settings > Presenter view*: which blocks are shown, the cartwall wall for the quick buttons, text size (normal, large,
+  very large), opening it at start-up, and **locked mode**: the full view then needs a PIN (set in the same place, stored
+  as a hash), and keyboard shortcuts other than the mic key, right Ctrl, F11 and Ctrl+Shift+F12 are blocked. All settings
+  are per computer.
+- Playlist notes changed elsewhere (another computer, the remote editor) now show up in the playlist without a restart.
+
+## 0.64.0
+- **First-time setup wizard** (roadmap): on a new installation (empty library, wizard not run yet) Éter opens a short
+  step-by-step setup: language, colour scheme and font size; two or three players; the outputs of the players and the
+  preview, with test tones, and mic ducking; music folders to import and a basic set of categories (Music, Jingle, Advert,
+  News, Voice track); whether to open the Stream settings; and the program logger with its keep time. Every step can be
+  skipped, "Not now, later" closes it, and a summary shows what will be set. It writes the same settings as the Settings
+  window and can be started again any time from *Tools > First-time setup wizard...* or from *Settings > General and audio*.
+  Changing the language switches the wizard right away (the main window at the next start).
+- **Two-player mode** (roadmap): *Settings > General and audio > Players* now offers 2 players (A, B) or 3 players
+  (A, B, C, as before and still the default). With two players A and B take turns, and C disappears from the player strip,
+  the mini mixer, the playlist's load buttons and menu, and its output is marked as not used. If you switch while C is
+  playing, it finishes and then disappears; an item waiting in C goes back to the playlist. The setting is per computer.
+
+## 0.63.1
+- **Keep recordings forever**: *Settings > Logger* now has a *Keep forever (never delete)* checkbox next to the keep time,
+  both for the hourly program logger and for automatic speech recording. Speech recordings could already be kept forever by
+  setting the keep time to 0, which was hard to find; the program logger was limited to 365 days and could not keep files
+  forever at all. The keep time now goes up to 3650 days for both, and with *Keep forever* the space estimate shows the
+  growth per day instead of a total.
+
+## 0.63.0
+- **MIDI mic fader**: in *Settings > MIDI* the new action *Mic (ON AIR): fader* can be learned to a fader of your mixer or
+  controller (for example the mic fader of a RØDECaster). Raising the fader above the fader-start threshold switches the
+  Mic (ON AIR) on (players duck, the mic is logged, webhooks fire), pulling it down switches it off. The button action
+  (on / off) is still there, and the same fader can also be used for other fader actions.
+
+## 0.62.0
+- **Hand-set transitions can start by themselves in assisted mode**: with *Settings > Automatic mix > Assisted mode > A
+  transition set by hand starts by itself in assisted mode too* (off by default), a transition you set between two items in
+  the Mix editor or in the playlist's mini mix editor starts the next item by itself at the mix point, without pressing right
+  Ctrl. All other items still wait for you, and an item with a fixed time still never starts by itself in assisted mode.
+  In the playlist such a transition is marked with a green "MIX ▶" chip.
+
+## 0.61.0
+- **Cartwall customisation** (roadmap): right-click a wall's tab → *Grid size (button size)* sets the number of columns and
+  rows of that wall, from 1 × 1 up to 8 × 8 (presets or *Custom...*). A smaller grid gives bigger buttons. Each wall keeps its
+  own grid.
+- **Per-button colour and size**: right-click a button → *Button colour* (the palette, a custom colour, or back to the wall
+  colour) and *Button size*: normal (1 × 1), wide (2 × 1), tall (1 × 2) or large (2 × 2). Buttons fill the grid in order;
+  a bigger button pushes the following ones on, and buttons that no longer fit are hidden (they are kept and come back with a
+  bigger grid; the footer shows how many are hidden). Replacing the sound of a button keeps its colour and size.
+- Walls can now have up to 64 buttons (8 × 8) instead of 16. Existing walls stay 4 × 4.
+
+## 0.60.2
+- **Fixed: the splash screen did not appear when start-up was slow (Windows).** Windows hides the window of a program that
+  does not check its messages for 5 seconds (it is treated as "not responding"), and a slow SQL server check or a large
+  library kept the program busy for longer than that, so the splash disappeared. Now the SQL server check (and, when needed,
+  the backup and the download of the server data) runs in the background while the splash stays alive, and the long
+  library loading steps keep the splash alive and its timer running. When start-up is quick, nothing changes.
+
+## 0.60.1
+- **Much faster start-up with a large library**: the library is read from the database once and shared by the pages that
+  need it (main library, Playlist editor, Scheduler, Mixdown) instead of four times, and it is sorted only once, with
+  pre-computed sort keys, instead of about ten times. With a 265,000-item test library the "loading the library" step went
+  from 11.1 s to about 2 s.
+- **The splash screen appears earlier**, right after the theme is loaded, instead of after all preparation.
+- **The start-up check of the external SQL server is now written to the log**: how long connecting (including loading the
+  MySQL/MariaDB driver) and the queries took, the server version, the number of items on the server, and whether the server
+  data had to be downloaded or the server was not reachable. The start-up time line also lists the first steps (starting Qt,
+  log/settings/language, theme and fonts) when they are slow.
+- The splash screen's timings use the application font, like the rest of the program (it still used a fixed-width font).
+
+## 0.60.0
+- **Artist groups** (roadmap): *Scheduler > Artist separators > Artist groups...* lets you list bands together with their members
+  as solo artists (one group per line, names separated by ";", e.g. "Queen; Freddie Mercury; Brian May"). All names in a group
+  count as the same artist, so the band and its members do not play back to back within the "Artist again" time. This applies
+  to the schedule generator and to the gap filling before a fixed time. Groups that share a name are merged.
+- The editor can **suggest members from MusicBrainz**: put the cursor on a line, press the button and the members (or, for a
+  solo artist, the bands) are appended to the line for you to check. It is the only thing in this window that goes to the
+  internet, and only when you press the button.
+
+## 0.59.1
+- **Fonts**: the application font is now **Segoe UI on Windows** (the bundled IBM Plex Sans on macOS and Linux, or when Segoe UI
+  is missing). Changing the font size (Settings > Appearance) only changes the size and always keeps this family.
+- **Numbers no longer use a separate font** (the monospaced IBM Plex Mono is gone): times, counters, the clock, the library
+  and the playlist all use the application font. The playlist can still have its own font in Settings.
+
+## 0.59.0
+- **Note rows now behave like any other row** (the "Note" item of the hour templates, shown above an item): click one to
+  select it, **drag** it onto another item (it goes in front of the first stand-alone item below the drop mark; if that item
+  already has a note the text is appended), **Delete** removes it, **Ctrl+X** cuts and **Ctrl+C** copies it (also to the system
+  clipboard as text), and **Ctrl+V** pastes it onto the selected item (appended if the item already has a note). The right-click
+  menu offers the same. Everything can be undone with Ctrl+Z. Notes can only sit in front of stand-alone items, because the
+  notes of items inside a block are not shown. Before this the note row could not even be selected.
+
+## 0.58.0
+- **Loaded and playing items take the player's colour on the whole row**, in all three playlist views (normal, compact, card), not
+  just the strip on the left: the item on air, the standby item and the loaded item are tinted with the colour of their player
+  (A/B/C; Settings > Appearance). The strength still tells them apart (on air strongest, leaving and loaded lighter), as do the
+  status texts. In the card view the time rail of the playing item uses the player's colour too.
+
+## 0.57.1
+- The "new version available" window now has a plain **Download** button that opens the Releases section of the website
+  (https://eter.co.hu/#releases) instead of the GitHub release page.
+
+## 0.57.0
+- Build: the macOS dependency install retries when Homebrew stops with a transient "File exists" error (seen on the Intel runner) and then verifies every package is installed.
+- **Release notes from the changelog**: the GitHub release page now lists everything that changed since the previous release (taken from this file), written by the build workflow, instead of an automatic "full changelog" link (`scripts/release_notes.py`).
+- **Automatic speech recording** (roadmap, off by default): Settings > Recording (logger) > *Automatic speech recording*.
+  Saves the on-air sound (microphone included) to separate MP3 files ("Beszed-date-time.mp3") in one folder, only while the
+  chosen condition is met: *when no music is playing*, *when the microphone is on*, or *only when both are true*. Silence is
+  not recorded (the take ends after 4 s of silence or 1.5 s without the condition), takes shorter than 2 s are discarded,
+  and a take longer than 30 min is split. Quality and retention (0 = keep forever) are configurable; only its own files
+  are ever deleted. The 0.5 s before the speech starts is kept so the first word is not cut off.
+
+## 0.56.0
+- **Automatic backup of the important settings** (roadmap): the settings stored on this computer (layout and panels, audio
+  devices and mixer, MIDI mappings, webhooks, stream/recording, connections, analysis) are saved to a folder at the chosen
+  interval (hourly, daily, weekly; Settings > General and sound), on exit, and with *Back up now*. Passwords and tokens are
+  never included. A new file is written only when something changed (window size and position do not count); the oldest
+  are rotated away (5-100 kept, default 14). The default folder is in the data folder, so it survives a wiped configuration.
+- *Tools > Restore settings from backup...* lists the backups and loads the chosen groups at the next start. If the program
+  finds no settings of its own (new computer or lost configuration) but backups exist, it offers the restore at start-up.
+
+## 0.55.0
+- **Quick voice tracks can delete themselves after playing** (roadmap): new checkbox "Delete after it has played once" in the
+  quick voice track window (only when the recording goes into the playlist). Once it has played and is no longer waiting in any
+  playlist, the recording is removed: the file in the voice track folder, the library item and its played playlist rows.
+  A recording that has not played yet, or still waits in the playlist, is never touched. Saving to the library only keeps it.
+
+## 0.54.1
+- The "new version available" notice moved from the status bar to the top tab row, right next to the STREAM indicator (short pill: arrow and version number; details in the tooltip).
+
+## 0.54.0
+- **Update check from the website, with a configurable interval.** The program now looks for new versions on eter.co.hu
+  (`latest.json`, which carries the release shown in the website's Releases section), falling back to GitHub if the site
+  is not reachable. New setting (Settings > General and sound > Updates): check hourly, daily (default) or weekly.
+  `scripts/update_site_release.py` writes `site/latest.json` for each release.
+
+## 0.53.2
+- **Info panel and artist lookups only for music** (GitHub report): jingles, station IDs, ads and other non-music items are no longer
+  looked up on MusicBrainz, Wikipedia or TheAudioDB (neither automatically, nor from the library menu, the player or the info panel).
+  The info panel shows a short note for them instead of "loading".
+
+## 0.53.1
+- **Web requests no longer push a jingle back** (GitHub report): a request is now placed after any non-music items (jingles, IDs, ads)
+  that follow the playing item or a fixed-time item, instead of in front of them, so a jingle that the clock put right after
+  a fixed item stays where it was scheduled. Fixed-time rows are never hopped over.
+
+## 0.53.0
+- README: link to the project website (eter.co.hu) at the top.
+- New setting (Settings > Appearance > Font size, 11-22 px): the text size of the whole program (menus, buttons, lists, players), applied immediately without restart. The playlist keeps its own separate font setting. The existing "Interface size" (whole-UI zoom) is unchanged.
+
+## 0.52.2
+- Compact playlist view: more vertical padding in the rows.
+- New setting (Settings > Appearance): playlist font family and size. Row heights and layout scale with the font in all three views, so it can be adapted to any screen resolution. Applies immediately; "Default" resets it.
+
+## 0.52.1
+- **Web requests went far down the playlist** (GitHub report, regression from 0.51.1). The check whether a request fits
+  before the next fixed-time item counted the whole already-filled list before the fixed point, so with a full playlist
+  every request was moved below the next fixed item – sometimes more than an hour later. Now only the request itself
+  has to finish before the fixed point, counted from where it goes (right after the item on air, below earlier
+  requests). The scheduled tracks behind it are taken out by the fixed-point adjustment as before; requests are never
+  removed by it. A request is moved below a fixed item only when it would really run into it.
+
+## 0.52.0
+- **Genre** (GitHub request). Every library item now has a genre (free text):
+  - read from the file's tag when importing (and from a *Genre* column in a CSV list import);
+  - a **Genre** column in the library (sortable, and the library search also finds genres), a *Genre* field in the item
+    editor (with completion from the genres already used) and *Set genre…* in the library's right-click menu for one or
+    many items at once;
+  - a new scheduler rule, **Scheduler → Rules → Same genre in a row** (no rule, at most 1…6): the generator avoids
+    putting more of the same genre back to back. Items without a genre don't count and don't break the run. The playlist
+    marks a row that breaks the rule with the ⚠ flow warning, and the report after generating shows how many tracks are
+    within the rule. The remote editor carries the genre along.
+  - The database is upgraded automatically (schema 23).
+
+## 0.51.3
+- **Playlist views, tweaks from feedback:** the compact and card views now show the intro length of music items (as
+  the normal view does: `intro 0:08`), and all three views use the same lettering as the library list – the
+  application font at 13 px in regular weight for titles and artists, and 12 px regular numbers – which looks cleaner.
+
+## 0.51.2
+- **Gap fill between back-to-back fixed items** (GitHub report): with a clock made of fixed items only (for example a
+  station ID every 15 minutes) and *Fill before fixed points* on, the list was filled only in the last moment – after
+  the previous fixed item had started the gap before the next one was noticed, plus a 3 second wait, so there could be
+  about 2 seconds of silence. Now the gap before a *following* fixed point is filled while the previous fixed item is
+  still waiting (from 3 minutes before), and one round puts in as many tracks as the gap needs (up to 8) instead of one
+  per minute.
+
+## 0.51.1
+- **Web song requests no longer get cut off by a fixed-time item** (GitHub report). A request added directly to the
+  playlist used to go right after the item on air, even when it could not finish before the next fixed-time item – the
+  fixed item then cut it off halfway. Now the request goes there only if it fits completely before the next fixed point;
+  otherwise it is placed below that fixed item (and its block), and if it does not fit before the following fixed point
+  either, below that one, and so on (so it may end up in a later hour). Requests already waiting stay in order, and
+  a status-line message tells when a request was moved down.
+
+## 0.51.0
+- **Import the library from a list (CSV, TXT, M3U)** – for moving over from another system such as StationPlaylist
+  (GitHub request). *Library → Import → List (CSV, TXT, M3U)…* opens a window with a preview and a drop-down above
+  every column to say what it means (file path, artist, title, album, year, category, start point, intro end, mix
+  point, length, BPM, key, energy, vocal, last played). Columns are recognised by their header names (including the
+  StationPlaylist export: *Filename, Cue, Intro, Segue, Gender, Energy, Last Scheduled …*), the delimiter and encoding
+  are detected, and the mapping is remembered for the next list with the same header. A **path replacement**
+  (e.g. `D:\MP3-DATA` → your music folder) turns the old system's paths into local ones. Times may be seconds,
+  milliseconds or `m:ss`; for StationPlaylist lists *Intro is a length from the cue* is ticked automatically
+  (intro end = Cue + Intro) and a Segue at the very end of the track is ignored. M3U/M3U8 and plain text lists
+  (one path per line, `#EXTINF` titles) are accepted too. New files go through the normal import (tags, length), then
+  the list's markers, tempo, key, energy, vocal type and last-played time are applied; items already in the library are
+  skipped or updated, as chosen. Files that do not exist on this computer are not imported and are listed at the end.
+
+## 0.50.0
+- **Selectable playlist view** (GitHub request): three small buttons at the left of the Playlist panel's button row
+  (and *Windows → Playlist view*) switch between **Normal** (as before), **Compact** (one 28 px line per item, about
+  twice as many items visible) and **Cards** (a rounded card per item: colour bar, large title, artist, category,
+  tempo/key, large length, a status badge, a progress bar on the item on air, and a time rail with the start time on
+  the left; the item on air is marked *now*, the one waiting *next*). All three show the same states and badges
+  (FIX, timed, request, MIX, VT, ↝ over intro, missing file …); selection, drag and drop, the right-click menu and
+  expanding an item work the same. Switching does not reload the list, and the choice is remembered. The remote
+  editor's playlist keeps its table for now.
+
+## 0.49.0
+- **Trim silence from the Library right-click menu** (GitHub request): *Trim silence* (also for a multi-selection) does
+  what the item editor's *Trim silence* button does, for many items at once: the start point moves to the first sound
+  (by the cue-in threshold in Settings → Mix) and, for non-music items (jingles, station IDs …), the outro moves to the
+  audible end, so the next item starts right after it and no silent tail is played. It runs in the background with
+  progress in the status line, skips streams, and asks first when several items are selected, because their existing
+  start point and outro are overwritten (a start point that would fall after an existing intro end is left alone).
+
+## 0.48.1
+- **The remote editor window no longer comes out larger than the screen** (reported on an Intel MacBook): the window
+  started at a fixed 1440 × 900 and could not be made smaller than about 1780 px wide, because the Mix editor part
+  needs ~1190 px by itself. The window now starts at a size that fits the screen (minus the menu bar and the Dock),
+  and the Mix editor part scrolls sideways on a narrow screen instead of forcing the window wider.
+
+## 0.48.0
+- **macOS on Intel** (GitHub request): the release now also has `Eter-…-macos-x86_64.dmg` for Intel Macs, next to
+  `macos-arm64.dmg`. `scripts/build_macos.sh` builds for the architecture of the Mac it runs on (`uname -m`) and names
+  the disk image accordingly; the workflow builds both on separate runners. FFmpeg needs `nasm` on Intel
+  (`scripts/build_ffmpeg.sh` falls back to a build without x86 assembly, with a warning, if it is missing).
+  The minimum is still macOS 14, so on Intel that means a 2018 or newer Mac. The Intel package is untested on real
+  hardware so far.
+
+## 0.47.1
+- **The list no longer runs dry before a fixed-time item** (GitHub feedback: air stopped at 15:20, resumed at 15:30):
+  the automatic gap fill before a fixed point only started 30 minutes ahead of it. If the playlist ran out sooner
+  (an hour generated shorter than the hour, with a fixed item at the next full hour), nothing played in between. Now
+  the fill starts as soon as the items on air and waiting would run out within three minutes, however far the fixed
+  point is.
+- **Background analysis disturbs the main window much less** on a big library: the BPM/key analysis already ran on its
+  own low-priority thread, but every analysed track made the main thread count the whole library, search it again for
+  the next job and reload the entire Library list every 15 seconds. Now the pending count is kept up to date locally
+  (a full count only every 200 tracks), the next jobs are fetched 64 at a time, and an analysed track refreshes only
+  its own row; the full refresh happens once, when the analysis is finished. Idle check: every minute instead of every
+  20 seconds.
+- Fixed the `NOT NULL constraint failed: settings.value` error in the log: saving a setting with a null text now
+  stores an empty text.
+
+## 0.47.0
+- **Early segue over the next song's intro for sweepers and jingles** (GitHub feedback): an item, or a whole category,
+  can now be set to play over the intro of the song that follows it – the song starts underneath, so a sweeper or
+  jingle and the song overlap tightly, radio style. Item editor → *Then*, or Library → Categories… → *Then*:
+  *Automatic*, *Right after, no overlap* or *Over the next song's intro* (ending where the intro ends, or starting
+  together with the song, with the song ducked underneath by a set amount). It works for every row – added by hand,
+  timed, requested or read from an external playlist – not only for clock elements. It applies only when the song has
+  a marked intro and the item fits into it; otherwise the song follows without overlap. A transition set in the clock
+  or saved in the Mix editor still takes precedence. The playlist shows the mark and the start times include the
+  overlap. (A fixed early segue point is still the item's *Outro start* marker.) Database schema 22.
+
 ## 0.46.0
 - **German and Dutch interface** (GitHub feedback): Settings → Language now offers Deutsch and Nederlands next to
   English and Magyar (takes effect after a restart). Dates and numbers follow the language. The Info panel fetches

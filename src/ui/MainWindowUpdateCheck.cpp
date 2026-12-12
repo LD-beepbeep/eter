@@ -4,6 +4,7 @@
 #include "i18n.h"
 #include "net/UpdateCheck.h"
 
+#include <QBoxLayout>
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDialog>
@@ -23,14 +24,23 @@ void MainWindow::setupUpdates()
     updateBtn_->setObjectName("updateNotice");
     updateBtn_->setAutoRaise(true);
     updateBtn_->setFocusPolicy(Qt::NoFocus);
+    updateBtn_->setCursor(Qt::PointingHandCursor);
+    // Pirulát formájú jelző a fülsorban, közvetlenül a STREAM jelző mellett (ahol a program állapotát nézik).
     updateBtn_->setStyleSheet(QStringLiteral("QToolButton#updateNotice { color: #ffd88a; background: #2a210c; border: 1px solid #5a4417;"
-                                             " padding: 1px 10px; }"));
+                                             " border-radius: 10px; padding: 2px 10px; font-size: 11px; font-weight: 600; }"));
     updateBtn_->hide();
     connect(updateBtn_, &QToolButton::clicked, this, &MainWindow::showUpdateDialog);
-    statusBar()->insertPermanentWidget(0, updateBtn_);
+    if (streamBadge_ && streamBadge_->parentWidget() && streamBadge_->parentWidget()->layout()) {
+        auto *tabs = qobject_cast<QBoxLayout *>(streamBadge_->parentWidget()->layout());
+        const int at = tabs ? tabs->indexOf(streamBadge_) : -1;
+        if (at >= 0) tabs->insertWidget(at + 1, updateBtn_);
+        else statusBar()->insertPermanentWidget(0, updateBtn_);
+    } else {
+        statusBar()->insertPermanentWidget(0, updateBtn_);
+    }
     connect(update_, &UpdateCheck::updateAvailable, this, [this](const UpdateCheck::Release &r) {
-        updateBtn_->setText(TR("↓ Új verzió érhető el: %1").arg(r.version));
-        updateBtn_->setToolTip(TR("Kattints a részletekért és a letöltésért"));
+        updateBtn_->setText(QStringLiteral("↓ ") + r.version);      // rövid, hogy a fülsor többi eleme elférjen mellette
+        updateBtn_->setToolTip(TR("Új verzió érhető el: %1. Kattints a részletekért és a letöltésért.").arg(r.version));
         updateBtn_->show();
     });
     update_->start();
@@ -75,7 +85,7 @@ void MainWindow::showUpdateDialog()
     auto *buttons = new QHBoxLayout;
     auto *skip = new QPushButton(TR("Erről a verzióról ne szólj"));
     auto *later = new QPushButton(TR("Később"));
-    auto *download = new QPushButton(TR("Letöltés a GitHubról"));
+    auto *download = new QPushButton(TR("Letöltés"));
     download->setProperty("accent", true);
     download->setDefault(true);
     buttons->addWidget(skip);
@@ -89,8 +99,9 @@ void MainWindow::showUpdateDialog()
         dlg->close();
     });
     connect(later, &QPushButton::clicked, dlg, &QDialog::close);
-    connect(download, &QPushButton::clicked, dlg, [dlg, url = r.url] {
-        QDesktopServices::openUrl(QUrl(url));
+    connect(download, &QPushButton::clicked, dlg, [dlg] {
+        // A letöltés a weboldal Releases részén nyílik meg (rögzített cím: a kiadás-fájl nem írhatja át).
+        QDesktopServices::openUrl(QUrl(QStringLiteral("https://eter.co.hu/#releases")));
         dlg->close();
     });
     dlg->show();

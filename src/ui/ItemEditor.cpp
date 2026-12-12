@@ -1,5 +1,6 @@
 #include "i18n.h"
 #include "ItemEditor.h"
+#include "TransOutEdit.h"
 #include "core/MusicKey.h"
 #include "core/Vocal.h"
 #include "Library.h"
@@ -9,6 +10,9 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QComboBox>
+#include <QMenu>
+#include <QToolButton>
+#include <QCompleter>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <cmath>
@@ -242,7 +246,7 @@ void MarkerWave::paintEvent(QPaintEvent *)
     }
 
     // Időskála
-    QFont mono("IBM Plex Mono");
+    QFont mono(theme::baseFamily());
     mono.setPixelSize(10);
     p.setFont(mono);
     if (durMs_ > 0) {
@@ -291,7 +295,7 @@ void MarkerWave::paintEvent(QPaintEvent *)
         p.setPen(Qt::NoPen);
         p.setBrush(c);
         p.drawRoundedRect(box, 2, 2);
-        p.setPen(theme::c("#101215"));
+        p.setPen(theme::onColor(c));
         p.drawText(box, Qt::AlignCenter, text);
     }
 
@@ -519,7 +523,38 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
     yearRow->addSpacing(10);
     yearRow->addWidget(new QLabel(TR("Kategória")));
     yearRow->addWidget(category_, 1);
+    {
+        // További kategóriák: az elem ezekben is megjelenik (ütemező, szűrők), a fő kategória a fenti.
+        extraCats_ = new QToolButton;
+        extraCats_->setObjectName("extraCategories");
+        extraCats_->setPopupMode(QToolButton::InstantPopup);
+        extraCats_->setToolTip(TR("További kategóriák: az elem ezekben is szerepel (ütemező, hangtár-szűrő, webes kérések)"));
+        auto *menu = new QMenu(extraCats_);
+        for (const Category &c : db_->itemCategories()) {
+            QAction *a = menu->addAction(swatchIcon(QColor(c.color)), c.name);
+            a->setCheckable(true);
+            a->setData(c.id);
+            a->setChecked(item_.extraCategories.contains(c.id));
+            connect(a, &QAction::toggled, this, [this] {
+                updateExtraCatsText();
+                markDirty();
+            });
+        }
+        extraCats_->setMenu(menu);
+        yearRow->addWidget(extraCats_);
+        updateExtraCatsText();
+    }
+    genre_ = new QLineEdit(item_.genre);
+    genre_->setMaxLength(80);
+    genre_->setPlaceholderText(TR("pl. Pop, Rock, Dance"));
+    genre_->setToolTip(TR("Szabad szöveg. Az ütemező szabálya (Ütemező → Azonos műfaj egymás után) ezt figyeli."));
+    {
+        auto *comp = new QCompleter(db_->genres(), genre_);
+        comp->setCaseSensitivity(Qt::CaseInsensitive);
+        genre_->setCompleter(comp);
+    }
     form2->addRow(TR("Album"), album_);
+    form2->addRow(TR("Műfaj"), genre_);
     form2->addRow(TR("Év"), yearRow);
     top->addLayout(form1, 1);
     top->addLayout(form2, 1);
@@ -592,6 +627,21 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
     }
     flow->addStretch(1);
     root->addLayout(flow);
+    // Kilépés a következő elemre: sweeper, jingle a következő szám intróján (korai átúsztatás).
+    flow = new QHBoxLayout;
+    flow->setSpacing(8);
+    {
+        const ClockTrans cat = categoryTrans(db_, item_.categoryId);
+        const QString catText = cat.out == QLatin1String("intro") ? TR("a következő szám intrójára")
+                              : cat.out == QLatin1String("after") ? TR("utána, átfedés nélkül") : TR("automatikus");
+        transOut_ = new TransOutEdit(TR("A kategória szerint (%1)").arg(catText));
+    }
+    transOut_->setTrans(item_.trans);
+    auto *transLabel = new QLabel(TR("Utána"));
+    transLabel->setToolTip(TR("Hogyan jön a következő elem ez után az elem után"));
+    flow->addWidget(transLabel);
+    flow->addWidget(transOut_, 1);
+    root->addLayout(flow);
     info_ = new QLabel;
     info_->setObjectName("small");
     info_->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -619,7 +669,7 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
     play_->setMinimumWidth(140);
     play_->setToolTip(TR("Lejátszás az előhallgatás kimenetén a hullámformán kijelölt ponttól (vagy a cue in-től) · Szóköz"));
     pos_ = new QLabel;
-    QFont mono("IBM Plex Mono");
+    QFont mono(theme::baseFamily());
     mono.setPixelSize(13);
     pos_->setFont(mono);
     // Kattintás a hullámformán: alapból csak kijelöli a pontot (a lejátszás a gombbal vagy Szóközzel indul onnan).
@@ -780,13 +830,14 @@ ItemEditorDialog::ItemEditorDialog(Database *db, eter::Engine *engine, int itemI
     bottom->addWidget(save_);
     root->addLayout(bottom);
 
-    for (QLineEdit *e : {title_, artist_, album_}) connect(e, &QLineEdit::textEdited, this, [this] { markDirty(); });
+    for (QLineEdit *e : {title_, artist_, album_, genre_}) connect(e, &QLineEdit::textEdited, this, [this] { markDirty(); });
     connect(year_, &QSpinBox::valueChanged, this, [this] { if (!loading_) markDirty(); });
     connect(category_, &QComboBox::activated, this, [this] { markDirty(); });
     connect(energy_, &QComboBox::activated, this, [this] { markDirty(); });
     connect(bpm_, &QDoubleSpinBox::valueChanged, this, [this] { if (!loading_) markDirty(); });
     connect(key_, &QComboBox::activated, this, [this] { markDirty(); });
     connect(vocal_, &QComboBox::activated, this, [this] { markDirty(); });
+    connect(transOut_, &TransOutEdit::changed, this, [this] { if (!loading_) markDirty(); });
     connect(keyEstimate_, &QPushButton::clicked, this, [this] {
         if (keyThread_.joinable()) return;
         keyEstimate_->setEnabled(false);
@@ -918,6 +969,14 @@ void ItemEditorDialog::updateInfo()
     if (!playing_)
         pos_->setText(cursorMs_ >= 0 ? QStringLiteral("%1 / %2").arg(clock(cursorMs_), clock(durMs_))
                                      : QStringLiteral("  –  / %1").arg(clock(durMs_)));
+}
+
+void ItemEditorDialog::updateExtraCatsText()
+{
+    if (!extraCats_) return;
+    int n = 0;
+    for (QAction *a : extraCats_->menu()->actions()) n += a->isChecked() ? 1 : 0;
+    extraCats_->setText(n ? TR("+%1 kategória").arg(n) : TR("+ kategória"));
 }
 
 void ItemEditorDialog::markDirty()
@@ -1133,6 +1192,16 @@ bool ItemEditorDialog::save()
         return false;
     }
     db_->updateItemDetails(item_.id, category_->currentData().toInt(), title, artist_->text(), album_->text(), year_->value());
+    if (extraCats_) {
+        QVector<int> extra;
+        for (QAction *a : extraCats_->menu()->actions())
+            if (a->isChecked() && a->data().toInt() != category_->currentData().toInt()) extra << a->data().toInt();
+        std::sort(extra.begin(), extra.end());
+        QVector<int> before = item_.extraCategories;
+        std::sort(before.begin(), before.end());
+        if (extra != before) db_->setItemExtraCategories(item_.id, extra);
+    }
+    if (genre_->text().simplified() != item_.genre) db_->setItemGenre({item_.id}, genre_->text());
     db_->setItemMarkers(item_.id, cue, intro, outro);
     const QString envText = env::toString(wave_->envelope());
     if (envText != item_.volumeEnv) db_->setItemVolumeEnvelope(item_.id, envText);
@@ -1143,6 +1212,7 @@ bool ItemEditorDialog::save()
     db_->setItemFlow({item_.id}, energy_->currentData().toInt(), bpm_->value(), mask);
     if (key_->currentData().toInt() != item_.musicKey) db_->setItemKey({item_.id}, key_->currentData().toInt());
     if (vocal_->currentData().toInt() != item_.vocal) db_->setItemVocal({item_.id}, vocal_->currentData().toInt());
+    if (transOut_->trans().toString() != item_.trans.toString()) db_->setItemTrans({item_.id}, transOut_->trans());
     item_ = db_->item(item_.id);
     dirty_ = false;
     save_->setEnabled(false);
